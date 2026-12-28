@@ -1,0 +1,1333 @@
+package com.example.tvbrowser.core;
+
+import android.app.Activity;
+import android.app.ActivityManager;
+import android.app.SearchManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.FrameLayout;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * Everything the two editions share: tabs, remote control, top bar and menus.
+ *
+ * <p>The page always fills the whole screen. When the top bar shows, the page is slid down with a
+ * translation instead of being resized, so showing and hiding the bar never makes a site lay
+ * itself out again.
+ */
+public abstract class BrowserActivity extends Activity implements Tab.Host, Remote.Screen, TopBar.Actions {
+    private static final long LONG_PRESS_MS = 500, EXIT_WINDOW_MS = 2000;
+
+    protected Store store;
+    protected Downloads downloads;
+    protected final List<Tab> tabs = new ArrayList<>();
+    protected Tab tab;
+    protected boolean privateMode;
+
+    private FrameLayout root, stage;
+    private TopBar bar;
+    private StartPage start;
+    private Pictures pictures;
+    private View progress;
+    private CursorView cursor;
+    private Remote remote;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private int barHeight;
+    private boolean barVisible = true, fullscreen, keyboardUp;
+    private long lastExitPress, moveSentAt;
+    private boolean movePending;
+    private int liveTabs;
+
+    // ---- what each edition provides ----
+
+    protected abstract Tab createTab(boolean isPrivate);
+    protected abstract int editionIcon();
+    protected abstract String editionLabel();
+    protected abstract void addEditionMenu(List<Panel.Row> rows);
+    protected abstract Downloads.Fetcher fetcher();
+    /** Extra choices when OK is held on a link. */
+    protected void addLinkActions(List<Panel.Row> rows, String url) { }
+    protected void onPrivateModeEnded() { }
+
+    // ---- lifecycle ----
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        store = Store.get(this);
+        downloads = new Downloads(this, store, fetcher());
+        ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
+        ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
+        liveTabs = m.totalMem < 1_600_000_000L ? 2 : 4;
+        pictures = new Pictures(this);
+        buildScreen();
+        if (!openIntent(getIntent())) openTab(store.home, null, true);
+    }
+
+    private void buildScreen() {
+        barHeight = Ui.dp(this, 48);
+        root = new FrameLayout(this);
+        stage = new FrameLayout(this);
+        stage.setTranslationY(barHeight);
+        root.addView(stage);
+        start = new StartPage(this, store, pictures, new StartActions());
+        start.setVisibility(View.GONE);
+        stage.addView(start, new FrameLayout.LayoutParams(-1, -1));
+        bar = new TopBar(this, this, editionIcon(), editionLabel());
+        root.addView(bar, new FrameLayout.LayoutParams(-1, barHeight));
+        progress = new View(this);
+        progress.setBackgroundColor(Ui.GREEN);
+        progress.setPivotX(0);
+        progress.setTranslationY(barHeight);
+        progress.setVisibility(View.INVISIBLE);
+        root.addView(progress, new FrameLayout.LayoutParams(-1, Ui.dp(this, 3)));
+        cursor = new CursorView(this);
+        root.addView(cursor, new FrameLayout.LayoutParams(-2, -2));
+        remote = new Remote(cursor, this, store);
+        setContentView(root);
+
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
+            Insets i = in.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            boolean up = in.isVisible(WindowInsetsCompat.Type.ime());
+            if (up != keyboardUp) {
+                keyboardUp = up;
+                remote.stop();
+                if (up) remote.hide();
+                else remote.wake();
+            }
+            return WindowInsetsCompat.CONSUMED;
+        });
+        stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> remote.setBounds(r - l, b - t));
+        showCursorMode();
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        openIntent(i);
+    }
+
+    private boolean openIntent(Intent i) {
+        String url = null;
+        if (Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null
+                && "content".equals(i.getData().getScheme())) {
+            readBackup(i.getData());
+            return false;
+        }
+        if (Intent.ACTION_VIEW.equals(i.getAction())) url = i.getDataString();
+        else if (Intent.ACTION_WEB_SEARCH.equals(i.getAction())) {
+            String q = i.getStringExtra(SearchManager.QUERY);
+            if (q != null) url = Urls.fromInput(q, store.search);
+        }
+        if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("http")) return false;
+        openTab(url, null, true);
+        return true;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        if (tab != null) {
+            tab.setPaused(false);
+            if (tab.atStart) tab.hide();
+        }
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        remote.stop();
+        if (tab != null) tab.setPaused(true);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        remote.stop();
+        handler.removeCallbacks(longBack);
+        backDown = backHeld = false;
+        if (has) remote.wake();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) freeTabs(1);
+    }
+
+    @Override
+    protected void onDestroy() {
+        remote.close();
+        handler.removeCallbacksAndMessages(null);
+        downloads.close();
+        for (Tab t : tabs) t.destroy();
+        if (privateMode) onPrivateModeEnded();
+        super.onDestroy();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code, names, results);
+        if (code == Downloads.PERMISSION_REQUEST) downloads.permissionAnswered();
+    }
+
+    // ---- tabs ----
+
+    /** @param url null when the engine will fill the tab itself */
+    protected Tab openTab(String url, Tab opener, boolean show) {
+        Tab t = createTab(opener != null ? opener.isPrivate : privateMode);
+        t.opener = opener;
+        t.applySettings(store);
+        tabs.add(opener != null && tabs.contains(opener) ? tabs.indexOf(opener) + 1 : tabs.size(), t);
+        if (Urls.START.equals(url)) {
+            t.atStart = true;
+        } else if (url != null) {
+            t.url = url;
+            t.load(url);
+        }
+        if (show) switchTo(t);
+        else {
+            order.add(0, t);
+            showTabCount();
+        }
+        return t;
+    }
+
+    protected void switchTo(Tab t) {
+        if (tab == t) return;
+        if (fullscreen && tab != null) tab.exitFullscreen();
+        if (tab != null) tab.hide();
+        tab = t;
+        if (t.atStart) start.refresh();
+        else t.show(stage);
+        showStart(t.atStart);
+        setBar(true);
+        onChanged(t);
+        onProgress(t, t.progress);
+        showTabCount();
+        focusPage();
+        if (!store.cursorMode && !t.atStart) t.page("start()", r -> { });
+        // Most recently used tabs stay in memory, older ones reload when needed.
+        order.remove(t);
+        order.add(t);
+        freeTabs(liveTabs);
+    }
+
+    private final List<Tab> order = new ArrayList<>();
+
+    private void freeTabs(int keep) {
+        int live = 0;
+        for (int i = order.size() - 1; i >= 0; i--) {
+            Tab t = order.get(i);
+            if (!t.isDiscarded() && ++live > keep && t != tab) t.discard();
+        }
+    }
+
+    protected void closeTab(Tab t) {
+        int i = tabs.indexOf(t);
+        if (i < 0) return;
+        tabs.remove(i);
+        order.remove(t);
+        for (Tab other : tabs) if (other.opener == t) other.opener = null;
+        if (t == tab) {
+            if (fullscreen) t.exitFullscreen();
+            t.hide();
+            tab = null;
+            Tab next = t.opener != null && tabs.contains(t.opener) ? t.opener
+                    : tabs.isEmpty() ? null : tabs.get(Math.min(i, tabs.size() - 1));
+            if (next != null) switchTo(next);
+            else openTab(store.home, null, true);
+        }
+        t.destroy();
+        showTabCount();
+    }
+
+    private void showTabCount() {
+        bar.tabs.setText("Tabs (" + tabs.size() + ")");
+    }
+
+    protected void load(String url) {
+        if (Urls.START.equals(url)) {
+            goToStart();
+            return;
+        }
+        if (tab.atStart) leaveStart();
+        tab.load(url);
+        focusPage();
+    }
+
+    // ---- the start page ----
+
+    /** It covers the web page of the tab, which waits underneath. */
+    private void goToStart() {
+        if (tab.atStart) {
+            start.smoothScrollTo(0, 0);
+            return;
+        }
+        tab.stop();
+        tab.hide();
+        tab.atStart = true;
+        start.refresh();
+        showStart(true);
+        setBar(true);
+        onChanged(tab);
+        onProgress(tab, 100);
+        focusPage();
+    }
+
+    private void leaveStart() {
+        tab.atStart = false;
+        tab.cameFromStart = true;
+        tab.show(stage);
+        showStart(false);
+        onChanged(tab);
+        focusPage();
+    }
+
+    private void showStart(boolean on) {
+        start.setVisibility(on ? View.VISIBLE : View.GONE);
+        if (on) {
+            start.bringToFront();
+            start.showHighlight(!store.cursorMode);
+        }
+    }
+
+    /** What the cursor touches: the start page or the web page. */
+    private View pageView() { return tab.atStart ? start : tab.view(); }
+
+    private final class StartActions implements StartPage.Actions {
+        @Override public void address() { BrowserActivity.this.address(); }
+        @Override public void chooseSearch() { searchEngine(); }
+        @Override public void open(Store.Link l) { load(l.url); }
+        @Override public void openFolder(String name) { folder(name); }
+        @Override public void editTile(Store.Link l) { edit(l); }
+        @Override public void editFolder(String name) { BrowserActivity.this.editFolder(name); }
+        @Override public void addTile() { BrowserActivity.this.addTile(); }
+    }
+
+    private void bookmarksChanged() {
+        store.saveBookmarks();
+        if (tab == null) return;
+        if (tab.atStart) start.refresh();
+        onChanged(tab);
+    }
+
+    // ---- news from the page ----
+
+    @Override
+    public void onChanged(Tab t) {
+        if (t != tab) return;
+        String shown = t.atStart ? "" : t.url;
+        bar.address.setText(t.isPrivate ? "[Private] " + shown : shown);
+        bar.star.setImageResource(!t.atStart && store.bookmark(t.url) != null ? R.drawable.ic_star : R.drawable.ic_star_outline);
+    }
+
+    @Override
+    public void onProgress(Tab t, int percent) {
+        t.progress = percent;
+        if (t != tab) return;
+        boolean loading = percent < 100 && !t.atStart;
+        progress.setVisibility(loading ? View.VISIBLE : View.INVISIBLE);
+        progress.setScaleX(Math.max(5, percent) / 100f);
+        if (loading != (bar.reload.getTag() != null)) {
+            bar.reload.setTag(loading ? "loading" : null);
+            bar.reload.setImageResource(loading ? R.drawable.ic_stop : R.drawable.ic_reload);
+        }
+    }
+
+    @Override
+    public void onPageDone(Tab t) {
+        if (!t.isPrivate && t.url.startsWith("http")) store.visited(t.title, t.url);
+        if (store.zoom != 1f) t.page("zoom(" + store.zoom + ")", r -> { });
+        if (t != tab) return;
+        onChanged(t);
+        if (!store.cursorMode && !t.atStart) t.page("start()", r -> { });
+    }
+
+    @Override
+    public void onScrolled(Tab t, int dy) {
+        if (t == tab && !t.atStart && dy != 0 && !bar.hasFocus()) setBar(dy < 0);
+    }
+
+    @Override
+    public void onFullscreen(Tab t, boolean on) {
+        fullscreen = on;
+        remote.stop();
+        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), root);
+        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (on) {
+            c.hide(WindowInsetsCompat.Type.systemBars());
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            remote.hide();
+        } else {
+            c.show(WindowInsetsCompat.Type.systemBars());
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            remote.wake();
+        }
+        setBar(!on);
+        if (tab != null) tab.view().requestFocus();
+    }
+
+    @Override
+    public Tab onNewWindow(Tab opener, String url) {
+        return openTab(url, opener, true);
+    }
+
+    @Override
+    public void onCloseRequest(Tab t) {
+        handler.post(() -> closeTab(t));
+    }
+
+    @Override
+    public void onDownload(Tab t, Tab.DownloadRequest r) {
+        r.cookies = t.cookies(r.url);
+        downloads.confirm(r);
+    }
+
+    /** A picture, video or text file was opened directly. */
+    protected void offerFile(String url, Runnable open) {
+        new Panel(this, Urls.fileName(url, null, null)).message(url).rows(rows -> {
+            rows.add(new Panel.Row("Open in the browser", open));
+            rows.add(new Panel.Row("Download", () -> save(url)));
+            addLinkActions(rows, url);
+            rows.add(new Panel.Row("Cancel", null));
+        }).show();
+    }
+
+    private void save(String url) {
+        Tab.DownloadRequest r = new Tab.DownloadRequest();
+        r.url = url;
+        onDownload(tab, r);
+    }
+
+    @Override
+    public void onLongPress(Tab t, Tab.Target target) {
+        if (t != tab || target.isEmpty()) return;
+        String head = target.text != null && !target.text.isEmpty() ? target.text
+                : target.link != null ? "Link" : "Media";
+        new Panel(this, head).message(target.link != null ? target.link : target.media).rows(rows -> {
+            if (target.link != null) {
+                rows.add(new Panel.Row("Open in new tab", () -> openTab(target.link, t, true)));
+                rows.add(new Panel.Row("Open in background", () -> {
+                    openTab(target.link, t, false);
+                    Ui.toast(this, "Opened in a new tab");
+                }));
+                rows.add(new Panel.Row("Copy link", () -> copy(target.link)));
+            }
+            if (target.media != null) {
+                rows.add(new Panel.Row("Save image or video", () -> save(target.media))
+                        .subtitle(target.media.startsWith("data:") ? null : target.media));
+                if (!store.bookmarks.isEmpty()) {
+                    rows.add(new Panel.Row("Use as a tile's picture\u2026", () -> pictureForTile(target.media)));
+                }
+            }
+            if (target.link != null) {
+                rows.add(new Panel.Row("Save link target", () -> save(target.link)));
+                addLinkActions(rows, target.link);
+            }
+            rows.add(new Panel.Row("Close", null));
+        }).show();
+    }
+
+    private void copy(String text) {
+        ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
+                .setPrimaryClip(ClipData.newPlainText("Link", text));
+        Ui.toast(this, "Copied");
+    }
+
+    // ---- remote control ----
+
+    // The address box waits for Back to be let go: a keyboard that is already open when the
+    // key comes up takes that as "close me". Until then the bar shows what is about to open.
+    private final Runnable longBack = () -> {
+        backHeld = true;
+        setBar(true);
+        bar.hover(bar.address);
+    };
+    private boolean backDown, backHeld;
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int key = e.getKeyCode();
+        boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
+        switch (key) {
+            case KeyEvent.KEYCODE_BACK:
+                if (press) {
+                    backDown = true;
+                    backHeld = false;
+                    handler.postDelayed(longBack, LONG_PRESS_MS);
+                } else if (e.getAction() == KeyEvent.ACTION_UP) {
+                    handler.removeCallbacks(longBack);
+                    if (backHeld) bar.hover(null);
+                    if (backDown && !e.isCanceled()) {
+                        if (backHeld) address();
+                        else goBackOrLeave();
+                    }
+                    backDown = backHeld = false;
+                }
+                return true;
+            case KeyEvent.KEYCODE_MENU:
+                if (press) menu();
+                return true;
+            case KeyEvent.KEYCODE_SEARCH:
+                if (press) address();
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
+            case KeyEvent.KEYCODE_MEDIA_PLAY:
+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
+                if (press) {
+                    if (fullscreen) tab.page("media('toggle')", r -> { });
+                    else cursorMode();
+                }
+                return true;
+            case KeyEvent.KEYCODE_MEDIA_REWIND:
+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    boolean fwd = key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
+                    if (fullscreen) tab.page("media(" + (fwd ? 10 : -10) + ")", r -> { });
+                    else if (press && fwd) forward();
+                    else if (press) back();
+                }
+                return true;
+            case KeyEvent.KEYCODE_CHANNEL_UP:
+            case KeyEvent.KEYCODE_CHANNEL_DOWN:
+            case KeyEvent.KEYCODE_PAGE_UP:
+            case KeyEvent.KEYCODE_PAGE_DOWN:
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    boolean up = key == KeyEvent.KEYCODE_CHANNEL_UP || key == KeyEvent.KEYCODE_PAGE_UP;
+                    scrollPage(remote.x, remote.y, 0, stage.getHeight() * (up ? -0.8f : 0.8f));
+                }
+                return true;
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                // Enter from a real keyboard while typing in the page belongs to the page.
+                if (!bar.hasFocus() && ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).isAcceptingText()) {
+                    return super.dispatchKeyEvent(e);
+                }
+                // fall through
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_BUTTON_A:
+                if (keyboardUp || bar.hasFocus()) return super.dispatchKeyEvent(e);
+                pressOk(e);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (keyboardUp) return super.dispatchKeyEvent(e);
+                if (bar.hasFocus()) {
+                    if (key == KeyEvent.KEYCODE_DPAD_DOWN) {
+                        if (press) focusPage();
+                        return true;
+                    }
+                    return key == KeyEvent.KEYCODE_DPAD_UP || super.dispatchKeyEvent(e);
+                }
+                if (store.cursorMode) remote.key(e);
+                else if (e.getAction() == KeyEvent.ACTION_DOWN) moveHighlight(key);
+                return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    /** Cursor off: jump to the nearest link or button in that direction. */
+    private void moveHighlight(int key) {
+        if (tab.atStart) {
+            if (!start.move(key)) focusBar();
+            else if (key == KeyEvent.KEYCODE_DPAD_DOWN && start.getScrollY() > 0) setBar(false);
+            return;
+        }
+        // One question at a time, so holding a key never builds up a queue on slow pages.
+        long now = SystemClock.uptimeMillis();
+        if (movePending && now - moveSentAt < 600 || now - moveSentAt < 90) return;
+        moveSentAt = now;
+        movePending = true;
+        boolean up = key == KeyEvent.KEYCODE_DPAD_UP, down = key == KeyEvent.KEYCODE_DPAD_DOWN;
+        String dir = up ? "up" : down ? "down" : key == KeyEvent.KEYCODE_DPAD_LEFT ? "left" : "right";
+        Tab asked = tab;
+        tab.page("move('" + dir + "')", r -> {
+            movePending = false;
+            if (asked != tab) return;
+            if (r == null) {
+                Ui.toast(this, "Highlight mode can't run on this page, so the cursor is on");
+                store.cursorMode = true;
+                showCursorMode();
+            } else if (up && r.equals("top")) {
+                focusBar();
+            } else if (up || down) {
+                setBar(up);
+            }
+        });
+    }
+
+    // OK is passed on as a finger: down when pressed, up when released. Holding it is therefore a
+    // real long press, and moving the cursor while holding is a real drag.
+    private long downTime;
+    private float touchX, touchY;
+    private boolean touching, wantRelease;
+    private View pressedButton;
+
+    private void pressOk(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_UP) {
+            if (pressedButton != null) {
+                View b = pressedButton;
+                pressedButton = null;
+                b.performClick();
+            } else if (touching) {
+                touch(MotionEvent.ACTION_UP);
+                touching = false;
+            } else {
+                wantRelease = true;
+            }
+            return;
+        }
+        if (e.getRepeatCount() > 0) return;
+        wantRelease = false;
+        if (store.cursorMode) {
+            remote.wake();
+            pressedButton = barVisible ? bar.childAt(remote.x, remote.y) : null;
+            if (pressedButton == null && !(barVisible && remote.y < barHeight)) {
+                startTouch(remote.x, remote.y - stage.getTranslationY());
+            }
+        } else if (tab.atStart) {
+            float[] p = start.litPoint();
+            if (p != null) startTouch(p[0], p[1]);
+        } else {
+            Tab asked = tab;
+            tab.page("point()", r -> {
+                int comma = r == null ? -1 : r.indexOf(',');
+                if (asked != tab || comma < 0) return;
+                View v = tab.view();
+                startTouch(Float.parseFloat(r.substring(0, comma)) * v.getWidth(),
+                        Float.parseFloat(r.substring(comma + 1)) * v.getHeight());
+                if (wantRelease) {
+                    touch(MotionEvent.ACTION_UP);
+                    touching = false;
+                }
+            });
+        }
+    }
+
+    private void startTouch(float x, float y) {
+        touchX = Math.max(1, Math.min(x, stage.getWidth() - 1));
+        touchY = Math.max(1, Math.min(y, stage.getHeight() - 1));
+        downTime = SystemClock.uptimeMillis();
+        touching = true;
+        touch(MotionEvent.ACTION_DOWN);
+    }
+
+    private void touch(int action) {
+        MotionEvent m = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, touchX, touchY, 0);
+        m.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        pageView().dispatchTouchEvent(m);
+        m.recycle();
+    }
+
+    @Override
+    public void cursorMoved(float x, float y) {
+        View button = barVisible ? bar.childAt(x, y) : null;
+        bar.hover(button);
+        if (tab != null && tab.atStart) start.hover(x, button != null ? -1 : y - stage.getTranslationY());
+        if (touching) {
+            touchX = Math.max(1, Math.min(x, stage.getWidth() - 1));
+            touchY = Math.max(1, Math.min(y - stage.getTranslationY(), stage.getHeight() - 1));
+            touch(MotionEvent.ACTION_MOVE);
+        }
+    }
+
+    @Override
+    public void scrollPage(float x, float y, float dx, float dy) {
+        if (tab.atStart) {
+            // A short start page has nothing to scroll, so the bar stays.
+            if (dy != 0 && (dy < 0 || start.canScrollVertically(1))) setBar(dy < 0);
+            start.scrollBy(0, Math.round(dy));
+            return;
+        }
+        if (dy != 0) setBar(dy < 0);
+        float px = Math.max(2, Math.min(x, stage.getWidth() - 2));
+        float py = Math.max(2, Math.min(y - stage.getTranslationY(), stage.getHeight() - 2));
+        tab.scroll(px, py, dx, dy);
+    }
+
+    @Override
+    public void pushedTop() {
+        if (fullscreen) return;
+        setBar(true);
+        if (tab.atStart) {
+            if (!start.canScrollVertically(-1)) focusBar();
+            return;
+        }
+        if (tab.canScrollUp()) return;
+        // The page itself is at the top, but a list inside it may not be.
+        Tab asked = tab;
+        tab.page("canUp(" + remote.x / stage.getWidth() + ",0.02)", r -> {
+            if (asked == tab && (r == null || r.equals("no"))) focusBar();
+        });
+    }
+
+    @Override
+    public void pushedBottom() {
+        if (!tab.atStart || start.canScrollVertically(1)) setBar(false);
+    }
+
+    private void focusBar() {
+        if (fullscreen) return;
+        remote.stop();
+        remote.hide();
+        setBar(true);
+        bar.hover(null);
+        View v = store.cursorMode ? bar.childAt(remote.x, 1) : null;
+        (v != null ? v : bar.address).requestFocus();
+    }
+
+    protected void focusPage() {
+        pageView().requestFocus();
+        remote.wake();
+    }
+
+    private void setBar(boolean show) {
+        if (fullscreen) show = false;
+        if (show == barVisible) return;
+        barVisible = show;
+        if (!show) {
+            bar.hover(null);
+            if (bar.hasFocus()) focusPage();
+        }
+        bar.animate().translationY(show ? 0 : -barHeight).setDuration(140);
+        stage.animate().translationY(show ? barHeight : 0).setDuration(140);
+        progress.animate().translationY(show ? barHeight : 0).setDuration(140);
+    }
+
+    private void goBackOrLeave() {
+        if (keyboardUp) {
+            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE))
+                    .hideSoftInputFromWindow(root.getWindowToken(), 0);
+        } else if (fullscreen) {
+            tab.exitFullscreen();
+        } else if (bar.hasFocus()) {
+            focusPage();
+        } else if (tab.atStart && !tab.url.isEmpty()) {
+            leaveStart();
+            tab.cameFromStart = false; // or Back would go to and fro between the two
+        } else if (!tab.atStart && tab.canGoBack()) {
+            tab.goBack();
+        } else if (!tab.atStart && tab.cameFromStart) {
+            // Starts afresh, so the next Back leaves the app instead of returning to this page.
+            Tab old = tab;
+            openTab(Urls.START, null, true);
+            closeTab(old);
+        } else if (tab.opener != null) {
+            closeTab(tab);
+        } else if (SystemClock.uptimeMillis() - lastExitPress < EXIT_WINDOW_MS) {
+            finish();
+        } else {
+            lastExitPress = SystemClock.uptimeMillis();
+            Ui.toast(this, "Press back again to exit");
+        }
+    }
+
+    // ---- top bar buttons ----
+
+    @Override public void home() { load(store.home); }
+
+    @Override
+    public void back() {
+        if (tab.canGoBack() || tab.atStart && !tab.url.isEmpty() || !tab.atStart && tab.cameFromStart) goBackOrLeave();
+    }
+
+    @Override public void forward() { if (!tab.atStart && tab.canGoForward()) tab.goForward(); }
+
+    @Override
+    public void reload() {
+        if (tab.atStart) {
+            start.refresh();
+        } else if (tab.progress < 100) {
+            tab.stop();
+            onProgress(tab, 100);
+        } else {
+            tab.reload();
+        }
+    }
+
+    @Override
+    public void star() {
+        if (tab.atStart) {
+            addTile();
+            return;
+        }
+        Store.Link b = store.bookmark(tab.url);
+        if (b != null) {
+            forget(b);
+            Ui.toast(this, "Bookmark removed");
+        } else {
+            store.bookmarks.add(new Store.Link(tab.title, tab.url));
+            Ui.toast(this, "Bookmarked: " + tab.title);
+        }
+        bookmarksChanged();
+    }
+
+    @Override
+    public void cursorMode() {
+        store.cursorMode = !store.cursorMode;
+        store.saveSettings();
+        showCursorMode();
+        focusPage();
+        if (tab.atStart) start.showHighlight(!store.cursorMode);
+        else tab.page(store.cursorMode ? "clear()" : "start()", r -> { });
+        Ui.toast(this, store.cursorMode ? "Cursor on" : "Cursor off: the D-pad jumps between links");
+    }
+
+    private void showCursorMode() {
+        bar.cursor.setText(store.cursorMode ? "Cursor: ON" : "Cursor: OFF");
+        remote.stop();
+        if (store.cursorMode) remote.wake();
+        else {
+            remote.hide();
+            bar.hover(null);
+        }
+    }
+
+    /** The address box, with matching bookmarks and history underneath. */
+    @Override
+    public void address() {
+        remote.stop();
+        Panel p = new Panel(this, "Go to");
+        String here = tab.atStart ? "" : tab.url;
+        p.input("Search or enter address", here, true, t -> load(Urls.fromInput(t, store.search)));
+        p.rows(rows -> {
+            rows.add(new Panel.Row("Go", p::submitText).stay());
+            String typed = p.text().toLowerCase(Locale.ROOT);
+            boolean all = typed.isEmpty() || typed.equals(here.toLowerCase(Locale.ROOT));
+            List<String> seen = new ArrayList<>();
+            suggest(rows, store.bookmarks, all ? "" : typed, seen);
+            suggest(rows, store.history, all ? "" : typed, seen);
+        });
+        p.onTyping(t -> p.refresh());
+        p.show();
+    }
+
+    private void suggest(List<Panel.Row> rows, List<Store.Link> from, String typed, List<String> seen) {
+        for (Store.Link l : from) {
+            if (rows.size() > 12) return;
+            if (seen.contains(l.url)) continue;
+            if (l.url.toLowerCase(Locale.ROOT).contains(typed) || l.title.toLowerCase(Locale.ROOT).contains(typed)) {
+                seen.add(l.url);
+                rows.add(new Panel.Row(l.title, () -> load(l.url)).subtitle(l.url));
+            }
+        }
+    }
+
+    @Override
+    public void tabs() {
+        Panel[] p = new Panel[1];
+        p[0] = new Panel(this, "Tabs").select(tabs.indexOf(tab)).rows(rows -> {
+            for (Tab t : tabs) {
+                String name = t.atStart ? "Start page" : t.title.isEmpty() ? t.url.isEmpty() ? "New tab" : t.url : t.title;
+                rows.add(new Panel.Row((t.isPrivate ? "[Private] " : "") + name, () -> {
+                    switchTo(t);
+                    focusPage();
+                }).subtitle(t.atStart ? null : t.url).value(t == tab ? "\u25CF" : null).extra("\u2715", () -> closeTab(t)));
+            }
+            rows.add(new Panel.Row("+ New tab", () -> openTab(store.home, null, true)));
+        });
+        p[0].show();
+    }
+
+    @Override
+    public void menu() {
+        remote.stop();
+        new Panel(this, "Menu").rows(rows -> {
+            rows.add(new Panel.Row("Bookmarks", this::bookmarks));
+            rows.add(new Panel.Row("History", this::history));
+            rows.add(new Panel.Row("Downloads", downloads::show));
+            rows.add(new Panel.Row("New tab", () -> openTab(store.home, null, true)));
+            addEditionMenu(rows);
+            rows.add(new Panel.Row("Private browsing", this::togglePrivate).value(onOff(privateMode)));
+            rows.add(new Panel.Row("Search engine\u2026", this::searchEngine).value(SearchEngines.nameOf(store.search)));
+            rows.add(new Panel.Row("User agent\u2026", this::userAgent).value(UserAgents.nameOf(store.agent)));
+            rows.add(new Panel.Row("Request desktop site", () -> {
+                store.desktop = !store.desktop;
+                applyToTabs();
+            }).value(onOff(store.desktop)).stay());
+            rows.add(new Panel.Row("Zoom", null).value(Math.round(store.zoom * 100) + "%").adjust(d -> {
+                store.zoom = Math.max(0.5f, Math.min(3f, Math.round(store.zoom * 10 + d) / 10f));
+                store.saveSettings();
+                if (!tab.atStart) tab.page("zoom(" + store.zoom + ")", r -> { });
+            }));
+            rows.add(new Panel.Row("Cursor speed", null).value("" + (int) store.cursorSpeed).adjust(d -> {
+                store.cursorSpeed += d;
+                store.saveSettings();
+            }));
+            rows.add(new Panel.Row("Scroll speed", null).value("" + (int) store.scrollSpeed).adjust(d -> {
+                store.scrollSpeed += d * 5;
+                store.saveSettings();
+            }));
+            rows.add(new Panel.Row("Hide idle cursor", () -> {
+                store.cursorAutoHide = !store.cursorAutoHide;
+                store.saveSettings();
+                remote.wake();
+            }).value(onOff(store.cursorAutoHide)).stay());
+            rows.add(new Panel.Row("JavaScript", () -> {
+                store.javascript = !store.javascript;
+                applyToTabs();
+            }).value(onOff(store.javascript)).stay());
+            rows.add(new Panel.Row("Homepage\u2026", this::homepage).subtitle(store.home.equals(Urls.START) ? "Start page" : store.home));
+            rows.add(new Panel.Row("Download location\u2026", downloads::chooseFolder));
+            rows.add(new Panel.Row("Backup and restore\u2026", this::backup));
+            rows.add(new Panel.Row("Created by burnSYMBOL.com", () -> load("https://burnsymbol.com"))
+                    .subtitle(version()));
+        }).show();
+    }
+
+    protected static String onOff(boolean b) { return b ? "ON" : "OFF"; }
+
+    private String version() {
+        try {
+            return "Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
+    private void applyToTabs() {
+        store.saveSettings();
+        for (Tab t : tabs) t.applySettings(store);
+        if (!tab.url.isEmpty()) tab.reload();
+    }
+
+    private void togglePrivate() {
+        privateMode = !privateMode;
+        if (privateMode) {
+            openTab(store.home, null, true);
+            Ui.toast(this, "Private browsing on: new tabs leave nothing behind");
+            return;
+        }
+        boolean normalLeft = false;
+        for (Tab t : tabs) normalLeft |= !t.isPrivate;
+        if (!normalLeft) openTab(store.home, null, false);
+        for (Tab t : new ArrayList<>(tabs)) if (t.isPrivate) closeTab(t);
+        onPrivateModeEnded();
+        Ui.toast(this, "Private browsing off");
+    }
+
+    // ---- bookmarks ----
+
+    private void bookmarks() {
+        new Panel(this, "Bookmarks").rows(rows -> {
+            for (String f : store.folders) {
+                rows.add(new Panel.Row("\uD83D\uDCC1 " + f, () -> folder(f)).value("" + store.inFolder(f).size())
+                        .extra("Edit", () -> editFolder(f)));
+            }
+            addBookmarkRows(rows, null);
+            rows.add(new Panel.Row("+ New folder\u2026", () -> newFolder(name -> folder(name))));
+        }).show();
+    }
+
+    private void folder(String name) {
+        new Panel(this, name).rows(rows -> {
+            addBookmarkRows(rows, name);
+            rows.add(new Panel.Row("All bookmarks", this::bookmarks));
+        }).show();
+    }
+
+    private void addBookmarkRows(List<Panel.Row> rows, String folder) {
+        for (Store.Link b : store.inFolder(folder)) {
+            rows.add(new Panel.Row(b.title, () -> load(b.url)).subtitle(b.url).extra("Edit", () -> edit(b)));
+        }
+        if (tab.atStart) return;
+        rows.add(new Panel.Row("+ Add this page", () ->
+                new Panel(this, "Bookmark name").input("Name", tab.title, false, name -> {
+                    Store.Link b = new Store.Link(name, tab.url);
+                    b.folder = folder;
+                    store.bookmarks.add(b);
+                    bookmarksChanged();
+                    Ui.toast(this, "Bookmarked: " + name);
+                }).show()).subtitle(tab.url));
+    }
+
+    private void newFolder(Tab.Reply then) {
+        new Panel(this, "New folder").input("Folder name", "", false, name -> {
+            store.addFolder(name);
+            bookmarksChanged();
+            then.on(name);
+        }).show();
+    }
+
+    private void editFolder(String name) {
+        new Panel(this, name).rows(rows -> {
+            rows.add(new Panel.Row("Open", () -> folder(name)));
+            rows.add(new Panel.Row("Rename", () -> new Panel(this, "Folder name").input("Name", name, false, now -> {
+                if (now.equals(name)) return;
+                if (store.folders.contains(now)) {
+                    Ui.toast(this, "There is already a folder with that name");
+                    return;
+                }
+                store.folders.set(store.folders.indexOf(name), now);
+                for (Store.Link b : store.inFolder(name)) b.folder = now;
+                bookmarksChanged();
+            }).show()));
+            rows.add(new Panel.Row("Remove folder", () -> {
+                for (Store.Link b : store.inFolder(name)) b.folder = null;
+                store.folders.remove(name);
+                bookmarksChanged();
+                Ui.toast(this, "Folder removed. Its bookmarks were kept.");
+            }).subtitle("Its bookmarks move out of it"));
+            rows.add(new Panel.Row("Cancel", null));
+        }).show();
+    }
+
+    private void addTile() {
+        new Panel(this, "New tile: address").input("example.com", "", true, address -> {
+            String url = Urls.asAddress(address);
+            String host = Urls.host(url);
+            new Panel(this, "New tile: name").input("Name", host.startsWith("www.") ? host.substring(4) : host, false, name -> {
+                store.bookmarks.add(new Store.Link(name, url));
+                bookmarksChanged();
+            }).show();
+        }).show();
+    }
+
+    private void edit(Store.Link b) {
+        new Panel(this, b.title).message(b.url).rows(rows -> {
+            rows.add(new Panel.Row("Rename", () ->
+                    new Panel(this, "Name").input("Name", b.title, false, name -> {
+                        b.title = name;
+                        bookmarksChanged();
+                    }).show()));
+            rows.add(new Panel.Row("Change address", () ->
+                    new Panel(this, "Address").input("https://example.com", b.url, true, address -> {
+                        b.url = Urls.asAddress(address);
+                        bookmarksChanged();
+                    }).show()));
+            rows.add(new Panel.Row("Picture\u2026", () -> picture(b)).value(b.image == null ? "Site's own" : "Custom"));
+            rows.add(new Panel.Row("Move to folder\u2026", () -> moveToFolder(b)).value(b.folder));
+            rows.add(new Panel.Row("Move earlier", () -> move(b, -1)).stay());
+            rows.add(new Panel.Row("Move later", () -> move(b, 1)).stay());
+            rows.add(new Panel.Row("Remove", () -> {
+                forget(b);
+                bookmarksChanged();
+            }));
+            rows.add(new Panel.Row("Close", null));
+        }).show();
+    }
+
+    private void forget(Store.Link b) {
+        store.bookmarks.remove(b);
+        pictures.delete(b.image);
+    }
+
+    private void move(Store.Link b, int by) {
+        List<Store.Link> beside = store.inFolder(b.folder);
+        int to = beside.indexOf(b) + by;
+        if (to < 0 || to >= beside.size()) return;
+        java.util.Collections.swap(store.bookmarks, store.bookmarks.indexOf(b), store.bookmarks.indexOf(beside.get(to)));
+        bookmarksChanged();
+    }
+
+    private void moveToFolder(Store.Link b) {
+        new Panel(this, "Move to").rows(rows -> {
+            if (b.folder != null) rows.add(new Panel.Row("No folder", () -> put(b, null)));
+            for (String f : store.folders) {
+                if (!f.equals(b.folder)) rows.add(new Panel.Row("\uD83D\uDCC1 " + f, () -> put(b, f)));
+            }
+            rows.add(new Panel.Row("+ New folder\u2026", () -> newFolder(f -> put(b, f))));
+        }).show();
+    }
+
+    private void put(Store.Link b, String folder) {
+        b.folder = folder;
+        bookmarksChanged();
+        Ui.toast(this, "Moved to " + (folder == null ? "Bookmarks" : folder));
+    }
+
+    // ---- tile pictures ----
+
+    private static final int PICK_PICTURE = 71, PICK_BACKUP = 72;
+    private Store.Link pictureFor;
+
+    private void picture(Store.Link b) {
+        new Panel(this, "Picture for " + b.title)
+                .message("You can also hold OK on any picture on a website and use it from there.").rows(rows -> {
+            rows.add(new Panel.Row("From an address\u2026", () ->
+                    new Panel(this, "Picture address").input("https://example.com/picture.png", "", true,
+                            t -> usePicture(b, Urls.asAddress(t))).show()));
+            rows.add(new Panel.Row("From this device\u2026", () -> {
+                pictureFor = b;
+                pick("image/*", PICK_PICTURE);
+            }));
+            if (b.image != null) rows.add(new Panel.Row("Use the site's own", () -> setPicture(b, null)));
+        }).show();
+    }
+
+    private void pictureForTile(String address) {
+        new Panel(this, "Use on which tile?").rows(rows -> {
+            for (Store.Link b : store.bookmarks) {
+                rows.add(new Panel.Row(b.title, () -> usePicture(b, address)).subtitle(b.url));
+            }
+        }).show();
+    }
+
+    private void usePicture(Store.Link b, String address) {
+        Ui.toast(this, "Getting the picture\u2026");
+        pictures.add(address, name -> {
+            if (name == null) Ui.toast(this, "That isn't a picture that can be used");
+            else setPicture(b, name);
+        });
+    }
+
+    private void setPicture(Store.Link b, String name) {
+        pictures.delete(b.image);
+        b.image = name;
+        bookmarksChanged();
+        Ui.toast(this, "Tile picture changed");
+    }
+
+    private void pick(String type, int request) {
+        try {
+            startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(Intent.CATEGORY_OPENABLE).setType(type), request);
+        } catch (android.content.ActivityNotFoundException e) {
+            Ui.toast(this, "This device has no file picker. Use an address instead.");
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
+        if (uri == null) return;
+        if (request == PICK_BACKUP) readBackup(uri);
+        if (request == PICK_PICTURE && pictureFor != null) {
+            Store.Link b = pictureFor;
+            Http.IO.execute(() -> {
+                String name = null;
+                try {
+                    name = pictures.save(Pictures.limited(getContentResolver().openInputStream(uri)));
+                } catch (Exception e) {
+                    Log.w("Monkey", "picture", e);
+                }
+                String saved = name;
+                runOnUiThread(() -> {
+                    if (saved == null) Ui.toast(this, "That picture can't be used");
+                    else setPicture(b, saved);
+                });
+            });
+        }
+    }
+
+    // ---- backup ----
+
+    /** What only one edition has, such as Slim's userscripts. */
+    protected void addToBackup(JSONObject backup) throws JSONException { }
+    protected void restoreEdition(JSONObject backup) throws JSONException { }
+
+    private void backup() {
+        new Panel(this, "Backup and restore")
+                .message("Bookmarks, folders, tile pictures and settings. History, passwords and sign-ins are not included.")
+                .rows(rows -> {
+            rows.add(new Panel.Row("Save a backup", () -> downloads.withPermission(this::saveBackup)));
+            for (File f : backups()) {
+                rows.add(new Panel.Row("Restore " + f.getName(), () -> readBackup(Uri.fromFile(f))).subtitle(f.getParent()));
+            }
+            rows.add(new Panel.Row("Restore from a file\u2026", () -> pick("*/*", PICK_BACKUP)));
+            rows.add(new Panel.Row("Restore from an address\u2026", () ->
+                    new Panel(this, "Backup address").input("https://example.com/backup.json", "", true, t -> {
+                        String address = Urls.asAddress(t);
+                        if (address.startsWith("http")) readBackup(Uri.parse(address));
+                    }).show()));
+        }).show();
+    }
+
+    private List<File> backups() {
+        List<File> out = new ArrayList<>();
+        File dir = downloads.folder();
+        File[] all = dir == null ? null : dir.listFiles((d, n) -> n.startsWith("backup") && n.endsWith(".json"));
+        if (all == null) return out;
+        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
+        for (int i = 0; i < Math.min(5, all.length); i++) if (all[i].canRead()) out.add(all[i]);
+        return out;
+    }
+
+    private void saveBackup() {
+        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new java.util.Date());
+        File to = Downloads.freeFile(downloads.folder(), "backup-" + day + ".json");
+        try {
+            if (to == null) throw new IOException("no folder");
+            JSONObject o = Backup.create(store, pictures);
+            addToBackup(o);
+            try (FileOutputStream out = new FileOutputStream(to)) {
+                out.write(o.toString(1).getBytes("UTF-8"));
+            }
+            new Panel(this, "Backup saved").message(to.getPath()
+                    + "\n\nCopy it to another device or to cloud storage before you uninstall the app: newer Android"
+                    + " versions may not let a fresh install read files the old one made.")
+                    .rows(rows -> rows.add(new Panel.Row("OK", null))).show();
+        } catch (IOException | JSONException e) {
+            Log.w("Monkey", "backup", e);
+            Ui.toast(this, "The backup couldn't be saved");
+        }
+    }
+
+    private void readBackup(Uri from) {
+        Http.IO.execute(() -> {
+            JSONObject o = null;
+            try {
+                InputStream in = from.getScheme().startsWith("http") ? Http.open(from.toString()).getInputStream()
+                        : getContentResolver().openInputStream(from);
+                o = Backup.parse(new String(Http.bytes(in, 60_000_000), "UTF-8"));
+            } catch (Exception e) {
+                Log.w("Monkey", "backup", e);
+            }
+            JSONObject found = o;
+            runOnUiThread(() -> {
+                if (found == null) Ui.toast(this, "That isn't a PanGalactic Monkey backup");
+                else offerRestore(found);
+            });
+        });
+    }
+
+    private void offerRestore(JSONObject o) {
+        org.json.JSONArray b = o.optJSONArray("bookmarks"), s = o.optJSONArray("userscripts");
+        String what = (b == null ? 0 : b.length()) + " bookmarks"
+                + (s == null || s.length() == 0 ? "" : ", " + s.length() + " userscripts");
+        Panel.ask(this, "Restore this backup?", "It holds " + what
+                + ".\n\nYour settings will be replaced. Bookmarks are added to the ones you have. Only use backups you made yourself.",
+                "Restore", () -> {
+            try {
+                int added = Backup.restore(o, store, pictures);
+                restoreEdition(o);
+                showCursorMode();
+                bookmarksChanged();
+                if (tab.atStart) showStart(true);
+                applyToTabs();
+                Ui.toast(this, "Restored: " + added + " bookmarks added");
+            } catch (JSONException e) {
+                Log.w("Monkey", "restore", e);
+                Ui.toast(this, "The backup is damaged");
+            }
+        });
+    }
+
+    // ---- search engine and user agent ----
+
+    private void searchEngine() {
+        new Panel(this, "Search engine").rows(rows -> {
+            boolean preset = false;
+            for (String[] p : SearchEngines.PRESETS) {
+                boolean on = p[1].equals(store.search);
+                preset |= on;
+                rows.add(new Panel.Row(p[0], () -> setSearch(p[1])).value(on ? "\u25CF" : null));
+            }
+            rows.add(new Panel.Row("Other\u2026", () -> new Panel(this, "Search address")
+                    .message("Put %s where the search words go").input("https://example.com/search?q=%s",
+                            "https://", true, t -> {
+                        String address = Urls.asAddress(t);
+                        if (SearchEngines.isValid(address)) setSearch(address);
+                        else Ui.toast(this, "The address needs %s in it");
+                    }).show()).value(preset ? null : SearchEngines.nameOf(store.search)));
+        }).show();
+    }
+
+    private void setSearch(String template) {
+        store.search = template;
+        store.saveSettings();
+        if (tab.atStart) start.refresh();
+        Ui.toast(this, "Searching with " + SearchEngines.nameOf(template));
+    }
+
+    private void userAgent() {
+        new Panel(this, "User agent").message("Which browser sites think this is. Try another one if a site acts up.")
+                .rows(rows -> {
+            for (String[] c : UserAgents.CHOICES) {
+                rows.add(new Panel.Row(c[1], () -> setAgent(c[0])).subtitle(c[2])
+                        .value(c[0].equals(store.agent) ? "\u25CF" : null));
+            }
+            rows.add(new Panel.Row("Custom\u2026", () -> new Panel(this, "Custom user agent")
+                    .input("Mozilla/5.0 \u2026", store.customAgent, true, t -> {
+                        store.customAgent = t;
+                        setAgent(UserAgents.CUSTOM);
+                    }).show()).subtitle(store.customAgent.isEmpty() ? null : store.customAgent)
+                    .value(store.agent.equals(UserAgents.CUSTOM) ? "\u25CF" : null));
+        }).show();
+    }
+
+    private void setAgent(String key) {
+        store.agent = key;
+        applyToTabs();
+        Ui.toast(this, "User agent: " + UserAgents.nameOf(key));
+    }
+
+    private void history() {
+        if (store.history.isEmpty()) {
+            Ui.toast(this, "No history yet");
+            return;
+        }
+        new Panel(this, "History").rows(rows -> {
+            for (Store.Link h : store.history) {
+                rows.add(new Panel.Row(h.title, () -> load(h.url)).subtitle(h.url).extra("\u2715", () -> {
+                    store.history.remove(h);
+                    store.saveHistory();
+                }));
+            }
+            rows.add(new Panel.Row("Clear all history", () -> {
+                store.history.clear();
+                store.saveHistory();
+                Ui.toast(this, "History cleared");
+            }));
+        }).show();
+    }
+
+    private void homepage() {
+        Panel p = new Panel(this, "Homepage");
+        p.input("https://example.com", store.home.equals(Urls.START) ? "" : store.home, true, t -> setHome(Urls.asAddress(t)));
+        p.rows(rows -> {
+            rows.add(new Panel.Row("Save", p::submitText).stay());
+            rows.add(new Panel.Row("Start page with search and tiles", () -> {
+                setHome(Urls.START);
+                goToStart();
+            }).subtitle("Your bookmarks as tiles. Works without internet.")
+                    .value(store.home.equals(Urls.START) ? "\u25CF" : null));
+            rows.add(new Panel.Row("burnSYMBOL.com", () -> setHome(Store.DEFAULT_HOME))
+                    .value(store.home.equals(Store.DEFAULT_HOME) ? "\u25CF" : null));
+            if (!tab.atStart) rows.add(new Panel.Row("Use this page", () -> setHome(tab.url)).subtitle(tab.url));
+        });
+        p.show();
+    }
+
+    private void setHome(String url) {
+        store.home = url;
+        store.saveSettings();
+        Ui.toast(this, "Homepage: " + (url.equals(Urls.START) ? "start page" : url));
+    }
+}

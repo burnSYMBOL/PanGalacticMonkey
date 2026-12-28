@@ -1,0 +1,555 @@
+package com.example.tvbrowser;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.util.Base64;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.FrameLayout;
+
+import com.example.tvbrowser.core.Links;
+import com.example.tvbrowser.core.Panel;
+import com.example.tvbrowser.core.Store;
+import com.example.tvbrowser.core.Tab;
+import com.example.tvbrowser.core.Ui;
+import com.example.tvbrowser.core.Urls;
+import com.example.tvbrowser.core.UserAgents;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.mozilla.geckoview.AllowOrDeny;
+import org.mozilla.geckoview.GeckoResult;
+import org.mozilla.geckoview.GeckoRuntime;
+import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.GeckoSessionSettings;
+import org.mozilla.geckoview.GeckoView;
+import org.mozilla.geckoview.MediaSession;
+import org.mozilla.geckoview.WebExtension;
+import org.mozilla.geckoview.WebRequestError;
+import org.mozilla.geckoview.WebResponse;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** A page shown by Gecko, the engine of Firefox. All tabs share one view. */
+final class GeckoTab extends Tab {
+
+    /** The parts of Chunky that a page needs. */
+    interface Chunky {
+        void openFile(GeckoTab t, String url);
+        void installExtension(String url);
+        void tabCreated(GeckoTab t);
+    }
+
+    private final Activity activity;
+    private final Chunky chunky;
+    private final GeckoRuntime runtime;
+    private final GeckoView view;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    final GeckoSession session;
+    /** The tab underneath a pop-up stays the one extensions talk about. */
+    private boolean isPopup;
+
+    private GeckoSession.SessionState state;
+    private boolean started;    // false while Gecko itself is about to open this tab
+    private boolean visible, back, forward, fullscreen, playing, closed;
+    private int scrollY;
+    private long crashedAt;
+    private boolean keepsCrashing;
+    private String allowedFile; // a picture or text file the user chose to open here
+    private MediaSession media;
+    private double position;
+    private long positionAt;
+    private WebExtension.Port port;
+    private final Map<Integer, Reply> replies = new HashMap<>();
+    private int nextReply;
+
+    GeckoTab(Activity a, Host host, Chunky chunky, GeckoRuntime runtime, GeckoView view,
+             GeckoSession.PromptDelegate prompts, boolean isPrivate) {
+        super(host, isPrivate);
+        activity = a;
+        this.chunky = chunky;
+        this.runtime = runtime;
+        this.view = view;
+        session = new GeckoSession(new GeckoSessionSettings.Builder()
+                .usePrivateMode(isPrivate)
+                .suspendMediaWhenInactive(true)
+                .build());
+        session.setContentDelegate(new Content());
+        session.setNavigationDelegate(new Navigation());
+        session.setProgressDelegate(new Progress());
+        session.setPermissionDelegate(new Permissions());
+        session.setPromptDelegate(prompts);
+        session.setMediaSessionDelegate(new Media());
+        session.setScrollDelegate(new GeckoSession.ScrollDelegate() {
+            @Override
+            public void onScrollChanged(GeckoSession s, int x, int y) {
+                int by = y - scrollY;
+                scrollY = y;
+                host.onScrolled(GeckoTab.this, by);
+            }
+        });
+        Engine.whenReady(() -> {
+            if (Engine.bridge() != null) {
+                session.getWebExtensionController().setMessageDelegate(Engine.bridge(), new Bridge(), "browser");
+            }
+        });
+        chunky.tabCreated(this);
+    }
+
+    // ---- Tab ----
+
+    @Override public View view() { return view; }
+
+    @Override
+    public void load(String address) {
+        if (route(address)) return;
+        started = true;
+        url = address;
+        Engine.whenReady(() -> {
+            if (closed || !address.equals(url)) return;
+            useAgentFor(address);
+            open();
+            session.loadUri(address);
+        });
+    }
+
+    /** Gets ready for an extension's pop-up, which Gecko only loads into a tab that is open. */
+    void becomePopup() {
+        isPopup = true;
+        started = true;
+        open();
+    }
+
+    boolean isPopup() { return isPopup; }
+
+    private void open() {
+        if (!session.isOpen()) {
+            session.open(runtime);
+            if (visible) attach();
+        }
+    }
+
+    @Override
+    public void reload() {
+        if (keepsCrashing || !session.isOpen()) {
+            keepsCrashing = false;
+            open();
+            session.loadUri(url);
+        } else session.reload();
+    }
+
+    @Override public void stop() { session.stop(); }
+    @Override public boolean canGoBack() { return back; }
+    @Override public boolean canGoForward() { return forward; }
+    @Override public void goBack() { session.goBack(); }
+    @Override public void goForward() { session.goForward(); }
+    @Override public boolean canScrollUp() { return scrollY > 0; }
+
+    @Override
+    public void show(FrameLayout stage) {
+        visible = true;
+        if (view.getParent() == null) stage.addView(view, 0, new FrameLayout.LayoutParams(-1, -1));
+        if (session.isOpen()) attach();
+        else if (started) Engine.whenReady(this::revive);
+        else waitForEngine(0);
+    }
+
+    /** Gecko opens windows that a page asked for, a moment after it was given this tab. */
+    private void waitForEngine(int tries) {
+        if (closed || !visible) return;
+        if (session.isOpen()) attach();
+        else if (tries < 200) handler.postDelayed(() -> waitForEngine(tries + 1), 16);
+    }
+
+    private void attach() {
+        if (view.getSession() != session) {
+            if (view.getSession() != null) view.releaseSession();
+            view.coverUntilFirstPaint(Color.WHITE);
+            view.setSession(session);
+        }
+        session.setActive(true);
+        session.setPriorityHint(GeckoSession.PRIORITY_HIGH);
+        if (!isPopup) runtime.getWebExtensionController().setTabActive(session, true);
+    }
+
+    private void detach() {
+        if (view.getSession() == session) view.releaseSession();
+    }
+
+    @Override
+    public void hide() {
+        visible = false;
+        detach();
+        if (!session.isOpen()) return;
+        session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
+        session.setActive(false);
+    }
+
+    /** Called when the tab shown over this one is not a pop-up of its own. */
+    void notActiveForExtensions() {
+        if (session.isOpen()) runtime.getWebExtensionController().setTabActive(session, false);
+    }
+
+    @Override
+    public void setPaused(boolean paused) {
+        if (session.isOpen()) session.setActive(!paused);
+    }
+
+    @Override
+    public void destroy() {
+        closed = true;
+        handler.removeCallbacksAndMessages(null);
+        detach();
+        if (session.isOpen()) session.close();
+    }
+
+    @Override public boolean isDiscarded() { return started && !session.isOpen(); }
+
+    @Override
+    public void discard() {
+        if (isPopup || !started) return;
+        dropPort();
+        detach();
+        session.close();
+    }
+
+    private void revive() {
+        if (closed || session.isOpen()) return;
+        open();
+        if (state != null && !state.isEmpty()) session.restoreState(state);
+        else if (!url.isEmpty()) session.loadUri(url);
+    }
+
+    @Override
+    public void applySettings(Store s) {
+        agent = UserAgents.text(activity, s);
+        useAgentFor(url);
+        GeckoSessionSettings g = session.getSettings();
+        g.setAllowJavascript(s.javascript);
+        g.setUserAgentMode(s.desktop
+                ? GeckoSessionSettings.USER_AGENT_MODE_DESKTOP : GeckoSessionSettings.USER_AGENT_MODE_MOBILE);
+        g.setViewportMode(s.desktop
+                ? GeckoSessionSettings.VIEWPORT_MODE_DESKTOP : GeckoSessionSettings.VIEWPORT_MODE_MOBILE);
+    }
+
+    private String agent;
+
+    /** Mozilla's add-on site only offers its Install buttons to Firefox. */
+    private void useAgentFor(String address) {
+        String now = Urls.host(address).equals("addons.mozilla.org") ? null : agent;
+        GeckoSessionSettings g = session.getSettings();
+        if (!java.util.Objects.equals(now, g.getUserAgentOverride())) g.setUserAgentOverride(now);
+    }
+
+    private final MotionEvent.PointerProperties[] pointer = {new MotionEvent.PointerProperties()};
+    private final MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords()};
+
+    /** Sent as a mouse wheel event, so whatever is under the cursor scrolls, frames included. */
+    @Override
+    public void scroll(float x, float y, float dx, float dy) {
+        if (fullscreen || !session.isOpen()) return;
+        session.getPanZoomController().setScrollFactor(1);
+        pointer[0].id = 0;
+        pointer[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
+        coords[0].x = x;
+        coords[0].y = y;
+        coords[0].setAxisValue(MotionEvent.AXIS_VSCROLL, -dy);
+        coords[0].setAxisValue(MotionEvent.AXIS_HSCROLL, dx);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent e = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, pointer, coords,
+                0, 0, 1, 1, 0, 0, InputDevice.SOURCE_MOUSE, 0);
+        session.getPanZoomController().onMotionEvent(e);
+        e.recycle();
+    }
+
+    @Override
+    public void exitFullscreen() { session.exitFullScreen(); }
+
+    // ---- page.js ----
+
+    @Override
+    public void page(String call, Reply result) {
+        int open = call.indexOf('(');
+        String fn = call.substring(0, open);
+        String args = call.substring(open + 1, call.length() - 1).replace('\'', '"');
+        if (fn.equals("media") && media != null) {
+            if (args.contains("toggle")) {
+                if (playing) media.pause();
+                else media.play();
+                result.on("ok");
+                return;
+            }
+            // A player inside a frame is out of page.js's reach, but not out of Gecko's.
+            Reply asked = result;
+            result = r -> {
+                if ((r == null || r.equals("none")) && media != null) {
+                    double now = position + (playing ? (SystemClock.elapsedRealtime() - positionAt) / 1000.0 : 0);
+                    media.seekTo(Math.max(0, now + Double.parseDouble(args)), false);
+                }
+                asked.on(r);
+            };
+        }
+        if (port == null) {
+            result.on(null);
+            return;
+        }
+        try {
+            int id = nextReply++;
+            JSONObject m = new JSONObject().put("id", id).put("fn", fn).put("args", new JSONArray("[" + args + "]"));
+            replies.put(id, result);
+            port.postMessage(m);
+        } catch (JSONException e) {
+            throw new IllegalArgumentException(call, e);
+        }
+    }
+
+    private void dropPort() {
+        port = null;
+        Map<Integer, Reply> lost = new HashMap<>(replies);
+        replies.clear();
+        for (Reply r : lost.values()) r.on(null);
+    }
+
+    private final class Bridge implements WebExtension.MessageDelegate {
+        @Override
+        public void onConnect(WebExtension.Port p) {
+            if (!p.sender.isTopLevel()) return;
+            if (port != null) dropPort();
+            port = p;
+            p.setDelegate(new WebExtension.PortDelegate() {
+                @Override
+                public void onPortMessage(Object message, WebExtension.Port from) {
+                    JSONObject m = (JSONObject) message;
+                    Reply r = replies.remove(m.optInt("id", -1));
+                    if (r != null) r.on(m.isNull("out") ? null : m.optString("out"));
+                }
+
+                @Override
+                public void onDisconnect(WebExtension.Port gone) {
+                    if (port == gone) dropPort();
+                }
+            });
+        }
+    }
+
+    // ---- links that are not pages ----
+
+    /** True when the address was handled some other way than by loading it. */
+    private boolean route(String address) {
+        if (Urls.extension(address).equals("xpi")) {
+            chunky.installExtension(address);
+            return true;
+        }
+        if (address.startsWith("http") && Urls.isViewable(address) && !address.equals(allowedFile)) {
+            chunky.openFile(this, address);
+            return true;
+        }
+        return false;
+    }
+
+    void showFile(String address) {
+        allowedFile = address;
+        load(address);
+    }
+
+    // ---- Gecko callbacks ----
+
+    private final class Navigation implements GeckoSession.NavigationDelegate {
+        @Override
+        public void onLocationChange(GeckoSession s, String address,
+                                     List<GeckoSession.PermissionDelegate.ContentPermission> perms, Boolean gesture) {
+            if (address == null || (address.equals("about:blank") && !url.isEmpty())) return;
+            started = true;
+            url = address;
+            host.onChanged(GeckoTab.this);
+        }
+
+        @Override public void onCanGoBack(GeckoSession s, boolean can) { back = can; }
+        @Override public void onCanGoForward(GeckoSession s, boolean can) { forward = can; }
+
+        @Override
+        public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest r) {
+            if (r.uri.startsWith("http")) useAgentFor(r.uri);
+            if (r.isDirectNavigation) return GeckoResult.allow();
+            if (!Links.isForBrowser(r.uri)) {
+                Links.openInApp(activity, r.uri, page -> load(page));
+                return GeckoResult.deny();
+            }
+            return route(r.uri) ? GeckoResult.deny() : GeckoResult.allow();
+        }
+
+        @Override
+        public GeckoResult<GeckoSession> onNewSession(GeckoSession s, String address) {
+            return GeckoResult.fromValue(((GeckoTab) host.onNewWindow(GeckoTab.this, null)).session);
+        }
+
+        @Override
+        public GeckoResult<String> onLoadError(GeckoSession s, String address, WebRequestError e) {
+            Log.w("Monkey", "load error " + e.category + "/" + e.code + " " + address);
+            String page = "<!doctype html><meta name=viewport content='width=device-width'><title>Can't open this page</title>"
+                    + "<style>body{font:20px sans-serif;background:#111;color:#ddd;padding:12vh 10vw}h1{color:#3DFF71}"
+                    + "p{overflow-wrap:anywhere}</style><h1>Can't open this page</h1><p>" + reason(e) + "</p><p>"
+                    + android.text.TextUtils.htmlEncode(address == null ? "" : address) + "</p>";
+            return GeckoResult.fromValue("data:text/html;charset=utf-8;base64,"
+                    + Base64.encodeToString(page.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP));
+        }
+    }
+
+    private static String reason(WebRequestError e) {
+        switch (e.category) {
+            case WebRequestError.ERROR_CATEGORY_NETWORK: return "The site didn't answer. Check the internet connection and try again.";
+            case WebRequestError.ERROR_CATEGORY_SECURITY: return "The connection to this site isn't safe, so it was stopped.";
+            case WebRequestError.ERROR_CATEGORY_URI: return "This address can't be found.";
+            case WebRequestError.ERROR_CATEGORY_SAFEBROWSING: return "This site is on a list of dangerous sites.";
+            case WebRequestError.ERROR_CATEGORY_CONTENT: return "The page is damaged or uses something that isn't supported.";
+            default: return "Something went wrong while loading it.";
+        }
+    }
+
+    private final class Progress implements GeckoSession.ProgressDelegate {
+        @Override
+        public void onPageStart(GeckoSession s, String address) {
+            scrollY = 0;
+            host.onProgress(GeckoTab.this, 5);
+        }
+
+        @Override
+        public void onProgressChange(GeckoSession s, int percent) { host.onProgress(GeckoTab.this, percent); }
+
+        @Override
+        public void onPageStop(GeckoSession s, boolean success) {
+            host.onProgress(GeckoTab.this, 100);
+            if (success) host.onPageDone(GeckoTab.this);
+        }
+
+        @Override
+        public void onSessionStateChange(GeckoSession s, GeckoSession.SessionState now) { state = now; }
+    }
+
+    private final class Content implements GeckoSession.ContentDelegate {
+        @Override public void onTitleChange(GeckoSession s, String t) { title = t == null ? "" : t; }
+
+        @Override
+        public void onFullScreen(GeckoSession s, boolean on) {
+            fullscreen = on;
+            host.onFullscreen(GeckoTab.this, on);
+        }
+
+        @Override public void onCloseRequest(GeckoSession s) { host.onCloseRequest(GeckoTab.this); }
+
+        @Override
+        public void onContextMenu(GeckoSession s, int x, int y, ContextElement e) {
+            Target t = new Target();
+            t.link = e.linkUri;
+            t.media = e.srcUri;
+            t.text = e.linkText != null ? e.linkText.trim() : e.altText;
+            host.onLongPress(GeckoTab.this, t);
+        }
+
+        /** A file rather than a page. Gecko has already started to fetch it, cookies and all. */
+        @Override
+        public void onExternalResponse(GeckoSession s, WebResponse r) {
+            r.setReadTimeoutMillis(0); // the user may take a while to answer
+            DownloadRequest d = new DownloadRequest();
+            d.url = r.uri;
+            for (Map.Entry<String, String> h : r.headers.entrySet()) {
+                String name = h.getKey().toLowerCase(Locale.ROOT);
+                if (name.equals("content-disposition")) d.disposition = h.getValue();
+                else if (name.equals("content-type")) d.mime = h.getValue();
+            }
+            d.body = r.body;
+            host.onProgress(GeckoTab.this, 100);
+            host.onDownload(GeckoTab.this, d);
+        }
+
+        @Override public void onCrash(GeckoSession s) { processGone(); }
+        @Override public void onKill(GeckoSession s) { processGone(); }
+    }
+
+    /** The page ran out of memory or crashed. It loads again when looked at. */
+    private void processGone() {
+        Log.w("Monkey", "page process gone: " + url);
+        dropPort();
+        media = null;
+        if (fullscreen) {
+            fullscreen = false;
+            host.onFullscreen(this, false);
+        }
+        if (!visible || closed) return;
+        detach();
+        handler.post(() -> {
+            if (!visible || closed) return;
+            long now = SystemClock.elapsedRealtime();
+            keepsCrashing = crashedAt != 0 && now - crashedAt < 30_000;
+            crashedAt = now;
+            if (keepsCrashing) {
+                open();
+                Ui.toast(activity, "This page keeps stopping. Press reload to try again.");
+            } else {
+                Ui.toast(activity, "The page stopped and was loaded again");
+                revive();
+            }
+        });
+    }
+
+    private final class Media implements MediaSession.Delegate {
+        @Override public void onActivated(GeckoSession s, MediaSession m) { media = m; }
+        @Override public void onDeactivated(GeckoSession s, MediaSession m) { media = null; }
+        @Override public void onPlay(GeckoSession s, MediaSession m) { media = m; playing = true; }
+        @Override public void onPause(GeckoSession s, MediaSession m) { playing = false; }
+        @Override public void onStop(GeckoSession s, MediaSession m) { playing = false; }
+
+        @Override
+        public void onPositionState(GeckoSession s, MediaSession m, MediaSession.PositionState p) {
+            position = p.position;
+            positionAt = SystemClock.elapsedRealtime();
+        }
+    }
+
+    private final class Permissions implements GeckoSession.PermissionDelegate {
+        @Override
+        public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s, ContentPermission p) {
+            switch (p.permission) {
+                case PERMISSION_AUTOPLAY_AUDIBLE:
+                case PERMISSION_AUTOPLAY_INAUDIBLE:
+                case PERMISSION_MEDIA_KEY_SYSTEM_ACCESS:
+                case PERMISSION_PERSISTENT_STORAGE:
+                    return GeckoResult.fromValue(ContentPermission.VALUE_ALLOW);
+                case PERMISSION_STORAGE_ACCESS:
+                    return ask(Urls.host(p.thirdPartyOrigin) + " wants to use its cookies on " + Urls.host(p.uri));
+                case PERMISSION_LOCAL_DEVICE_ACCESS:
+                case PERMISSION_LOCAL_NETWORK_ACCESS:
+                    return ask(Urls.host(p.uri) + " wants to reach devices on your home network");
+                default: // location, notifications, headsets: nothing a TV browser can offer
+                    return GeckoResult.fromValue(ContentPermission.VALUE_DENY);
+            }
+        }
+
+        private GeckoResult<Integer> ask(String question) {
+            GeckoResult<Integer> r = new GeckoResult<>();
+            Panel p = new Panel(activity, "Allow this?").message(question).rows(rows -> {
+                rows.add(new Panel.Row("Allow", () -> r.complete(ContentPermission.VALUE_ALLOW)));
+                rows.add(new Panel.Row("Don't allow", () -> r.complete(ContentPermission.VALUE_DENY)));
+            });
+            p.setOnCancelListener(d -> r.complete(ContentPermission.VALUE_DENY));
+            p.show();
+            return r;
+        }
+
+        @Override
+        public void onAndroidPermissionsRequest(GeckoSession s, String[] names, Callback c) { c.reject(); }
+
+        @Override
+        public void onMediaPermissionRequest(GeckoSession s, String uri, MediaSource[] video, MediaSource[] audio,
+                                             MediaCallback c) { c.reject(); }
+    }
+}

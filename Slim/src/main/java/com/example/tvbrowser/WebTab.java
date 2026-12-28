@@ -1,0 +1,592 @@
+package com.example.tvbrowser;
+
+import android.annotation.SuppressLint;
+import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.net.http.SslError;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Message;
+import android.os.SystemClock;
+import android.util.Log;
+import android.view.InputDevice;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.webkit.CookieManager;
+import android.webkit.JsPromptResult;
+import android.webkit.JsResult;
+import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.SslErrorHandler;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.UserAgentMetadata;
+import androidx.webkit.WebSettingsCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+
+import com.example.tvbrowser.core.Http;
+import com.example.tvbrowser.core.Links;
+import com.example.tvbrowser.core.Panel;
+import com.example.tvbrowser.core.Store;
+import com.example.tvbrowser.core.Tab;
+import com.example.tvbrowser.core.Ui;
+import com.example.tvbrowser.core.Urls;
+import com.example.tvbrowser.core.UserAgents;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.json.JSONTokener;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** A page shown by Android's WebView. */
+final class WebTab extends Tab {
+    static final String PRIVATE_PROFILE = "private";
+    private static String pageScript;
+
+    /** The parts of Slim that a page needs. */
+    interface Slim {
+        AdBlocker ads();
+        UserScripts scripts();
+        void openFile(WebTab t, String url);
+        void openScript(WebTab t, String url);
+    }
+
+    private final Activity activity;
+    private final Slim slim;
+    private final float wheelStep;
+    final List<ScriptHandler> scriptHandlers = new ArrayList<>();
+
+    private WebView web;
+    private Bundle saved;
+    private FrameLayout stage;
+    private View fullscreen;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private Store store;
+    private volatile String pageHost = "";
+    private String allowedFile; // a picture or text file the user chose to open here
+
+    WebTab(Activity a, Host host, Slim slim, boolean isPrivate) {
+        super(host, isPrivate);
+        this.activity = a;
+        this.slim = slim;
+        wheelStep = Build.VERSION.SDK_INT >= 26
+                ? ViewConfiguration.get(a).getScaledVerticalScrollFactor() : Ui.dp(a, 64);
+        web = createWebView();
+    }
+
+    WebView web() { return web; }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private WebView createWebView() {
+        WebView w = new Page();
+        if (isPrivate && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+            WebViewCompat.setProfile(w, PRIVATE_PROFILE);
+        }
+        w.setBackgroundColor(Color.WHITE);
+        w.setVisibility(View.GONE);
+        w.setFocusable(true);
+        w.setFocusableInTouchMode(true);
+        WebSettings s = w.getSettings();
+        s.setDomStorageEnabled(true);
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        s.setSupportMultipleWindows(true);
+        s.setBuiltInZoomControls(true);
+        s.setDisplayZoomControls(false);
+        if (isPrivate) s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(w, !isPrivate);
+        if (Build.VERSION.SDK_INT >= 26) {
+            // Lets Android take memory from pages nobody is looking at.
+            w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
+        }
+        w.setWebViewClient(new Client());
+        w.setWebChromeClient(new Chrome());
+        w.setDownloadListener((url, agent, disposition, mime, length) -> {
+            DownloadRequest r = new DownloadRequest();
+            r.url = url;
+            r.userAgent = agent;
+            r.disposition = disposition;
+            r.mime = mime;
+            host.onDownload(this, r);
+        });
+        w.setOnLongClickListener(v -> longPress());
+        slim.scripts().attach(w, scriptHandlers);
+        return w;
+    }
+
+    private final class Page extends WebView {
+        Page() { super(activity); }
+
+        @Override
+        protected void onScrollChanged(int x, int y, int oldX, int oldY) {
+            super.onScrollChanged(x, y, oldX, oldY);
+            host.onScrolled(WebTab.this, y - oldY);
+        }
+
+        @Override
+        @SuppressLint("ClickableViewAccessibility")
+        public boolean onTouchEvent(MotionEvent e) {
+            lastX = e.getX();
+            lastY = e.getY();
+            return super.onTouchEvent(e);
+        }
+    }
+
+    private float lastX, lastY;
+    private long crashedAt;
+    private boolean keepsCrashing;
+
+    private boolean gone() { return web == null; }
+
+    // ---- Tab ----
+
+    @Override public View view() { return fullscreen != null ? fullscreen : web; }
+
+    @Override
+    public void load(String address) {
+        if (gone()) revive(false);
+        if (route(address)) return;
+        url = address;
+        web.loadUrl(address);
+    }
+
+    @Override
+    public void reload() {
+        if (keepsCrashing) {
+            keepsCrashing = false;
+            web.loadUrl(url);
+        } else web.reload();
+    }
+
+    @Override public void stop() { web.stopLoading(); }
+    @Override public boolean canGoBack() { return !gone() && web.canGoBack(); }
+    @Override public boolean canGoForward() { return !gone() && web.canGoForward(); }
+    @Override public void goBack() { web.goBack(); }
+    @Override public void goForward() { web.goForward(); }
+    @Override public boolean canScrollUp() { return web.canScrollVertically(-1); }
+
+    @Override
+    public void show(FrameLayout stage) {
+        this.stage = stage;
+        if (gone()) revive(true);
+        if (web.getParent() == null) stage.addView(web, new FrameLayout.LayoutParams(-1, -1));
+        web.setVisibility(View.VISIBLE);
+        web.onResume();
+    }
+
+    @Override
+    public void hide() {
+        if (gone()) return;
+        web.onPause();
+        web.setVisibility(View.GONE);
+    }
+
+    @Override
+    public void setPaused(boolean paused) {
+        if (gone()) return;
+        if (paused) {
+            web.onPause();
+            web.pauseTimers();
+            CookieManager.getInstance().flush();
+        } else {
+            web.resumeTimers();
+            web.onResume();
+        }
+    }
+
+    @Override
+    public void destroy() {
+        if (gone()) return;
+        if (stage != null) stage.removeView(web);
+        scriptHandlers.clear();
+        web.destroy();
+        web = null;
+    }
+
+    @Override public boolean isDiscarded() { return gone(); }
+
+    @Override
+    public void discard() {
+        saved = new Bundle();
+        web.saveState(saved);
+        destroy();
+    }
+
+    @Override
+    public String cookies(String address) {
+        if (!isPrivate) return CookieManager.getInstance().getCookie(address);
+        return !gone() && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
+                ? WebViewCompat.getProfile(web).getCookieManager().getCookie(address) : null;
+    }
+
+    private void revive(boolean loadPage) {
+        web = createWebView();
+        applySettings(store);
+        if (loadPage && (saved == null || web.restoreState(saved) == null) && !url.isEmpty()) web.loadUrl(url);
+        saved = null;
+    }
+
+    @Override
+    public void applySettings(Store s) {
+        store = s;
+        if (gone()) return;
+        web.getSettings().setJavaScriptEnabled(s.javascript);
+        String chosen = UserAgents.text(activity, s);
+        web.getSettings().setUserAgentString(chosen != null ? chosen : userAgent(s.desktop));
+        describeBrowser(s, chosen);
+    }
+
+    /** Newer sites ask for the browser's name separately, so that answer has to match. */
+    private void describeBrowser(Store s, String chosen) {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return;
+        boolean silk = s.agent.equals(UserAgents.SILK), windows = s.agent.equals("chrome");
+        if (chosen != null && !silk && !windows && !s.agent.equals("android")) {
+            WebSettingsCompat.setUserAgentMetadata(web.getSettings(), new UserAgentMetadata.Builder().build());
+            return;
+        }
+        String full = UserAgents.chromeVersion(activity), major = full.substring(0, full.indexOf('.'));
+        List<UserAgentMetadata.BrandVersion> brands = new ArrayList<>();
+        brands.add(brand("Not:A-Brand", "99", "99.0.0.0"));
+        brands.add(brand("Chromium", major, full));
+        brands.add(silk ? brand("Amazon Silk", major, major + ".1.1") : brand("Google Chrome", major, full));
+        boolean computer = windows || s.desktop && !s.agent.equals("android");
+        WebSettingsCompat.setUserAgentMetadata(web.getSettings(), new UserAgentMetadata.Builder()
+                .setBrandVersionList(brands).setFullVersion(full)
+                .setPlatform(windows ? "Windows" : computer ? "Linux" : "Android")
+                .setMobile(!silk && !computer).build());
+    }
+
+    private static UserAgentMetadata.BrandVersion brand(String name, String major, String full) {
+        return new UserAgentMetadata.BrandVersion.Builder()
+                .setBrand(name).setMajorVersion(major).setFullVersion(full).build();
+    }
+
+    /** The real engine version, without the marks that make sites refuse an embedded browser. */
+    private String userAgent(boolean desktop) {
+        String real = WebSettings.getDefaultUserAgent(activity);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("Chrome/(\\d+)").matcher(real);
+        String version = m.find() ? m.group(1) : "120";
+        return "Mozilla/5.0 (" + (desktop ? "X11; Linux x86_64" : "Linux; Android 10; K")
+                + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + version + ".0.0.0 "
+                + (desktop ? "" : "Mobile ") + "Safari/537.36";
+    }
+
+    // One set of these is reused for every frame of scrolling.
+    private final MotionEvent.PointerProperties[] pointer = {new MotionEvent.PointerProperties()};
+    private final MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords()};
+
+    /**
+     * Sent as a mouse wheel event. The engine scrolls whatever is under the cursor, including
+     * lists inside the page and frames from other sites, without running any script.
+     */
+    @Override
+    public void scroll(float x, float y, float dx, float dy) {
+        if (fullscreen != null) return;
+        pointer[0].id = 0;
+        pointer[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
+        coords[0].x = x;
+        coords[0].y = y;
+        coords[0].setAxisValue(MotionEvent.AXIS_VSCROLL, -dy / wheelStep);
+        coords[0].setAxisValue(MotionEvent.AXIS_HSCROLL, dx / wheelStep);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent e = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, pointer, coords,
+                0, 0, 1, 1, 0, 0, InputDevice.SOURCE_MOUSE, 0);
+        web.onGenericMotionEvent(e);
+        e.recycle();
+    }
+
+    /** The helper script is only put into a page the first time it is needed there. */
+    @Override
+    public void page(String call, Reply result) {
+        if (gone() || !store.javascript) {
+            result.on(null);
+            return;
+        }
+        WebView w = web;
+        w.evaluateJavascript("window.__monkey?__monkey." + call + ":0", r -> {
+            if ("0".equals(r)) {
+                w.evaluateJavascript(pageScript() + ";window.__monkey?__monkey." + call + ":0",
+                        again -> result.on(text(again)));
+            } else {
+                result.on(text(r));
+            }
+        });
+    }
+
+    private String pageScript() {
+        if (pageScript == null) {
+            try {
+                pageScript = new String(Http.bytes(activity.getAssets().open("bridge/page.js")), "UTF-8");
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return pageScript;
+    }
+
+    private static String text(String json) {
+        try {
+            Object o = new JSONTokener(json).nextValue();
+            return o instanceof String ? (String) o : null;
+        } catch (JSONException e) {
+            return null;
+        }
+    }
+
+    @Override
+    public void exitFullscreen() {
+        if (fullscreenCallback != null) fullscreenCallback.onCustomViewHidden();
+        leaveFullscreen();
+    }
+
+    private void leaveFullscreen() {
+        if (fullscreen == null) return;
+        stage.removeView(fullscreen);
+        fullscreen = null;
+        fullscreenCallback = null;
+        web.setVisibility(View.VISIBLE);
+        host.onFullscreen(this, false);
+    }
+
+    // ---- holding OK ----
+
+    private boolean longPress() {
+        WebView.HitTestResult hit = web.getHitTestResult();
+        int type = hit.getType();
+        if (type == WebView.HitTestResult.EDIT_TEXT_TYPE) return false; // paste menu
+        Target t = new Target();
+        String extra = hit.getExtra();
+        if (type == WebView.HitTestResult.SRC_ANCHOR_TYPE) t.link = extra;
+        else if (type == WebView.HitTestResult.IMAGE_TYPE) t.media = extra;
+        else if (type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE) t.media = extra;
+        if (type == WebView.HitTestResult.SRC_IMAGE_ANCHOR_TYPE || type == WebView.HitTestResult.SRC_ANCHOR_TYPE) {
+            // The engine knows the link's address and text, even inside a frame.
+            Message m = new android.os.Handler(activity.getMainLooper(), msg -> {
+                String link = msg.getData().getString("url");
+                if (link != null) t.link = link;
+                t.text = msg.getData().getString("title");
+                host.onLongPress(this, t);
+                return true;
+            }).obtainMessage();
+            web.requestFocusNodeHref(m);
+        } else if (t.media != null) {
+            host.onLongPress(this, t);
+        } else {
+            page("at(" + lastX / web.getWidth() + "," + lastY / web.getHeight() + ")", r -> {
+                if (r == null) return;
+                try {
+                    JSONObject o = new JSONObject(r);
+                    t.link = o.has("link") ? o.getString("link") : null;
+                    t.media = o.has("media") ? o.getString("media") : null;
+                    t.text = o.optString("text");
+                    host.onLongPress(this, t);
+                } catch (JSONException ignored) { }
+            });
+        }
+        return true;
+    }
+
+    // ---- links that are not pages ----
+
+    /** True when the address was handled some other way than by loading it. */
+    private boolean route(String address) {
+        String e = Urls.extension(address);
+        if (e.equals("js")) {
+            slim.openScript(this, address);
+            return true;
+        }
+        if (Urls.isDocument(address)) {
+            DownloadRequest r = new DownloadRequest();
+            r.url = address;
+            r.userAgent = web.getSettings().getUserAgentString();
+            host.onDownload(this, r);
+            return true;
+        }
+        if (Urls.isViewable(address) && !address.equals(allowedFile)) {
+            slim.openFile(this, address);
+            return true;
+        }
+        return false;
+    }
+
+    void showFile(String address) {
+        allowedFile = address;
+        load(address);
+    }
+
+    // ---- WebView callbacks ----
+
+    private final class Client extends WebViewClient {
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+            if (!r.isForMainFrame()) return false;
+            return decide(r.getUrl().toString());
+        }
+
+        @Override
+        @SuppressWarnings("deprecation") // Android 5 and 6
+        public boolean shouldOverrideUrlLoading(WebView v, String address) {
+            return Build.VERSION.SDK_INT < 24 && decide(address);
+        }
+
+        private boolean decide(String address) {
+            if (address.startsWith("http")) return route(address);
+            if (Links.isForBrowser(address)) return false;
+            Links.openInApp(activity, address, page -> web.loadUrl(page));
+            return true;
+        }
+
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
+            if (r.isForMainFrame()) {
+                pageHost = Urls.host(r.getUrl().toString());
+                return null;
+            }
+            return slim.ads().check(r, pageHost);
+        }
+
+        @Override
+        public void onPageStarted(WebView v, String address, Bitmap icon) {
+            pageHost = Urls.host(address);
+            slim.scripts().pageStarted(v);
+        }
+
+        @Override
+        public void doUpdateVisitedHistory(WebView v, String address, boolean isReload) {
+            url = address;
+            host.onChanged(WebTab.this);
+        }
+
+        @Override
+        public void onPageFinished(WebView v, String address) {
+            if (v != web) return;
+            url = address;
+            title = v.getTitle() == null ? "" : v.getTitle();
+            slim.scripts().pageFinished(v, address);
+            host.onPageDone(WebTab.this);
+        }
+
+        @Override
+        public void onReceivedSslError(WebView v, SslErrorHandler h, SslError e) {
+            h.cancel();
+            Ui.toast(activity, "This site's certificate can't be trusted: " + Urls.host(e.getUrl()));
+        }
+
+        /** The page ran out of memory or crashed. Without this the whole app would close. */
+        @Override
+        public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) {
+            Log.w("Monkey", "page process gone: " + url);
+            if (v != web) return true;
+            boolean showing = web.getVisibility() == View.VISIBLE && stage != null;
+            leaveFullscreen();
+            destroy();
+            if (showing) {
+                long now = SystemClock.elapsedRealtime();
+                keepsCrashing = crashedAt != 0 && now - crashedAt < 30_000;
+                crashedAt = now;
+                if (keepsCrashing) revive(false);
+                Ui.toast(activity, keepsCrashing ? "This page keeps stopping. Press reload to try again."
+                        : "The page stopped and was loaded again");
+                show(stage);
+            }
+            return true;
+        }
+    }
+
+    private final class Chrome extends WebChromeClient {
+        @Override
+        public void onProgressChanged(WebView v, int percent) {
+            host.onProgress(WebTab.this, percent);
+        }
+
+        @Override
+        public void onReceivedTitle(WebView v, String t) {
+            title = t == null ? "" : t;
+        }
+
+        @Override
+        public boolean onCreateWindow(WebView v, boolean dialog, boolean userGesture, Message result) {
+            if (!userGesture) return false; // pop-up adverts
+            WebTab t = (WebTab) host.onNewWindow(WebTab.this, null);
+            ((WebView.WebViewTransport) result.obj).setWebView(t.web);
+            result.sendToTarget();
+            return true;
+        }
+
+        @Override public void onCloseWindow(WebView v) { host.onCloseRequest(WebTab.this); }
+
+        @Override
+        public void onShowCustomView(View v, CustomViewCallback callback) {
+            if (fullscreen != null || stage == null) {
+                callback.onCustomViewHidden();
+                return;
+            }
+            fullscreen = v;
+            fullscreenCallback = callback;
+            v.setBackgroundColor(Color.BLACK);
+            stage.addView(v, new FrameLayout.LayoutParams(-1, -1));
+            host.onFullscreen(WebTab.this, true);
+        }
+
+        @Override public void onHideCustomView() { leaveFullscreen(); }
+
+        @Override
+        public void onPermissionRequest(PermissionRequest r) {
+            // Protected video plays. A TV has no camera or microphone to offer.
+            List<String> ok = new ArrayList<>();
+            for (String p : r.getResources()) if (p.equals(PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID)) ok.add(p);
+            if (ok.isEmpty()) r.deny();
+            else r.grant(ok.toArray(new String[0]));
+        }
+
+        @Override
+        public boolean onJsAlert(WebView v, String page, String message, JsResult r) {
+            Panel p = new Panel(activity, Urls.host(page)).message(message)
+                    .rows(rows -> rows.add(new Panel.Row("OK", null)));
+            p.setOnDismissListener(d -> r.confirm());
+            p.show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsConfirm(WebView v, String page, String message, JsResult r) {
+            Panel p = new Panel(activity, Urls.host(page)).message(message).rows(rows -> {
+                rows.add(new Panel.Row("OK", r::confirm));
+                rows.add(new Panel.Row("Cancel", r::cancel));
+            });
+            p.setOnCancelListener(d -> r.cancel());
+            p.show();
+            return true;
+        }
+
+        @Override
+        public boolean onJsPrompt(WebView v, String page, String message, String value, JsPromptResult r) {
+            Panel p = new Panel(activity, Urls.host(page)).message(message);
+            p.input("", value, false, r::confirm).allowEmpty();
+            p.rows(rows -> {
+                rows.add(new Panel.Row("OK", p::submitText).stay());
+                rows.add(new Panel.Row("Cancel", r::cancel));
+            });
+            p.setOnCancelListener(d -> r.cancel());
+            p.show();
+            return true;
+        }
+    }
+}

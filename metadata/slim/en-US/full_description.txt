@@ -1,0 +1,11 @@
+A web browser for Fire TV and Android TV that needs nothing but the remote. Slim uses the WebView that is already on the device, so it is very small.
+<ul>
+<li>On-screen cursor moved with the D-pad, or jump from link to link</li>
+<li>Start page with search bar, tiles, folders and your own tile pictures</li>
+<li>Choice of search engine and user agent</li>
+<li>Tabs, bookmarks, history, private browsing and downloads</li>
+<li>Backup and restore of bookmarks and settings</li>
+<li>Works with home screen shortcuts, mice and keyboards</li>
+<li>Built-in ad blocker with filter lists you choose</li>
+<li>Built-in userscripts</li>
+</ul>

@@ -1,28 +1,48 @@
 <div align="center">
-<img src="https://iili.io/ClKGwts.png" width="50%"/>
-<br/>
 
+<img src="docs/art/hero.svg" width="100%" alt="PanGalactic Monkey: browse the whole galaxy from your couch"/>
+
+[![Download](https://img.shields.io/github/v/release/burnSYMBOL/PanGalacticMonkey?style=for-the-badge&label=Download&color=03c95a&logo=android&logoColor=white)](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)
 ![Platform](https://img.shields.io/badge/Platform-Fire%20TV%20%7C%20Android%20TV-6a0dad?style=for-the-badge&logo=androidtv&logoColor=white)
-![Min SDK](https://img.shields.io/badge/Min%20Android-5.0%20(API%2021)-00d4ff?style=for-the-badge&logo=android&logoColor=white)
 ![Core](https://img.shields.io/badge/Core-WebView%20%7C%20GeckoView-1a1a2e?style=for-the-badge&logo=googlechrome&logoColor=white)
-</div>
 
-<img src="https://iili.io/C0Dfvgj.jpg" width="100%"/>
+</div>
 
 #  PanGalactic Monkey 👽🐵
 A remote‑friendly, full‑featured web browser built specifically for **Amazon Fire TV** and **Android TV**. No mouse. No keyboard. Just a remote — and the whole internet.
 
----
+<div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
+
+# 🚀 New in 2.0.0
+
+<img src="docs/art/features.svg" width="100%" alt="Start page, user agent switcher, search engines, bookmark folders, backup and restore, extension settings"/>
+
+Both editions were rewritten from scratch.
+
+<img src="docs/art/numbers.svg" width="100%" alt="2.0.0 compared with 1.4.3"/>
+
+| Lower is better | Slim 1.4.3 | Slim 2.0.0 | Change | Chunky 1.4.3 | Chunky 2.0.0 | Change |
+|:--|--:|--:|--:|--:|--:|--:|
+| Start time | 1.11 s | 0.56 s | **−50%** | 1.11 s | 0.43 s | **−61%** |
+| Memory | 162 MB | 132 MB | **−19%** | 530 MB | 345 MB | **−35%** |
+| Processor time, 4 s of scrolling | 3,090 ms | 2,115 ms | **−32%** | 5,605 ms | 4,325 ms | **−23%** |
+| Download size | 3.9 MB | 0.2 MB | **−94%** | 103 MB | 94 MB | **−8%** |
+
+<sub>Middle values of repeated runs on an Android TV emulator on a Mac, counting every process of the app. Chunky size is the ARM64 download. A real Fire TV will give different numbers.</sub>
+
+<img src="docs/art/divider.svg" width="100%" alt=""/>
+
+<img src="https://iili.io/C0Dfvgj.jpg" width="100%"/>
 
 # *Introducing Slim & Chunky!*
 
 The PanGalactic Monkey browser family now comes in **two editions**, each designed for different needs while sharing the same core experience.
 
-## 🐒 PanGalactic Monkey Slim (WebView Edition ~3MB)
+## 🐒 PanGalactic Monkey Slim (WebView Edition ~0.2MB)
 The original lightweight browser — now officially named **Slim**.
 
 - Built on **Android WebView**
-- Ultra‑tiny footprint (~3MB)
+- Ultra‑tiny footprint (~0.2MB)
 - Fast, simple, minimal
 - Universal compatibility across all Android devices
 - Ideal for users who want speed and minimal storage usage
@@ -51,17 +71,19 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 - Instant toggle via **Play/Pause** or the top bar  
 - Smooth GPU‑accelerated cursor movement with natural velocity ramping  
 - Continuous movement system using `Choreographer.FrameCallback`  
-- **Slim:** Includes cursor speed control (+1 fine‑tune, +5 via Fire remote)  
-- **Chunky:** Cursor speed control coming later  
+- Cursor speed and scroll speed controls in the menu (Slim & Chunky)  
+- Hold **OK** and move to drag; scroll any list or frame the cursor is over  
+- Hold **Back** to type an address from anywhere  
 
 ## 🗂️ Multiple Tabs
-- Unlimited independent tabs  
+- Unlimited independent tabs; older ones sleep to save memory and reload when opened  
 - Tab switcher with close, switch, and new tab options  
 - Tabs respect dynamic JavaScript settings  
 
 ## 🔖 Bookmarks
 - One‑tap star icon  
-- Full bookmark manager  
+- Full bookmark manager with folders you can name  
+- Rename, reorder, or change the address of any bookmark  
 - Add from menu or top bar  
 
 ## 🕘 History
@@ -86,7 +108,21 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 
 ## 🏠 Custom Homepage
 - One‑tap home button  
-- Fully configurable  
+- Use any website, or the built‑in **start page** (menu → Homepage…)  
+- Start page: search bar, bookmark tiles and folders, works without internet  
+- Hold **OK** on a tile to rename it, move it or change its picture  
+- Hold **OK** on any picture on a website to use it for a tile  
+
+## 🔎 Search Engines
+- Google, DuckDuckGo, Bing, Brave, Startpage, Ecosia, Qwant, Yahoo, or your own  
+
+## 🎭 User Agent Switcher
+- **Amazon Silk** by default  
+- Also Chrome, Firefox, Safari on iPad, the browser's own, or a custom one  
+
+## 💾 Backup & Restore
+- Saves bookmarks, folders, tile pictures and settings to one file (Slim: also filter lists and userscripts)  
+- Restore from the device, a file manager or a web address  
 
 ## 🔍 Zoom In / Out
 - Quick access from the menu  
@@ -99,8 +135,7 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 
 ## 🖥️ Request Desktop Site
 - Toggle desktop user‑agent mode  
-- Uses full desktop UA:  
-  `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36`  
+- Works together with the user agent switcher  
 - Improves compatibility with desktop‑optimized websites  
 
 ## 🛡️ Ad‑Block Support (Slim Only)
@@ -130,7 +165,24 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 - Install from `.xpi` links 
 - Install from URL 
 - Full extensions manager   
-- Replaces built‑in adblock/userscript/user agent engines  
+- Settings pages of extensions scroll and click with the remote  
+- Takes the place of Slim's built‑in ad blocker and userscripts  
+
+---
+
+# ⚡ Moving from 1.x, and building it yourself
+
+Both editions share one code base:
+
+| Folder | What it is |
+|--------|------------|
+| `Core` | Remote control, cursor, top bar, menus, tabs, downloads, settings |
+| `Slim` | WebView pages, ad blocker, userscripts |
+| `Chunky` | GeckoView pages, Firefox extensions |
+
+Version 2.0 has new app IDs: it installs next to 1.x instead of replacing it, and Slim and Chunky can both be installed. Bookmarks from 1.x don't carry over.
+
+Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:assembleRelease`
 
 ---
 
@@ -139,7 +191,7 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 | Feature | **Slim (WebView)** | **Chunky (GeckoView)** |
 |--------|---------------------|-------------------------|
 | Engine | WebView | GeckoView |
-| Size | ~3MB | ~90MB |
+| Size | ~0.2MB | ~90MB |
 | Extensions | ❌ None | ✅ Full Firefox (.xpi) |
 | Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension |
 | Userscripts | ✅  Built‑in | ✔️ Use Standalone extension |
@@ -157,7 +209,7 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 |:---:|:---|
 | 🕹️ **D‑Pad** | Move cursor / navigate links |
 | ✅ **OK (tap)** | Click |
-| ✅ **OK (hold)** | Save media |
+| ✅ **OK (hold)** | Save media, edit a tile |
 | ◀️ **Back (tap)** | Go back / exit |
 | ◀️ **Back (hold)** | Jump to URL bar |
 | ⏯️ **Play/Pause** | Toggle Cursor vs Tab Nav |
@@ -182,7 +234,7 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 
 <div align="center">
 
-`View Bookmarks` · `Add Current Page` · `Change Homepage` · `Downloads` · `Change Download Location` · `History` · `Private Browsing` · `Zoom In/Out` · `Cursor & Scroll Speed` · `JavaScript ON/OFF` `Ad Block Filters (Slim Only)` · `Whitelist Current Site (Slim Only)` · `Manage Whitelist (Slim Only)` · `Extensions (Chunky Only)` ·
+`Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Download location` · `Backup and restore`
 
 </div>
 
@@ -211,17 +263,12 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 
 | Key | Value |
 |:---|:---|
-| **Package** | `com.example.tvbrowser` |
-| **Min Android** | 5.0 (API 21) |
+| **Package** | `com.burnsymbol.pangalacticmonkey.slim` / `com.burnsymbol.pangalacticmonkey.chunky` |
+| **Min Android** | Slim 5.0 (API 21) / Chunky 8.0 (API 26) |
 | **Platform** | Fire TV / Android TV |
 
 </div>
 
 ---
 
-<div align="center">
-
-### *Made for exploring the galaxy, one webpage at a time.*
-
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:00d4ff,50:6a0dad,100:1a1a2e&height=120&section=footer" width="100%"/>
-
+<img src="docs/art/footer.svg" width="100%" alt="Made for exploring the galaxy, one webpage at a time."/>

@@ -1,0 +1,131 @@
+package com.example.tvbrowser;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputConnection;
+
+import com.example.tvbrowser.core.BrowserActivity;
+import com.example.tvbrowser.core.Downloads;
+import com.example.tvbrowser.core.Panel;
+import com.example.tvbrowser.core.Tab;
+
+import org.mozilla.geckoview.GeckoRuntime;
+import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.GeckoView;
+import org.mozilla.geckoview.GeckoWebExecutor;
+import org.mozilla.geckoview.WebRequest;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+
+/** Chunky: Firefox's Gecko engine, with real Firefox extensions. */
+public final class MainActivity extends BrowserActivity implements GeckoTab.Chunky {
+    private GeckoRuntime runtime;
+    private GeckoView view;
+    private Prompts prompts;
+    private Extensions extensions;
+
+    interface EachTab { void on(GeckoTab t); }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        runtime = Engine.get(this);
+        view = new GeckoView(this) {
+            @Override
+            public InputConnection onCreateInputConnection(EditorInfo info) {
+                InputConnection c = super.onCreateInputConnection(info);
+                // Extension settings take addresses and rules: uBlock silently drops "Http://...".
+                if (onExtensionPage()) info.inputType &= ~(InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+                        | InputType.TYPE_TEXT_FLAG_CAP_WORDS | InputType.TYPE_TEXT_FLAG_AUTO_CORRECT);
+                return c;
+            }
+        };
+        view.setAutofillEnabled(false);
+        prompts = new Prompts(this);
+        extensions = new Extensions(this, runtime.getWebExtensionController());
+        super.onCreate(state);
+    }
+
+    private boolean onExtensionPage() {
+        return tab != null && tab.url != null && tab.url.startsWith("moz-extension:");
+    }
+
+    @Override
+    protected Tab createTab(boolean isPrivate) {
+        return new GeckoTab(this, this, this, runtime, view, prompts, isPrivate);
+    }
+
+    @Override public void tabCreated(GeckoTab t) { extensions.watch(t); }
+
+    void eachTab(EachTab e) {
+        for (Tab t : new ArrayList<>(tabs)) e.on((GeckoTab) t);
+    }
+
+    @Override
+    protected void switchTo(Tab t) {
+        GeckoTab before = (GeckoTab) tab;
+        if (before != null && before != t && !((GeckoTab) t).isPopup()) before.notActiveForExtensions();
+        super.switchTo(t);
+    }
+
+    // ---- files ----
+
+    /** Downloads go through Gecko, so they carry the page's own cookies. */
+    @Override
+    protected Downloads.Fetcher fetcher() {
+        return (url, got) -> new GeckoWebExecutor(runtime).fetch(new WebRequest(url),
+                tab != null && tab.isPrivate ? GeckoWebExecutor.FETCH_FLAGS_PRIVATE : GeckoWebExecutor.FETCH_FLAGS_NONE)
+                .accept(r -> {
+                    if (r.statusCode >= 200 && r.statusCode < 300 && r.body != null) got.data(r.body, null);
+                    else {
+                        try {
+                            if (r.body != null) r.body.close();
+                        } catch (IOException ignored) { }
+                        got.data(null, "The site answered " + r.statusCode);
+                    }
+                }, e -> got.data(null, String.valueOf(e.getMessage())));
+    }
+
+    @Override
+    public void openFile(GeckoTab t, String url) {
+        offerFile(url, () -> t.showFile(url));
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == Prompts.PICK_FILE) {
+            prompts.filePicked(result == RESULT_OK && data != null ? data.getData() : null);
+        }
+    }
+
+    // ---- extensions ----
+
+    @Override protected int editionIcon() { return com.example.tvbrowser.core.R.drawable.ic_extension; }
+    @Override protected String editionLabel() { return "Extensions"; }
+    @Override public void edition() { extensions.show(); }
+
+    @Override
+    protected void addEditionMenu(List<Panel.Row> rows) {
+        rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
+    }
+
+    @Override public void installExtension(String url) { extensions.install(url); }
+
+    void openPage(String url) { openTab(url, tab, true); }
+
+    void reloadPage() { if (tab != null && !tab.isDiscarded() && !tab.url.isEmpty()) tab.reload(); }
+
+    /** A tab that Gecko opens and fills by itself. */
+    GeckoSession openEmpty(boolean show) { return ((GeckoTab) openTab(null, tab, show)).session; }
+
+    GeckoSession openPopup() {
+        GeckoTab t = (GeckoTab) openTab(null, tab, false);
+        t.becomePopup();
+        switchTo(t);
+        return t.session;
+    }
+}

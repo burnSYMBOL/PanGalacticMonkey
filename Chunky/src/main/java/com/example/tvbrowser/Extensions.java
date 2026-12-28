@@ -1,0 +1,276 @@
+package com.example.tvbrowser;
+
+import android.util.Log;
+
+import com.example.tvbrowser.core.Panel;
+import com.example.tvbrowser.core.Ui;
+import com.example.tvbrowser.core.Urls;
+
+import org.mozilla.geckoview.AllowOrDeny;
+import org.mozilla.geckoview.GeckoResult;
+import org.mozilla.geckoview.GeckoSession;
+import org.mozilla.geckoview.WebExtension;
+import org.mozilla.geckoview.WebExtensionController;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Firefox extensions: installing, their pop-ups and settings, and the screen that lists them. */
+final class Extensions implements WebExtensionController.PromptDelegate, WebExtension.ActionDelegate,
+        WebExtension.TabDelegate, WebExtension.SessionTabDelegate {
+    private static final String LATEST = "https://addons.mozilla.org/firefox/downloads/latest/";
+    /** Name, id and address of the ones offered in the list. */
+    private static final String[][] PRESETS = {
+            {"uBlock Origin", "uBlock0@raymondhill.net", LATEST + "ublock-origin/latest.xpi"},
+            {"Dark Reader", "addon@darkreader.org", LATEST + "darkreader/latest.xpi"},
+    };
+    /** Id and settings page of extensions that don't declare one in their manifest. */
+    private static final String[][] UNDECLARED_SETTINGS = {
+            {"addon@darkreader.org", "ui/options/index.html"},
+            {"adguardadblocker@adguard.com", "pages/options.html"},
+    };
+
+    private final MainActivity activity;
+    private final WebExtensionController controller;
+    private final List<WebExtension> installed = new ArrayList<>();
+    private final Map<String, WebExtension.Action> actions = new HashMap<>();
+    private Panel panel;
+    private String busy;
+
+    Extensions(MainActivity a, WebExtensionController c) {
+        activity = a;
+        controller = c;
+        c.setPromptDelegate(this);
+        Engine.whenReady(this::refresh);
+    }
+
+    int count() { return installed.size(); }
+
+    private void refresh() {
+        controller.list().accept(all -> {
+            installed.clear();
+            for (WebExtension e : all) {
+                if (Engine.isBridge(e)) continue;
+                installed.add(e);
+                e.setActionDelegate(this);
+                e.setTabDelegate(this);
+                activity.eachTab(t -> watch(e, t));
+            }
+            if (panel != null && panel.isShowing()) panel.refresh();
+        }, e -> Log.w("Monkey", "extension list", e));
+    }
+
+    void watch(GeckoTab t) {
+        for (WebExtension e : installed) watch(e, t);
+    }
+
+    private void watch(WebExtension e, GeckoTab t) {
+        t.session.getWebExtensionController().setTabDelegate(e, this);
+        t.session.getWebExtensionController().setActionDelegate(e, this);
+    }
+
+    // ---- the screen ----
+
+    void show() {
+        panel = new Panel(activity, "Extensions").rows(rows -> {
+            panel.message(busy);
+            for (WebExtension e : installed) {
+                rows.add(new Panel.Row(name(e), () -> manage(e))
+                        .subtitle("Version " + e.metaData.version)
+                        .value(e.metaData.enabled ? "ON" : "OFF"));
+            }
+            for (String[] p : PRESETS) {
+                if (find(p[1]) == null) rows.add(new Panel.Row("+ " + p[0], () -> install(p[2])).stay());
+            }
+            rows.add(new Panel.Row("+ Other extension\u2026", () ->
+                    new Panel(activity, "Extension address").input("https://example.com/extension.xpi", "", true,
+                            t -> install(Urls.asAddress(t))).show()));
+            rows.add(new Panel.Row("Browse addons.mozilla.org", () ->
+                    activity.openPage("https://addons.mozilla.org/android/")));
+        });
+        panel.show();
+        refresh();
+    }
+
+    private void manage(WebExtension e) {
+        new Panel(activity, name(e)).message(e.metaData.description).rows(rows -> {
+            rows.add(new Panel.Row("Open", () -> openPopup(e)).subtitle("What its toolbar button does"));
+            rows.add(new Panel.Row("Settings", () -> onOpenOptionsPage(e)));
+            rows.add(new Panel.Row(e.metaData.enabled ? "Turn off" : "Turn on", () -> toggle(e)));
+            rows.add(new Panel.Row("Check for update", () -> update(e)));
+            rows.add(new Panel.Row("Remove", () -> Panel.ask(activity, "Remove " + name(e) + "?", null, "Remove",
+                    () -> controller.uninstall(e).accept(v -> changed("Removed: " + name(e)), this::failed))));
+            rows.add(new Panel.Row("Back", this::show));
+        }).show();
+    }
+
+    private WebExtension find(String id) {
+        for (WebExtension e : installed) if (e.id.equalsIgnoreCase(id)) return e;
+        return null;
+    }
+
+    private static String name(WebExtension e) {
+        return e.metaData.name == null ? e.id : e.metaData.name;
+    }
+
+    private void toggle(WebExtension e) {
+        (e.metaData.enabled ? controller.disable(e, WebExtensionController.EnableSource.USER)
+                : controller.enable(e, WebExtensionController.EnableSource.USER))
+                .accept(now -> changed(name(e) + (now.metaData.enabled ? " is on" : " is off")), this::failed);
+    }
+
+    private void update(WebExtension e) {
+        Ui.toast(activity, "Looking for an update\u2026");
+        controller.update(e).accept(now -> {
+            if (now == null) Ui.toast(activity, name(e) + " is up to date");
+            else changed("Updated to version " + now.metaData.version);
+        }, this::failed);
+    }
+
+    // ---- installing ----
+
+    void install(String url) {
+        busy = "Getting the extension\u2026";
+        Ui.toast(activity, busy);
+        controller.install(url).accept(e -> changed("Installed: " + name(e)), this::failed);
+    }
+
+    private void changed(String news) {
+        busy = null;
+        Ui.toast(activity, news);
+        refresh();
+        activity.reloadPage();
+    }
+
+    private void failed(Throwable e) {
+        busy = null;
+        Log.w("Monkey", "extension", e);
+        if (panel != null && panel.isShowing()) panel.refresh();
+        int code = e instanceof WebExtension.InstallException ? ((WebExtension.InstallException) e).code : 0;
+        String why;
+        switch (code) {
+            case WebExtension.InstallException.ErrorCodes.ERROR_USER_CANCELED: return;
+            case WebExtension.InstallException.ErrorCodes.ERROR_NETWORK_FAILURE: why = "it could not be downloaded"; break;
+            case WebExtension.InstallException.ErrorCodes.ERROR_CORRUPT_FILE: why = "the file is damaged"; break;
+            case WebExtension.InstallException.ErrorCodes.ERROR_SIGNEDSTATE_REQUIRED: why = "it isn't signed by Mozilla"; break;
+            case WebExtension.InstallException.ErrorCodes.ERROR_INCOMPATIBLE: why = "it doesn't work with this version"; break;
+            case WebExtension.InstallException.ErrorCodes.ERROR_BLOCKLISTED: why = "Mozilla has blocked it"; break;
+            default: why = String.valueOf(e.getMessage());
+        }
+        Ui.toast(activity, "That didn't work: " + why);
+    }
+
+    @Override
+    public GeckoResult<WebExtension.PermissionPromptResponse> onInstallPromptRequest(
+            WebExtension e, String[] permissions, String[] origins, String[] data) {
+        GeckoResult<WebExtension.PermissionPromptResponse> r = new GeckoResult<>();
+        ask("Install " + name(e) + "?", wants(permissions, origins), "Install", yes ->
+                r.complete(new WebExtension.PermissionPromptResponse(yes, yes, false)));
+        return r;
+    }
+
+    @Override
+    public GeckoResult<AllowOrDeny> onUpdatePrompt(WebExtension e, String[] permissions, String[] origins, String[] data) {
+        return allow("Update " + name(e) + "?", wants(permissions, origins), "Update");
+    }
+
+    @Override
+    public GeckoResult<AllowOrDeny> onOptionalPrompt(WebExtension e, String[] permissions, String[] origins, String[] data) {
+        return allow(name(e) + " asks for more", wants(permissions, origins), "Allow");
+    }
+
+    private GeckoResult<AllowOrDeny> allow(String title, String message, String yes) {
+        GeckoResult<AllowOrDeny> r = new GeckoResult<>();
+        ask(title, message, yes, ok -> r.complete(ok ? AllowOrDeny.ALLOW : AllowOrDeny.DENY));
+        return r;
+    }
+
+    private interface Answer { void on(boolean yes); }
+
+    private void ask(String title, String message, String yes, Answer a) {
+        Panel p = new Panel(activity, title).message(message).rows(rows -> {
+            rows.add(new Panel.Row(yes, () -> a.on(true)));
+            rows.add(new Panel.Row("Cancel", () -> a.on(false)));
+        });
+        p.setOnCancelListener(d -> a.on(false));
+        p.show();
+    }
+
+    private static String wants(String[] permissions, String[] origins) {
+        List<String> all = new ArrayList<>();
+        for (String o : origins) {
+            all.add(o.contains("<all_urls>") || o.startsWith("*://*/") || o.equals("http://*/*") || o.equals("https://*/*")
+                    ? "every website" : o);
+        }
+        for (String p : permissions) all.add(p.replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(Locale.ROOT));
+        List<String> once = new ArrayList<>();
+        for (String s : all) if (!once.contains(s)) once.add(s);
+        return once.isEmpty() ? "It needs no special access." : "It can use: " + android.text.TextUtils.join(", ", once);
+    }
+
+    // ---- toolbar buttons and their pop-ups ----
+
+    @Override
+    public void onBrowserAction(WebExtension e, GeckoSession s, WebExtension.Action a) {
+        // The page's own version (badge, pop-up) wins over the general one when it is clicked.
+        if (s == null) actions.put(e.id, a);
+    }
+
+    private void openPopup(WebExtension e) {
+        WebExtension.Action a = actions.get(e.id);
+        if (a == null || !e.metaData.enabled) {
+            Ui.toast(activity, e.metaData.enabled ? "This extension has no button" : "Turn the extension on first");
+            return;
+        }
+        a.click();
+    }
+
+    @Override
+    public GeckoResult<GeckoSession> onTogglePopup(WebExtension e, WebExtension.Action a) {
+        return GeckoResult.fromValue(activity.openPopup());
+    }
+
+    @Override
+    public GeckoResult<GeckoSession> onOpenPopup(WebExtension e, WebExtension.Action a) {
+        return onTogglePopup(e, a);
+    }
+
+    // ---- tabs that extensions open ----
+
+    @Override
+    public GeckoResult<GeckoSession> onNewTab(WebExtension e, WebExtension.CreateTabDetails d) {
+        return GeckoResult.fromValue(activity.openEmpty(!Boolean.FALSE.equals(d.active)));
+    }
+
+    /** Some extensions have a settings page but don't declare it, so Gecko doesn't know of it. */
+    private static String settingsPage(WebExtension e) {
+        String page = e.metaData.optionsPageUrl;
+        if (page != null && !page.isEmpty()) return page;
+        for (String[] u : UNDECLARED_SETTINGS) {
+            if (u[0].equalsIgnoreCase(e.id) && e.metaData.baseUrl != null) return e.metaData.baseUrl + u[1];
+        }
+        return null;
+    }
+
+    @Override
+    public void onOpenOptionsPage(WebExtension e) {
+        String page = settingsPage(e);
+        if (page == null) Ui.toast(activity, name(e) + " has no settings page");
+        else if (!e.metaData.enabled) Ui.toast(activity, "Turn the extension on first");
+        else activity.openPage(page);
+    }
+
+    @Override
+    public GeckoResult<AllowOrDeny> onCloseTab(WebExtension e, GeckoSession s) {
+        activity.eachTab(t -> { if (t.session == s) activity.onCloseRequest(t); });
+        return GeckoResult.allow();
+    }
+
+    @Override
+    public GeckoResult<AllowOrDeny> onUpdateTab(WebExtension e, GeckoSession s, WebExtension.UpdateTabDetails d) {
+        return GeckoResult.allow();
+    }
+}

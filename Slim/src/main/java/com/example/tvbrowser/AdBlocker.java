@@ -1,0 +1,180 @@
+package com.example.tvbrowser;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+
+import com.example.tvbrowser.core.Http;
+import com.example.tvbrowser.core.Urls;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/** Keeps the filter lists on disk, refreshes them now and then, and answers for every request. */
+final class AdBlocker {
+    static final String[][] PRESETS = {
+            {"EasyList", "https://easylist.to/easylist/easylist.txt"},
+            {"EasyPrivacy", "https://easylist.to/easylist/easyprivacy.txt"},
+            {"Fanboy Annoyances", "https://easylist.to/easylist/fanboy-annoyance.txt"},
+            {"AdGuard Mobile", "https://filters.adtidy.org/extension/chromium/filters/11.txt"},
+            {"NoCoin", "https://filters.adtidy.org/extension/chromium/filters/242.txt"},
+    };
+    private static final long REFRESH_MS = 3 * 24 * 3600_000L;
+
+    private final SharedPreferences prefs;
+    private final File dir;
+    private final Set<String> lists;
+    private final Set<String> trusted;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private final AtomicInteger generation = new AtomicInteger();
+
+    // Read from WebView's network threads.
+    private volatile FilterEngine engine = new FilterEngine();
+    private volatile boolean enabled;
+    private volatile Set<String> trustedNow;
+    final AtomicInteger blockedCount = new AtomicInteger();
+
+    AdBlocker(Context c) {
+        prefs = c.getSharedPreferences("adblock_prefs", Context.MODE_PRIVATE);
+        dir = new File(c.getFilesDir(), "filters");
+        dir.mkdirs();
+        enabled = prefs.getBoolean("adblock_enabled", true);
+        lists = new HashSet<>(prefs.getStringSet("filter_urls", Collections.singleton(PRESETS[0][1])));
+        trusted = new HashSet<>(prefs.getStringSet("whitelist", Collections.emptySet()));
+        trustedNow = new HashSet<>(trusted);
+        rebuild(null);
+    }
+
+    boolean isEnabled() { return enabled; }
+
+    void setEnabled(boolean on) {
+        enabled = on;
+        prefs.edit().putBoolean("adblock_enabled", on).apply();
+    }
+
+    List<String> lists() { return sorted(lists); }
+    List<String> trustedSites() { return sorted(trusted); }
+    int ruleCount() { return engine.size(); }
+
+    private static List<String> sorted(Set<String> s) {
+        List<String> l = new ArrayList<>(s);
+        Collections.sort(l);
+        return l;
+    }
+
+    static String nameOf(String url) {
+        for (String[] p : PRESETS) if (p[1].equals(url)) return p[0];
+        return url.substring(url.lastIndexOf('/') + 1);
+    }
+
+    void addList(String url, Runnable done) {
+        lists.add(url);
+        saveLists(done);
+    }
+
+    void addLists(List<String> urls) {
+        for (String u : urls) if (u.startsWith("http")) lists.add(u);
+        saveLists(null);
+    }
+
+    void removeList(String url, Runnable done) {
+        lists.remove(url);
+        fileFor(url).delete();
+        saveLists(done);
+    }
+
+    private void saveLists(Runnable done) {
+        prefs.edit().putStringSet("filter_urls", new HashSet<>(lists))
+                .putBoolean("adblock_initialized", true).apply();
+        rebuild(done);
+    }
+
+    boolean isTrusted(String host) { return trusted.contains(host); }
+
+    void setTrusted(String host, boolean yes) {
+        if (yes) trusted.add(host);
+        else trusted.remove(host);
+        trustedNow = new HashSet<>(trusted);
+        prefs.edit().putStringSet("whitelist", new HashSet<>(trusted)).apply();
+    }
+
+    private File fileFor(String url) {
+        return new File(dir, Integer.toHexString(url.hashCode()) + ".txt");
+    }
+
+    /** Uses the saved copies at once, then downloads what is missing or old. */
+    private void rebuild(Runnable done) {
+        int mine = generation.incrementAndGet();
+        List<String> urls = lists();
+        Http.IO.execute(() -> {
+            parse(urls, mine);
+            boolean changed = false;
+            for (String url : urls) {
+                File f = fileFor(url);
+                if (System.currentTimeMillis() - f.lastModified() < REFRESH_MS) continue;
+                changed |= download(url, f);
+            }
+            if (changed) parse(urls, mine);
+            if (done != null) ui.post(done);
+        });
+    }
+
+    private void parse(List<String> urls, int mine) {
+        long t = System.currentTimeMillis();
+        FilterEngine next = new FilterEngine();
+        for (String url : urls) {
+            File f = fileFor(url);
+            if (!f.exists()) continue;
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 65536)) {
+                next.read(in);
+            } catch (IOException e) {
+                Log.w("Monkey", "filter list", e);
+            }
+        }
+        if (mine == generation.get()) engine = next;
+        Log.i("Monkey", "ad filters: " + next.size() + " rules in " + (System.currentTimeMillis() - t) + " ms");
+    }
+
+    private static boolean download(String url, File to) {
+        File part = new File(to.getPath() + ".part");
+        try {
+            byte[] data = Http.text(url).getBytes("UTF-8");
+            try (FileOutputStream out = new FileOutputStream(part)) {
+                out.write(data);
+            }
+            return part.renameTo(to);
+        } catch (Exception e) {
+            Log.w("Monkey", "can't fetch " + url + ": " + e);
+            return false;
+        }
+    }
+
+    /** Null lets the request through. Called on network threads, for every single request. */
+    WebResourceResponse check(WebResourceRequest r, String pageHost) {
+        if (!enabled || pageHost.isEmpty() || trustedNow.contains(pageHost)) return null;
+        String url = r.getUrl().toString();
+        if (!url.startsWith("http")) return null;
+        Map<String, String> h = r.getRequestHeaders();
+        int type = FilterEngine.typeOf(url, h == null ? null : h.get("Accept"), Urls.extension(url));
+        if (!engine.blocks(url, pageHost, type)) return null;
+        blockedCount.incrementAndGet();
+        return new WebResourceResponse("text/plain", "utf-8", 403, "Blocked",
+                Collections.singletonMap("Access-Control-Allow-Origin", "*"), new ByteArrayInputStream(new byte[0]));
+    }
+}

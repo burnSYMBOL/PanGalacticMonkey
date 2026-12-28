@@ -1,0 +1,471 @@
+package com.example.tvbrowser.core;
+
+import android.app.Activity;
+import android.app.Dialog;
+import android.content.Context;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.InputType;
+import android.text.TextUtils;
+import android.text.TextWatcher;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The one list screen used for every menu, prompt and manager.
+ *
+ * <p>It keeps its own selection rather than relying on Android focus, so the highlight is always
+ * visible, Up and Down wrap around, Left and Right adjust values or reach a row's second button,
+ * and a key that is still held from the previous screen can never trigger anything here.
+ */
+public final class Panel extends Dialog {
+
+    public interface Adjust { void by(int direction); }
+    public interface Submit { void text(String text); }
+
+    /** One line in the list. */
+    public static final class Row {
+        String title, subtitle, value, extra;
+        Runnable click, extraClick;
+        Adjust adjust;
+        boolean keepOpen;
+
+        public Row(String title, Runnable click) {
+            this.title = title;
+            this.click = click;
+        }
+
+        public Row subtitle(String s) { subtitle = s; return this; }
+        public Row value(String s) { value = s; return this; }
+        /** A second button at the end of the row, reached with Right. */
+        public Row extra(String label, Runnable r) { extra = label; extraClick = r; return this; }
+        /** Left and Right change a value. */
+        public Row adjust(Adjust a) { adjust = a; keepOpen = true; return this; }
+        /** The panel stays on screen after this row is chosen. */
+        public Row stay() { keepOpen = true; return this; }
+    }
+
+    /** Fills the list. Called again by {@link #refresh()}. */
+    public interface Builder { void build(List<Row> rows); }
+
+    private final Activity activity;
+    private final List<Row> rows = new ArrayList<>();
+    private final Rows adapter = new Rows();
+    private final String title;
+    private String message;
+    private Builder builder;
+    private String inputHint, inputText;
+    private boolean inputIsAddress, emptyAllowed, secret;
+    private Submit submit, typing;
+
+    private ListView list;
+    private EditText input;
+    private TextView messageView;
+    private int selected;          // -1 while the text box has the focus
+    private boolean onExtra;       // the selected row's second button is highlighted
+    private int armedKey;          // key that was pressed down inside this panel
+
+    public Panel(Activity a, String title) {
+        super(a, R.style.PanelTheme);
+        this.activity = a;
+        this.title = title;
+    }
+
+    public Panel message(String m) { message = m; return this; }
+
+    public Panel rows(Builder b) { builder = b; return this; }
+
+    public Panel select(int index) { selected = index; return this; }
+
+    /** Adds a text box above the list. */
+    public Panel input(String hint, String text, boolean address, Submit onSubmit) {
+        inputHint = hint;
+        inputText = text;
+        inputIsAddress = address;
+        submit = onSubmit;
+        selected = -1;
+        return this;
+    }
+
+    /** Lets the text box be submitted with nothing in it. */
+    public Panel allowEmpty() { emptyAllowed = true; return this; }
+
+    /** Shows dots instead of what is typed. */
+    public Panel password() { secret = true; return this; }
+
+    /** Called while the user types, to update suggestions. */
+    public Panel onTyping(Submit s) { typing = s; return this; }
+
+    public String text() { return input == null ? "" : input.getText().toString().trim(); }
+
+    public void setText(String s) {
+        input.setText(s);
+        input.setSelection(input.length());
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        Context c = getContext();
+        int pad = Ui.dp(c, 20);
+
+        LinearLayout box = new LinearLayout(c);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(Ui.PANEL);
+        box.setPadding(pad, pad, pad, pad / 2);
+        box.setClickable(true);
+
+        TextView head = new TextView(c);
+        head.setText(title);
+        head.setTextColor(Ui.GREEN);
+        head.setTextSize(22);
+        head.setSingleLine();
+        head.setEllipsize(TextUtils.TruncateAt.END);
+        head.setPadding(pad / 2, 0, 0, pad / 2);
+        box.addView(head);
+
+        messageView = new TextView(c);
+        messageView.setTextColor(0xFFDDDDDD);
+        messageView.setTextSize(15);
+        messageView.setMaxLines(8);
+        messageView.setEllipsize(TextUtils.TruncateAt.END);
+        messageView.setPadding(pad / 2, 0, pad / 2, pad / 2);
+        box.addView(messageView);
+
+        if (submit != null) box.addView(createInput(c, pad));
+
+        list = new ListView(c);
+        list.setDivider(null);
+        list.setSelector(android.R.color.transparent);
+        list.setVerticalScrollBarEnabled(false);
+        list.setFocusable(false);
+        list.setItemsCanFocus(false);
+        list.setAdapter(adapter);
+        // A real mouse or a touch screen works too.
+        list.setOnItemClickListener((p, v, i, id) -> { selected = i; onExtra = false; activate(); });
+        box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        FrameLayout root = new FrameLayout(c);
+        root.addView(box, new FrameLayout.LayoutParams(Ui.dp(c, 440), -1, Gravity.END));
+        root.setOnClickListener(v -> cancel());
+        // The box needs a focus target that is not the text box, or typing would never end.
+        box.setFocusable(true);
+        box.setFocusableInTouchMode(true);
+        setContentView(root);
+
+        Window w = getWindow();
+        w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
+        WindowCompat.setDecorFitsSystemWindows(w, false);
+        ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
+            Insets i = in.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
+            v.setPadding(i.left, i.top, i.right, i.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+        refresh();
+        if (input != null) {
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                    | WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            input.requestFocus();
+            input.selectAll();
+        } else {
+            box.requestFocus();
+        }
+        box.setTranslationX(Ui.dp(c, 60));
+        box.setAlpha(0.3f);
+        box.animate().translationX(0).alpha(1).setDuration(120);
+    }
+
+    private View createInput(Context c, int pad) {
+        input = new EditText(c);
+        input.setHint(inputHint);
+        input.setText(inputText);
+        input.setTextColor(Ui.WHITE);
+        input.setHintTextColor(0xFF888888);
+        input.setTextSize(18);
+        input.setSingleLine();
+        input.setSelectAllOnFocus(true);
+        input.setBackground(Ui.round(c, 0xFF2A2A2A, 6));
+        input.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
+        input.setInputType(secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : inputIsAddress
+                ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
+                : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        input.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        input.setOnEditorActionListener((v, action, e) -> {
+            if (e == null || e.getAction() == KeyEvent.ACTION_DOWN) submitText();
+            return true;
+        });
+        input.setOnClickListener(v -> focusInput());
+        input.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int n) { }
+            @Override public void afterTextChanged(Editable e) {
+                if (typing != null) typing.text(text());
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.bottomMargin = pad / 2;
+        input.setLayoutParams(lp);
+        return input;
+    }
+
+    /** Runs the text box's action, as if Go had been pressed on the keyboard. */
+    public void submitText() {
+        String t = text();
+        if (t.isEmpty() && !emptyAllowed) {
+            Ui.toast(activity, "Type something first");
+            return;
+        }
+        dismiss();
+        submit.text(t);
+    }
+
+    /** Builds the rows again after something changed, keeping the highlight where it was. */
+    public void refresh() {
+        rows.clear();
+        if (builder != null) builder.build(rows);
+        if (selected >= rows.size()) {
+            selected = rows.size() - 1;
+            onExtra = false;
+        }
+        if (selected < 0 && input == null && !rows.isEmpty()) selected = 0;
+        if (messageView != null) {
+            messageView.setText(message);
+            messageView.setVisibility(message == null ? View.GONE : View.VISIBLE);
+            adapter.notifyDataSetChanged();
+            reveal();
+        }
+    }
+
+    private void focusInput() {
+        selected = -1;
+        onExtra = false;
+        adapter.notifyDataSetChanged();
+        input.requestFocus();
+        ime().showSoftInput(input, 0);
+    }
+
+    private InputMethodManager ime() {
+        return (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
+    }
+
+    private void leaveInput() {
+        ime().hideSoftInputFromWindow(input.getWindowToken(), 0);
+        ((View) input.getParent()).requestFocus();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int key = e.getKeyCode();
+        boolean typingNow = selected < 0 && input != null;
+        switch (key) {
+            case KeyEvent.KEYCODE_DPAD_UP:
+            case KeyEvent.KEYCODE_DPAD_DOWN:
+                if (e.getAction() == KeyEvent.ACTION_DOWN) move(key == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1, e.getRepeatCount() > 0);
+                return true;
+            case KeyEvent.KEYCODE_DPAD_LEFT:
+            case KeyEvent.KEYCODE_DPAD_RIGHT:
+                if (typingNow) break;
+                if (e.getAction() == KeyEvent.ACTION_DOWN) sideways(key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
+                return true;
+            case KeyEvent.KEYCODE_ENTER:
+            case KeyEvent.KEYCODE_NUMPAD_ENTER:
+                if (typingNow) break;
+                // fall through
+            case KeyEvent.KEYCODE_DPAD_CENTER:
+            case KeyEvent.KEYCODE_BUTTON_A:
+            case KeyEvent.KEYCODE_MENU:
+            case KeyEvent.KEYCODE_BACK:
+            case KeyEvent.KEYCODE_ESCAPE:
+                // Act on release, and only if the press also happened here.
+                if (e.getAction() == KeyEvent.ACTION_DOWN) {
+                    if (e.getRepeatCount() == 0) armedKey = key;
+                } else if (armedKey == key) {
+                    armedKey = 0;
+                    if (key == KeyEvent.KEYCODE_BACK || key == KeyEvent.KEYCODE_MENU
+                            || key == KeyEvent.KEYCODE_ESCAPE) {
+                        cancel();
+                    } else if (typingNow) {
+                        focusInput();
+                    } else {
+                        activate();
+                    }
+                }
+                return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    private void move(int by, boolean held) {
+        int first = input != null ? -1 : 0;
+        if (rows.isEmpty()) return;
+        int next = selected + by;
+        // A held key stops at the ends. Going round and round would open and close the keyboard
+        // each time it passed the text box.
+        if (held && (next >= rows.size() || next < 0)) return;
+        if (next >= rows.size()) next = first;
+        else if (next < first) next = rows.size() - 1;
+        if (selected < 0 && next >= 0) leaveInput();
+        if (next < 0) {
+            focusInput();
+            return;
+        }
+        selected = next;
+        onExtra = false;
+        adapter.notifyDataSetChanged();
+        reveal();
+        list.announceForAccessibility(rows.get(next).title);
+    }
+
+    private void sideways(int by) {
+        if (selected < 0 || selected >= rows.size()) return;
+        Row r = rows.get(selected);
+        if (r.adjust != null) {
+            r.adjust.by(by);
+            refresh();
+        } else if (r.extra != null) {
+            onExtra = by > 0;
+            adapter.notifyDataSetChanged();
+        }
+    }
+
+    private void activate() {
+        if (selected < 0 || selected >= rows.size()) return;
+        Row r = rows.get(selected);
+        if (onExtra && r.extraClick != null) {
+            onExtra = false;
+            r.extraClick.run();
+            if (isShowing()) refresh();
+            return;
+        }
+        if (r.adjust != null) {
+            r.adjust.by(1);
+            refresh();
+            return;
+        }
+        if (!r.keepOpen) dismiss();
+        if (r.click != null) r.click.run();
+        if (r.keepOpen && isShowing()) refresh();
+    }
+
+    /** Scrolls only when the highlighted row is near or past an edge. */
+    private void reveal() {
+        if (selected < 0) return;
+        list.post(() -> {
+            int first = list.getFirstVisiblePosition(), last = list.getLastVisiblePosition();
+            if (selected <= first || selected >= last) {
+                int rowHeight = list.getChildCount() > 0 ? list.getChildAt(0).getHeight() : 0;
+                int offset = selected <= first ? rowHeight : list.getHeight() - 2 * rowHeight;
+                list.setSelectionFromTop(selected, Math.max(0, offset));
+            }
+        });
+    }
+
+    @Override
+    public void show() {
+        if (!activity.isFinishing()) super.show();
+    }
+
+    private final class Rows extends BaseAdapter {
+        @Override public int getCount() { return rows.size(); }
+        @Override public Object getItem(int i) { return rows.get(i); }
+        @Override public long getItemId(int i) { return i; }
+
+        @Override
+        public View getView(int i, View old, ViewGroup parent) {
+            RowView v = old instanceof RowView ? (RowView) old : new RowView(getContext());
+            v.bind(rows.get(i), i == selected, onExtra, i);
+            return v;
+        }
+    }
+
+    private final class RowView extends LinearLayout {
+        final TextView title = new TextView(getContext());
+        final TextView subtitle = new TextView(getContext());
+        final TextView value = new TextView(getContext());
+        final TextView extra = new TextView(getContext());
+        final LinearLayout main = new LinearLayout(getContext());
+
+        RowView(Context c) {
+            super(c);
+            int p = Ui.dp(c, 10);
+            setPadding(0, Ui.dp(c, 2), 0, Ui.dp(c, 2));
+            main.setGravity(Gravity.CENTER_VERTICAL);
+            main.setPadding(p, p, p, p);
+            LinearLayout texts = new LinearLayout(c);
+            texts.setOrientation(VERTICAL);
+            title.setTextSize(17);
+            title.setMaxLines(2);
+            title.setEllipsize(TextUtils.TruncateAt.END);
+            subtitle.setTextSize(12);
+            subtitle.setSingleLine();
+            subtitle.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+            texts.addView(title);
+            texts.addView(subtitle);
+            main.addView(texts, new LayoutParams(0, -2, 1));
+            value.setTextSize(16);
+            value.setPadding(p, 0, 0, 0);
+            main.addView(value);
+            addView(main, new LayoutParams(0, -2, 1));
+            extra.setTextSize(15);
+            extra.setGravity(Gravity.CENTER);
+            extra.setPadding(p + p / 2, 0, p + p / 2, 0);
+            LayoutParams lp = new LayoutParams(-2, -1);
+            lp.leftMargin = Ui.dp(c, 4);
+            addView(extra, lp);
+        }
+
+        void bind(Row r, boolean sel, boolean onExtraNow, int index) {
+            boolean mainSel = sel && !onExtraNow, extraSel = sel && onExtraNow;
+            title.setText(r.title);
+            subtitle.setText(r.subtitle);
+            subtitle.setVisibility(r.subtitle == null ? GONE : VISIBLE);
+            value.setText(r.adjust != null ? "\u25C2 " + r.value + " \u25B8" : r.value);
+            value.setVisibility(r.value == null ? GONE : VISIBLE);
+            extra.setText(r.extra);
+            extra.setVisibility(r.extra == null ? GONE : VISIBLE);
+            main.setBackground(Ui.round(getContext(), mainSel ? Ui.GREEN : 0xFF1F1F1F, 6));
+            title.setTextColor(mainSel ? Ui.BLACK : Ui.WHITE);
+            subtitle.setTextColor(mainSel ? 0xFF103018 : Ui.GREY);
+            value.setTextColor(mainSel ? Ui.BLACK : Ui.GREEN);
+            extra.setBackground(Ui.round(getContext(), extraSel ? Ui.GREEN : 0xFF333333, 6));
+            extra.setTextColor(extraSel ? Ui.BLACK : Ui.WHITE);
+            extra.setOnTouchListener((v, e) -> {
+                if (e.getAction() == MotionEvent.ACTION_UP) {
+                    selected = index;
+                    onExtra = true;
+                    activate();
+                }
+                return true;
+            });
+        }
+    }
+
+    /** A yes or no question. */
+    public static void ask(Activity a, String title, String message, String yes, Runnable onYes) {
+        new Panel(a, title).message(message).rows(rows -> {
+            rows.add(new Row(yes, onYes));
+            rows.add(new Row("Cancel", null));
+        }).show();
+    }
+}
