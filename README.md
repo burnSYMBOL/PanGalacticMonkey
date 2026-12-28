@@ -271,4 +271,12 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 ---
 
+# 📜 License
+
+PanGalacticMonkey is free software, released under the [GNU General Public License v3.0](LICENSE). You may use, study, share and change it; if you share a modified version, its source code must be available under the same license.
+
+Libraries it uses keep their own licenses: GeckoView (Mozilla Public License 2.0) and AndroidX (Apache License 2.0).
+
+---
+
 <img src="docs/art/footer.svg" width="100%" alt="Made for exploring the galaxy, one webpage at a time."/>
