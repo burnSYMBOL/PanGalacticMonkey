@@ -1,0 +1,3 @@
+
+# 32-bit only: Chromium does not download the speed profile for this processor by default.
+clang_use_default_sample_profile = false

@@ -1,0 +1,46 @@
+# Hefty
+
+<img src="assets/overlay/chrome/android/java/res_chromium_base/drawable-xhdpi/bare_tv_banner.png" width="480" alt="Hefty, by PanGalactic Monkey">
+
+A Chromium browser for Fire TV that runs Chrome extensions. The big sibling of PanGalactic Monkey's Slim and Chunky.
+
+**State: the source is ready, but no app has been built or run yet.**
+
+## What it is
+
+- Chromium 159.0.8154.112 with its "desktop Android" setting, which is what brings Chrome extensions to Android.
+- [Bare Browser](https://github.com/BareBrowser/bare-browser) 2.3.0's 524 changes: installing extensions from the Chrome Web Store, uBlock Origin included, no Google tracking.
+- Fire TV support: an entry on the home screen, moving between links with the remote, and a pointer (hold the center button). By liRONCO11, from Bare's pull request 336.
+- Its own name, icons, app id (`com.burnsymbol.pangalacticmonkey.hefty`) and update address.
+
+## Which Fire TVs
+
+Chromium 159 needs Android 10 or newer, and Hefty needs about 2 GB of memory: Fire TV Stick 4K (2nd gen, 2023), 4K Max (2nd gen, 2023) and 4K Plus (2025). Older sticks, the Cubes and the newest Vega OS sticks cannot run it; Slim and Chunky remain for the older ones.
+
+## Building
+
+Chromium for Android only builds on 64-bit Intel/AMD Linux.
+
+| Where | How |
+| --- | --- |
+| A Linux machine: Ubuntu 22.04 or 24.04, 32 GB of memory, 150 GB of disk | `./build.sh arm` |
+| GitHub's free machines | Actions → Build Hefty → Run workflow. Runs as a chain of jobs of up to 6 hours each |
+
+Then, on the Mac: `./sign.sh Hefty-arm-unsigned.apk`. The signing key never leaves it.
+
+`arm` is for Fire TV. `arm64` is for phones and for the emulator on an Apple Mac.
+
+## Releasing
+
+Tag Hefty's releases `Hefty-v0.1.0` and never mark them as the latest release: Slim and Chunky look there for their own updates.
+
+## Files
+
+- `patches/bare` Bare's changes, untouched. `patches/hefty` Hefty's own.
+- `ci/rename.py` changes the name in every text and keeps the translations attached.
+- `ci/check-patches.sh` proves in under a minute that everything still applies, without the 50 GB source.
+- `tools/make_icons.py` draws the icons.
+
+## Licenses
+
+BSD 3-Clause ([LICENSE](LICENSE)), like Chromium and Bare. uBlock Origin is included unchanged and stays GPL-3.0. See [NOTICE](NOTICE) and `licenses/`. Not affiliated with Google, Amazon or Bare.

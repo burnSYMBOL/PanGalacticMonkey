@@ -1,0 +1,171 @@
+name: Build Hefty
+run-name: Build Hefty ${{ inputs.arch }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      arch:
+        description: 'arm (Fire TV) or arm64 (phones, Mac emulator)'
+        required: true
+        type: choice
+        options: [arm, arm64]
+        default: arm
+      fresh:
+        description: 'Ignore any saved build tree and start from scratch'
+        required: false
+        type: boolean
+        default: false
+      resume_run_id:
+        description: 'Resume from the checkpoint saved by this earlier run id'
+        required: false
+        default: ''
+      restore_slot:
+        description: 'Checkpoint slot to restore in stage 1 (a/b, empty = start fresh)'
+        required: false
+        default: ''
+      jobs:
+        description: 'Parallel compile jobs (3 is safe on 16 GB runners)'
+        required: false
+        default: '4'
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: hefty-${{ inputs.arch }}
+  cancel-in-progress: false
+
+jobs:
+  s01:
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 1
+      arch: ${{ inputs.arch }}
+      fresh: ${{ inputs.fresh }}
+      resume_run_id: ${{ inputs.resume_run_id }}
+      restore_slot: ${{ inputs.restore_slot }}
+      save_slot: 'a'
+      jobs: ${{ inputs.jobs }}
+
+  s02:
+    needs: s01
+    if: ${{ !cancelled() && needs.s01.result != 'skipped' && needs.s01.outputs.finished != 'true' && needs.s01.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 2
+      arch: ${{ inputs.arch }}
+      restore_slot: 'a'
+      save_slot: 'b'
+      jobs: ${{ inputs.jobs }}
+
+  s03:
+    needs: s02
+    if: ${{ !cancelled() && needs.s02.result != 'skipped' && needs.s02.outputs.finished != 'true' && needs.s02.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 3
+      arch: ${{ inputs.arch }}
+      restore_slot: 'b'
+      save_slot: 'a'
+      jobs: ${{ inputs.jobs }}
+
+  s04:
+    needs: s03
+    if: ${{ !cancelled() && needs.s03.result != 'skipped' && needs.s03.outputs.finished != 'true' && needs.s03.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 4
+      arch: ${{ inputs.arch }}
+      restore_slot: 'a'
+      save_slot: 'b'
+      jobs: ${{ inputs.jobs }}
+
+  s05:
+    needs: s04
+    if: ${{ !cancelled() && needs.s04.result != 'skipped' && needs.s04.outputs.finished != 'true' && needs.s04.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 5
+      arch: ${{ inputs.arch }}
+      restore_slot: 'b'
+      save_slot: 'a'
+      jobs: ${{ inputs.jobs }}
+
+  s06:
+    needs: s05
+    if: ${{ !cancelled() && needs.s05.result != 'skipped' && needs.s05.outputs.finished != 'true' && needs.s05.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 6
+      arch: ${{ inputs.arch }}
+      restore_slot: 'a'
+      save_slot: 'b'
+      jobs: ${{ inputs.jobs }}
+
+  s07:
+    needs: s06
+    if: ${{ !cancelled() && needs.s06.result != 'skipped' && needs.s06.outputs.finished != 'true' && needs.s06.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 7
+      arch: ${{ inputs.arch }}
+      restore_slot: 'b'
+      save_slot: 'a'
+      jobs: ${{ inputs.jobs }}
+
+  s08:
+    needs: s07
+    if: ${{ !cancelled() && needs.s07.result != 'skipped' && needs.s07.outputs.finished != 'true' && needs.s07.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 8
+      arch: ${{ inputs.arch }}
+      restore_slot: 'a'
+      save_slot: 'b'
+      jobs: ${{ inputs.jobs }}
+
+  s09:
+    needs: s08
+    if: ${{ !cancelled() && needs.s08.result != 'skipped' && needs.s08.outputs.finished != 'true' && needs.s08.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 9
+      arch: ${{ inputs.arch }}
+      restore_slot: 'b'
+      save_slot: 'a'
+      jobs: ${{ inputs.jobs }}
+
+  s10:
+    needs: s09
+    if: ${{ !cancelled() && needs.s09.result != 'skipped' && needs.s09.outputs.finished != 'true' && needs.s09.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 10
+      arch: ${{ inputs.arch }}
+      restore_slot: 'a'
+      save_slot: 'b'
+      jobs: ${{ inputs.jobs }}
+
+  s11:
+    needs: s10
+    if: ${{ !cancelled() && needs.s10.result != 'skipped' && needs.s10.outputs.finished != 'true' && needs.s10.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 11
+      arch: ${{ inputs.arch }}
+      restore_slot: 'b'
+      save_slot: 'a'
+      jobs: ${{ inputs.jobs }}
+
+  s12:
+    needs: s11
+    if: ${{ !cancelled() && needs.s11.result != 'skipped' && needs.s11.outputs.finished != 'true' && needs.s11.outputs.deterministic != 'true' }}
+    uses: ./.github/workflows/hefty-stage.yml
+    with:
+      stage: 12
+      arch: ${{ inputs.arch }}
+      restore_slot: 'a'
+      save_slot: 'b'
+      jobs: ${{ inputs.jobs }}
+

@@ -284,6 +284,12 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 ---
 
+# 🏋️ Hefty (in the works)
+
+A third edition, built on Chromium with **Chrome extensions**, is being made in the [`Hefty`](Hefty) folder. There is nothing to install yet. It has its own license (BSD 3‑Clause).
+
+---
+
 # 📜 License
 
 PanGalacticMonkey is free software, released under the [GNU General Public License v3.0](LICENSE). You may use, study, share and change it; if you share a modified version, its source code must be available under the same license.

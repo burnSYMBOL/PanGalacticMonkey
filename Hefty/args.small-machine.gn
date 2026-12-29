@@ -1,0 +1,5 @@
+
+# For free 4-core, 16 GB build machines: linking the usual way runs out of memory there. The app comes out a little slower and larger.
+use_thin_lto = false
+chrome_pgo_phase = 0
+use_siso = false
