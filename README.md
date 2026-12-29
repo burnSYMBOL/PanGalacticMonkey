@@ -8,14 +8,31 @@
 
 </div>
 
-#  PanGalactic Monkey 👽🐵
-A remote‑friendly, full‑featured web browser built specifically for **Amazon Fire TV** and **Android TV**. No mouse. No keyboard. Just a remote — and the whole internet.
+**A web browser made for Fire TV and Android TV. No mouse, no keyboard. Just your remote.**
+
+<img src="docs/art/slide-all.jpg" width="100%" alt="All features of PanGalactic Monkey Slim, Chunky and Hefty"/>
+
+## Three editions. Three ways to power them.
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** 🚧 |
+|:--|:--|:--|:--|
+| **Powered by** | Android WebView | Firefox's GeckoView | Our own Chromium build |
+| **Add‑ons** | Userscripts | **Firefox add‑ons** | **Chrome extensions** |
+| **Size** | **0.3 MB** | About 90 MB | Not known yet |
+| **Best for** | Any Fire TV | Add‑on fans | 2 GB sticks, Fire OS 8+ |
+| | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | Being built |
+
+**We know of no other TV browser, or Android browser, that comes in all three.** Firefox add‑ons work today in Chunky. Chrome extensions come with Hefty, which can't be installed yet.
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
-<img src="docs/art/product.jpg" width="100%" alt="PanGalactic Monkey: Slim, Chunky with Firefox add-ons, and Hefty with Chrome extensions, which is in the works"/>
+## 🎨 New in 2.3.0
 
-# 💙 New in 2.2.0
+- **Themes:** a light or dark address bar and menus, and any highlight color you like. Menu → **Theme…**
+
+<details>
+<summary><b>New in 2.2.0: true video colors, YouTube past one minute, typing from your phone</b></summary>
+<br>
 
 <img src="docs/art/new-2.2.0.svg" width="100%" alt="Fix blue videos, YouTube past one minute in Chunky, ad blocker ready 90% sooner in Slim, type from your phone, settings for each site, low-memory mode, update notices"/>
 
@@ -23,16 +40,24 @@ A remote‑friendly, full‑featured web browser built specifically for **Amazon
 - **YouTube in Chunky** no longer stops after one minute  
 - **Type from your phone**, and send pages to the TV  
 - **Settings for each site**, clear browsing data, update notices and low‑memory mode  
-- **Slim's ad blocker** is ready about 90% sooner after the app opens  
+- **Slim's ad blocker** is ready about 90% sooner after the app opens
 
-# 📺 New in 2.1.0
+</details>
+
+<details>
+<summary><b>New in 2.1.0: YouTube without ads, Google sign‑in</b></summary>
+<br>
 
 <img src="docs/art/youtube-2.1.0.svg" width="100%" alt="Wait before the first YouTube video: about 21 seconds with ads, about 2 seconds in 2.1.0"/>
 
 - **YouTube without ads**, built into Slim and Chunky and on by default  
-- **Google and YouTube sign‑in** no longer stops at "This browser or app may not be secure"  
+- **Google and YouTube sign‑in** no longer stops at "This browser or app may not be secure"
 
-# 🚀 New in 2.0.0
+</details>
+
+<details>
+<summary><b>New in 2.0.0: rewritten from scratch, with measurements</b></summary>
+<br>
 
 <img src="docs/art/features.svg" width="100%" alt="Start page, user agent switcher, search engines, bookmark folders, backup and restore, extension settings"/>
 
@@ -49,217 +74,42 @@ Both editions were rewritten from scratch.
 
 <sub>Middle values of repeated runs on an Android TV emulator on a Mac, counting every process of the app. Chunky size is the ARM64 download. A real Fire TV will give different numbers.</sub>
 
-<img src="docs/art/divider.svg" width="100%" alt=""/>
+</details>
 
-# *Meet Slim, Chunky & Hefty*
+## 🐒 Slim
 
-The PanGalactic Monkey browser family comes in **two editions you can install today**, Slim and Chunky, which share the same core experience. A third one, **Hefty**, is being built.
+One of the smallest TV browsers there is, about 15 times smaller than TV Bro.
 
-## 🐒 PanGalactic Monkey Slim (WebView Edition ~0.3MB)
-The original lightweight browser — now officially named **Slim**.
+<img src="docs/art/slide-slim.jpg" width="100%" alt="Slim: 0.3 MB, ad blocker, userscripts, YouTube without ads"/>
 
-- Built on **Android WebView**
-- Ultra‑tiny footprint (~0.3MB)
-- Fast, simple, minimal
-- Universal compatibility across all Android devices
-- Ideal for users who want speed and minimal storage usage
+<details>
+<summary><b>How the sizes compare</b></summary>
+<br>
 
-## 🦍 PanGalactic Monkey Chunky (GeckoView Edition ~90MB)
-The new heavyweight version — **Chunky** — powered by **GeckoView**.
+| Download | Size |
+|:--|--:|
+| **PanGalactic Monkey Slim 2.3.0** | **0.28 MB** |
+| Sofa 1.3.3 | 2.4 MB |
+| TV Bro 3.2.0, without its Gecko engine | 4.1 MB |
+| mrowser 1.5.0 | 5.1 MB |
 
-- Full **Firefox extension (.xpi)** support  
-  - uBlock Origin  
-  - Tampermonkey  
-  - Any compatible Firefox extension  
-- More powerful rendering engine  
-- Better standards support  
-- Same familiar Monkey interface  
-- Requires correct 32‑bit or 64‑bit build (download both if unsure)
+<sub>Sizes of the files on each project's GitHub releases page, December 2026. Slim uses the web engine that is already on the TV, and so do the others here. A few very basic browsers are smaller still.</sub>
 
-## 🏋️ PanGalactic Monkey Hefty (Chromium Edition, in the works)
-The strongest of the three: a full **Chromium** browser of our own, for a TV remote.
+</details>
 
-> 🚧 **Nothing to install yet.** Hefty has not finished its first build. Its source code is in the [`Hefty`](Hefty) folder.
+## 🦍 Chunky
 
-- Made to run **Chrome extensions**, which Slim and Chunky can't  
-- Comes with **uBlock Origin**  
-- Based on Chromium 159 and the open‑source Bare Browser, with remote control support and our own look  
-- Planned for newer Fire TV sticks with 2 GB of memory and Fire OS 8 or later  
-- Not built from the shared core below, so its features will differ  
+Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. Pick the 32‑bit or 64‑bit download for your device; if unsure, try both.
 
----
+<img src="docs/art/slide-chunky.jpg" width="100%" alt="Chunky: Firefox add-ons, YouTube without ads, fixes blue videos"/>
 
-# ✨ Unified Core Features (Slim + Chunky)
+## 🏋️ Hefty
 
-PanGalactic Monkey provides a complete TV‑optimized browsing experience across both Slim (WebView) and Chunky (GeckoView). All new features and improvements are fully merged below.
+> 🚧 **Nothing to install yet.** Hefty has not finished its first build. Its source is in the [`Hefty`](Hefty) folder.
 
-## 🖱️ Dual Navigation Modes
-- **Cursor Mode** — on‑screen cursor controlled with the D‑pad  
-- **Tab Navigation Mode** — highlight‑based navigation without a cursor  
-- Instant toggle via **Play/Pause** or the top bar  
-- Smooth GPU‑accelerated cursor movement with natural velocity ramping  
-- Continuous movement system using `Choreographer.FrameCallback`  
-- Cursor speed and scroll speed controls in the menu (Slim & Chunky)  
-- Hold **OK** and move to drag; scroll any list or frame the cursor is over  
-- Hold **Back** to type an address from anywhere  
+<img src="docs/art/slide-hefty.jpg" width="100%" alt="Hefty, in the works: Chromium 159, Chrome extensions, uBlock Origin included"/>
 
-## 🗂️ Multiple Tabs
-- Unlimited independent tabs; older ones sleep to save memory and reload when opened  
-- Tab switcher with close, switch, and new tab options  
-- Tabs respect dynamic JavaScript settings  
-
-## 🔖 Bookmarks
-- One‑tap star icon  
-- Full bookmark manager with folders you can name  
-- Rename, reorder, or change the address of any bookmark  
-- Add from menu or top bar  
-
-## 🕘 History
-- Tracks your last 20 pages  
-- Delete individual entries or clear all  
-
-## 🕵️ Private Browsing
-- No cookies  
-- No history  
-- Auto‑clears on exit  
-
-## ⬇️ Download Manager
-- Confirm downloads before saving  
-- Shows full file path  
-- Install / Open / Delete actions  
-- Custom download location support  
-- Works identically in Slim & Chunky  
-
-## 📸 Long‑Press Save
-- Hold **OK** for ~0.5s  
-- Save images, videos, audio, PDFs, and direct file links
-
-## 🏠 Custom Homepage
-- One‑tap home button  
-- Use any website, or the built‑in **start page** (menu → Homepage…)  
-- Start page: search bar, bookmark tiles and folders, works without internet  
-- Hold **OK** on a tile to rename it, move it or change its picture  
-- Hold **OK** on any picture on a website to use it for a tile  
-
-## 🔎 Search Engines
-- Google, DuckDuckGo, Bing, Brave, Startpage, Ecosia, Qwant, Yahoo, or your own  
-
-## 📱 Type From Your Phone & Send to TV
-- Menu → **Phone and Send to TV…**, then scan the code with your phone  
-- Type addresses, searches or text on your phone and it appears on the TV  
-- Save the **Send to TV** bookmark on your phone to open any page on the TV with one tap  
-- Off until you turn it on, only works on your own Wi‑Fi while the browser is open, and needs the code shown on the TV  
-
-## 🎯 Settings for Single Sites
-- Menu → **Settings for this site…** remembers zoom, user agent, desktop mode and JavaScript for one site  
-
-## 🧹 Clear Browsing Data
-- History, cookies and site data, cached files, the download list and single‑site settings, each with its own switch  
-
-## ⬆️ Update Notices
-- Once a day the browser asks GitHub for a newer version, and nothing about you is sent. Menu → **Updates…** turns it off  
-
-## 💙 Fix Blue Videos
-- A December 2026 Fire TV update makes the first Fire TV Stick 4K Max show videos with blue faces  
-- Chunky corrects it by itself on the updates known to do this. On any other device, use Menu → **Fix blue videos**  
-
-## 🪶 Low‑Memory Mode
-- Keeps one page loaded at a time, and gives Chunky's engine smaller caches  
-- On by itself on devices with about 1 GB of memory  
-
-## 🎭 User Agent Switcher
-- **Amazon Silk** by default  
-- Also Chrome, Firefox, Safari on iPad, the browser's own, or a custom one  
-- Google's sign-in page always gets the engine's true name, because Google refuses Silk's. In Chunky, so does YouTube  
-
-## 💾 Backup & Restore
-- Saves bookmarks, folders, tile pictures and settings to one file (Slim: also filter lists and userscripts)  
-- Restore from the device, a file manager or a web address  
-
-## 🔍 Zoom In / Out
-- Quick access from the menu  
-
-## ⚙️ JavaScript Toggle
-- JavaScript ON/OFF switch with persistent storage  
-- Loads JS preference before first tab opens  
-- Tabs dynamically respect JS state  
-- New menu item: **JavaScript: ON/OFF**  
-
-## 🖥️ Request Desktop Site
-- Toggle desktop user‑agent mode  
-- Works together with the user agent switcher  
-- Improves compatibility with desktop‑optimized websites  
-
-## 📺 YouTube Without Ads
-- Built into both editions and on by default  
-- Videos start right away, with no blank wait where the ad would be  
-
-## 🛡️ Ad‑Block Support (Slim Only)
-- Enabled by default  
-- Uses **EasyList**  
-- Supports custom filter lists  
-- Multiple presets including “annoyances”  
-- Long‑press hyperlinks to copy filterlist URLs or `.txt` list URLs  
-
-## ✔️ Whitelist Support (Slim Only)
-- Per‑site ad whitelisting  
-- Toggle ads on/off for individual domains  
-
-## 📜 Userscript Support
-### Slim (Built‑in)
-- Install from `.js` links  
-- Install from device  
-- Install from URL  
-- Full userscript manager  
-
-### Chunky (Extension‑based)
-- Use **Tampermonkey (.xpi)**  
-- No built‑in engine (by design) 
-
-## 🧩 Extension Support (Chunky Only)
-- Works with any compatible Firefox extension  
-- Install from `.xpi` links 
-- Install from URL 
-- Full extensions manager   
-- Settings pages of extensions scroll and click with the remote  
-- Takes the place of Slim's built‑in ad blocker and userscripts  
-
----
-
-# ⚡ Moving from 1.x, and building it yourself
-
-Slim and Chunky share one code base:
-
-| Folder | What it is |
-|--------|------------|
-| `Core` | Remote control, cursor, top bar, menus, tabs, downloads, settings |
-| `Slim` | WebView pages, ad blocker, userscripts |
-| `Chunky` | GeckoView pages, Firefox extensions |
-| `Hefty` | Patches and build scripts for the Chromium edition, separate from the shared code |
-
-Version 2.0 has new app IDs: it installs next to 1.x instead of replacing it, and Slim and Chunky can both be installed. Bookmarks from 1.x don't carry over.
-
-Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:assembleRelease`
-
----
-
-# 🆚 Slim vs Chunky vs Hefty
-
-| Feature | **Slim (WebView)** | **Chunky (GeckoView)** | **Hefty (Chromium, in the works)** |
-|--------|---------------------|-------------------------|---|
-| Engine | WebView | GeckoView | Chromium 159 |
-| Size | ~0.3MB | ~90MB | Not known yet |
-| Extensions | ❌ None | ✅ Full Firefox (.xpi) | 🚧 Chrome extensions |
-| Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension | 🚧 uBlock Origin included |
-| YouTube without ads | ✅ Built‑in | ✅ Built‑in | 🚧 To be tested |
-| Userscripts | ✅  Built‑in | ✔️ Use Standalone extension | 🚧 To be tested |
-| Performance | Fast & lightweight | Heavy but powerful | Not measured yet |
-| Compatibility | Universal | Requires correct 32/64‑bit build | Planned: 2 GB sticks, Fire OS 8+ |
-| Ideal For | Minimalist users | Power users / extension lovers | Chrome extension fans |
-
----
-
-# 🎮 Remote Control Guide
+## 🎮 Remote
 
 <div align="center">
 
@@ -276,48 +126,217 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 </div>
 
----
-
-# 🧭 Top Bar
-
-<div align="center">
-
-`⌂ Home` · `URL Bar` · `★ Bookmark` · `◀ ▶ Back/Forward` · `↻ Reload` · `Scripts (Slim Only)` · `Cursor ON/OFF` · `Tabs (n)` · `☰ Menu`
-
-</div>
-
----
-
-# ☰ Menu Options
-
-<div align="center">
-
-`Phone and Send to TV` · `Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Block YouTube ads (Chunky)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Settings for this site` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Fix blue videos` · `Low-memory mode` · `Download location` · `Clear browsing data` · `Backup and restore` · `Updates`
-
-</div>
-
----
-
-# ⚙️ Technical Notes
+## 📖 Everything else
 
 <details>
-<summary><b>Click to expand engineering details 🔧</b></summary>
-<br/>
+<summary><b>All features of Slim and Chunky</b></summary>
+<br>
 
-### Slim (WebView)
-- Native Android WebView with isolated per‑tab instances  
+**🎨 Themes**
 
-### Chunky (GeckoView)
-- Full GeckoView integration  
-- Extension manager for `.xpi` installs  
+- Light or dark address bar, menus and start page  
+- Ten highlight colors, or mix your own with Left and Right, or type a color code  
+- The highlight always stays easy to see, whatever color you pick  
+
+**🖱️ Dual Navigation Modes**
+
+- **Cursor Mode** — on‑screen cursor controlled with the D‑pad  
+- **Tab Navigation Mode** — highlight‑based navigation without a cursor  
+- Instant toggle via **Play/Pause** or the top bar  
+- Smooth GPU‑accelerated cursor movement with natural velocity ramping  
+- Continuous movement system using `Choreographer.FrameCallback`  
+- Cursor speed and scroll speed controls in the menu (Slim & Chunky)  
+- Hold **OK** and move to drag; scroll any list or frame the cursor is over  
+- Hold **Back** to type an address from anywhere  
+
+**🗂️ Multiple Tabs**
+
+- Unlimited independent tabs; older ones sleep to save memory and reload when opened  
+- Tab switcher with close, switch, and new tab options  
+- Tabs respect dynamic JavaScript settings  
+
+**🔖 Bookmarks**
+
+- One‑tap star icon  
+- Full bookmark manager with folders you can name  
+- Rename, reorder, or change the address of any bookmark  
+- Add from menu or top bar  
+
+**🕘 History**
+
+- Tracks your last 20 pages  
+- Delete individual entries or clear all  
+
+**🕵️ Private Browsing**
+
+- No cookies  
+- No history  
+- Auto‑clears on exit  
+
+**⬇️ Download Manager**
+
+- Confirm downloads before saving  
+- Shows full file path  
+- Install / Open / Delete actions  
+- Custom download location support  
+- Works identically in Slim & Chunky  
+
+**📸 Long‑Press Save**
+
+- Hold **OK** for ~0.5s  
+- Save images, videos, audio, PDFs, and direct file links
+
+**🏠 Custom Homepage**
+
+- One‑tap home button  
+- Use any website, or the built‑in **start page** (menu → Homepage…)  
+- Start page: search bar, bookmark tiles and folders, works without internet  
+- Hold **OK** on a tile to rename it, move it or change its picture  
+- Hold **OK** on any picture on a website to use it for a tile  
+
+**🔎 Search Engines**
+
+- Google, DuckDuckGo, Bing, Brave, Startpage, Ecosia, Qwant, Yahoo, or your own  
+
+**📱 Type From Your Phone & Send to TV**
+
+- Menu → **Phone and Send to TV…**, then scan the code with your phone  
+- Type addresses, searches or text on your phone and it appears on the TV  
+- Save the **Send to TV** bookmark on your phone to open any page on the TV with one tap  
+- Off until you turn it on, only works on your own Wi‑Fi while the browser is open, and needs the code shown on the TV  
+
+**🎯 Settings for Single Sites**
+
+- Menu → **Settings for this site…** remembers zoom, user agent, desktop mode and JavaScript for one site  
+
+**🧹 Clear Browsing Data**
+
+- History, cookies and site data, cached files, the download list and single‑site settings, each with its own switch  
+
+**⬆️ Update Notices**
+
+- Once a day the browser asks GitHub for a newer version, and nothing about you is sent. Menu → **Updates…** turns it off  
+
+**💙 Fix Blue Videos**
+
+- A December 2026 Fire TV update makes the first Fire TV Stick 4K Max show videos with blue faces  
+- Chunky corrects it by itself on the updates known to do this. On any other device, use Menu → **Fix blue videos**  
+
+**🪶 Low‑Memory Mode**
+
+- Keeps one page loaded at a time, and gives Chunky's engine smaller caches  
+- On by itself on devices with about 1 GB of memory  
+
+**🎭 User Agent Switcher**
+
+- **Amazon Silk** by default  
+- Also Chrome, Firefox, Safari on iPad, the browser's own, or a custom one  
+- Google's sign-in page always gets the engine's true name, because Google refuses Silk's. In Chunky, so does YouTube  
+
+**💾 Backup & Restore**
+
+- Saves bookmarks, folders, tile pictures and settings to one file (Slim: also filter lists and userscripts)  
+- Restore from the device, a file manager or a web address  
+
+**🔍 Zoom In / Out**
+
+- Quick access from the menu  
+
+**⚙️ JavaScript Toggle**
+
+- JavaScript ON/OFF switch with persistent storage  
+- Loads JS preference before first tab opens  
+- Tabs dynamically respect JS state  
+- New menu item: **JavaScript: ON/OFF**  
+
+**🖥️ Request Desktop Site**
+
+- Toggle desktop user‑agent mode  
+- Works together with the user agent switcher  
+- Improves compatibility with desktop‑optimized websites  
+
+**📺 YouTube Without Ads**
+
+- Built into both editions and on by default  
+- Videos start right away, with no blank wait where the ad would be  
+
+**🛡️ Ad‑Block Support (Slim Only)**
+
+- Enabled by default  
+- Uses **EasyList**  
+- Supports custom filter lists  
+- Multiple presets including “annoyances”  
+- Long‑press hyperlinks to copy filterlist URLs or `.txt` list URLs  
+
+**✔️ Whitelist Support (Slim Only)**
+
+- Per‑site ad whitelisting  
+- Toggle ads on/off for individual domains  
+
+**📜 Userscript Support**
+
+*Slim, built in*
+
+- Install from `.js` links  
+- Install from device  
+- Install from URL  
+- Full userscript manager  
+
+*Chunky, with an extension*
+
+- Use **Tampermonkey (.xpi)**  
+- No built‑in engine (by design) 
+
+**🧩 Extension Support (Chunky Only)**
+
+- Works with any compatible Firefox extension  
+- Install from `.xpi` links 
+- Install from URL 
+- Full extensions manager   
+- Settings pages of extensions scroll and click with the remote  
+- Takes the place of Slim's built‑in ad blocker and userscripts
 
 </details>
 
----
+<details>
+<summary><b>Slim, Chunky and Hefty compared</b></summary>
+<br>
 
-# 📦 Package Info
+| Feature | **Slim (WebView)** | **Chunky (GeckoView)** | **Hefty (Chromium, in the works)** |
+|--------|---------------------|-------------------------|---|
+| Engine | WebView | GeckoView | Chromium 159 |
+| Size | ~0.3MB | ~90MB | Not known yet |
+| Extensions | ❌ None | ✅ Full Firefox (.xpi) | 🚧 Chrome extensions |
+| Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension | 🚧 uBlock Origin included |
+| YouTube without ads | ✅ Built‑in | ✅ Built‑in | 🚧 To be tested |
+| Userscripts | ✅  Built‑in | ✔️ Use Standalone extension | 🚧 To be tested |
+| Performance | Fast & lightweight | Heavy but powerful | Not measured yet |
+| Compatibility | Universal | Requires correct 32/64‑bit build | Planned: 2 GB sticks, Fire OS 8+ |
 
-<div align="center">
+</details>
+
+<details>
+<summary><b>Moving from 1.x, and building it yourself</b></summary>
+<br>
+
+Slim and Chunky share one code base:
+
+| Folder | What it is |
+|--------|------------|
+| `Core` | Remote control, cursor, top bar, menus, tabs, downloads, settings |
+| `Slim` | WebView pages, ad blocker, userscripts |
+| `Chunky` | GeckoView pages, Firefox extensions |
+| `Hefty` | Patches and build scripts for the Chromium edition, separate from the shared code |
+
+Version 2.0 has new app IDs: it installs next to 1.x instead of replacing it, and Slim and Chunky can both be installed. Bookmarks from 1.x don't carry over.
+
+Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:assembleRelease`
+
+</details>
+
+<details>
+<summary><b>Package names and Android versions</b></summary>
+<br>
 
 | Key | Value |
 |:---|:---|
@@ -325,18 +344,10 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 | **Min Android** | Slim 5.0 (API 21) / Chunky 8.0 (API 26) |
 | **Platform** | Fire TV / Android TV |
 
-</div>
+</details>
 
----
+## 📜 License
 
-# 📜 License
-
-PanGalacticMonkey is free software, released under the [GNU General Public License v3.0](LICENSE). You may use, study, share and change it; if you share a modified version, its source code must be available under the same license.
-
-Libraries it uses keep their own licenses: GeckoView (Mozilla Public License 2.0), AndroidX (Apache License 2.0) and ZXing (Apache License 2.0).
-
-The [`Hefty`](Hefty) folder has its own license, BSD 3‑Clause, like the Chromium code it changes.
-
----
+[GPL‑3.0](LICENSE). The [`Hefty`](Hefty) folder is BSD 3‑Clause, like the Chromium code it changes. GeckoView (MPL 2.0), AndroidX and ZXing (Apache 2.0) keep their own licenses.
 
 <img src="docs/art/footer.svg" width="100%" alt="Made for exploring the galaxy, one webpage at a time."/>

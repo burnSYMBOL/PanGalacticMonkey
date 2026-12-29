@@ -78,6 +78,9 @@ public final class Store {
     final java.util.Map<String, Site> sites = new java.util.TreeMap<>();
     /** Gives up some comfort to stay alive on devices with little memory. On by itself on the smallest. */
     public boolean lowMemory;
+    /** Light bars and menus, and the colour of the highlight. */
+    boolean light;
+    int accent;
     /** The phone link, its secret code, and the newest version that was found. */
     boolean phone, updates;
     String phoneCode, updateVersion, updateFile, updateShown;
@@ -100,6 +103,8 @@ public final class Store {
         cursorMode = prefs.getBoolean("cursor_mode", true);
         cursorAutoHide = prefs.getBoolean("cursor_auto_hide", true);
         zoom = prefs.getFloat("zoom", 1f);
+        light = prefs.getBoolean("light", false);
+        accent = prefs.getInt("accent", Theme.DEFAULT_ACCENT);
         search = prefs.getString("search", SearchEngines.DEFAULT);
         agent = prefs.getString("agent", UserAgents.SILK);
         customAgent = prefs.getString("custom_agent", "");
@@ -140,6 +145,8 @@ public final class Store {
                 .putBoolean("cursor_mode", cursorMode)
                 .putBoolean("cursor_auto_hide", cursorAutoHide)
                 .putFloat("zoom", zoom)
+                .putBoolean("light", light)
+                .putInt("accent", accent)
                 .putString("search", search)
                 .putString("agent", agent)
                 .putString("custom_agent", customAgent)
@@ -239,6 +246,7 @@ public final class Store {
                 .put("custom_agent", customAgent).put("cursor_speed", cursorSpeed).put("scroll_speed", scrollSpeed)
                 .put("javascript", javascript).put("desktop", desktop).put("cursor_mode", cursorMode)
                 .put("cursor_auto_hide", cursorAutoHide).put("zoom", zoom)
+                .put("light", light).put("accent", Theme.code(accent))
                 .put("sites", sitesToJson());
     }
 
@@ -256,6 +264,9 @@ public final class Store {
         cursorMode = o.optBoolean("cursor_mode", cursorMode);
         cursorAutoHide = o.optBoolean("cursor_auto_hide", cursorAutoHide);
         zoom = clamp((float) o.optDouble("zoom", zoom), 0.5f, 3f);
+        light = o.optBoolean("light", light);
+        Integer color = Theme.parse(o.optString("accent"));
+        if (color != null) accent = color;
         if (o.optJSONObject("sites") != null) readSites(o.optJSONObject("sites"));
         saveSettings();
     }

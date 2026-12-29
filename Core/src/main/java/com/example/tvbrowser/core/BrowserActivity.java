@@ -91,6 +91,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
         roomyTabs = m.totalMem < 1_600_000_000L ? 2 : 4;
         pictures = new Pictures(this);
+        Ui.theme(store.light, store.accent);
         buildScreen();
         if (!openIntent(getIntent())) openTab(store.home, null, true);
         handler.postDelayed(this::lookForUpdate, 8000);
@@ -111,7 +112,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         bar = new TopBar(this, this, editionIcon(), editionLabel());
         root.addView(bar, new FrameLayout.LayoutParams(-1, barHeight));
         progress = new View(this);
-        progress.setBackgroundColor(Ui.GREEN);
+        progress.setBackgroundColor(Ui.accentText);
         progress.setPivotX(0);
         progress.setTranslationY(barHeight);
         progress.setVisibility(View.INVISIBLE);
@@ -245,7 +246,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         onProgress(t, t.progress);
         showTabCount();
         focusPage();
-        if (!store.cursorMode && !t.atStart) t.page("start()", r -> { });
+        if (!store.cursorMode && !t.atStart) t.page("start('" + highlight() + "')", r -> { });
         // Most recently used tabs stay in memory, older ones reload when needed.
         order.remove(t);
         order.add(t);
@@ -381,7 +382,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (zoom != 1f) t.page("zoom(" + zoom + ")", r -> { });
         if (t != tab) return;
         onChanged(t);
-        if (!store.cursorMode && !t.atStart) t.page("start()", r -> { });
+        if (!store.cursorMode && !t.atStart) t.page("start('" + highlight() + "')", r -> { });
     }
 
     @Override
@@ -584,7 +585,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         boolean up = key == KeyEvent.KEYCODE_DPAD_UP, down = key == KeyEvent.KEYCODE_DPAD_DOWN;
         String dir = up ? "up" : down ? "down" : key == KeyEvent.KEYCODE_DPAD_LEFT ? "left" : "right";
         Tab asked = tab;
-        tab.page("move('" + dir + "')", r -> {
+        tab.page("move('" + dir + "','" + highlight() + "')", r -> {
             movePending = false;
             if (asked != tab) return;
             if (r == null) {
@@ -812,7 +813,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         showCursorMode();
         focusPage();
         if (tab.atStart) start.showHighlight(!store.cursorMode);
-        else tab.page(store.cursorMode ? "clear()" : "start()", r -> { });
+        else tab.page(store.cursorMode ? "clear()" : "start('" + highlight() + "')", r -> { });
         Ui.toast(this, store.cursorMode ? "Cursor on" : "Cursor off: the D-pad jumps between links");
     }
 
@@ -888,6 +889,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             String site = tab.atStart ? "" : Store.siteOf(tab.url);
             if (!site.isEmpty()) rows.add(new Panel.Row("Settings for this site\u2026", () -> siteSettings(site))
                     .subtitle(site).value(store.sites.containsKey(site) ? "\u25CF" : null));
+            rows.add(new Panel.Row("Theme\u2026", this::theme)
+                    .value((store.light ? "Light" : "Dark") + ", " + Theme.nameOf(store.accent)));
             rows.add(new Panel.Row("Search engine\u2026", this::searchEngine).value(SearchEngines.nameOf(store.search)));
             rows.add(new Panel.Row("User agent\u2026", this::userAgent).value(UserAgents.nameOf(store.agent)));
             rows.add(new Panel.Row("Request desktop site", () -> {
@@ -929,6 +932,84 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("Created by burnSYMBOL.com", () -> load("https://burnsymbol.com"))
                     .subtitle("Version " + version()));
         }).show();
+    }
+
+    // ---- theme ----
+
+    /** The colour of the outline around links, for page.js. */
+    private String highlight() { return Theme.code(Theme.outline(store.accent)); }
+
+    private void theme() {
+        Panel[] p = new Panel[1];
+        p[0] = new Panel(this, "Theme").rows(rows -> {
+            rows.add(new Panel.Row("Address bar and menus", () -> {
+                store.light = !store.light;
+                themeChanged(p[0]);
+            }).value(store.light ? "Light" : "Dark").stay());
+            boolean own = true;
+            for (int i = 0; i < Theme.ACCENTS.length; i++) {
+                int c = Theme.ACCENTS[i];
+                boolean on = c == store.accent;
+                own &= !on;
+                Panel.Row r = new Panel.Row(Theme.NAMES[i], () -> accent(c, p[0])).stay();
+                rows.add(on ? r.value("\u2713") : r.swatch(c));
+            }
+            rows.add(new Panel.Row("Mix your own\u2026", this::mixColor).value(own ? "\u2713" : null));
+            rows.add(new Panel.Row("Type a color code\u2026", this::typeColor).subtitle(Theme.code(store.accent)));
+        });
+        p[0].show();
+    }
+
+    private void accent(int color, Panel p) {
+        store.accent = color;
+        themeChanged(p);
+    }
+
+    /** Hue, strength and brightness, each changed with Left and Right while the screen follows. */
+    private void mixColor() {
+        float[] hsv = new float[3];
+        android.graphics.Color.colorToHSV(store.accent, hsv);
+        Panel[] p = new Panel[1];
+        Runnable show = () -> accent(android.graphics.Color.HSVToColor(hsv), p[0]);
+        p[0] = new Panel(this, "Mix your own").message("Left and Right change the color.").rows(rows -> {
+            rows.add(new Panel.Row("Color", null).value(Math.round(hsv[0]) + "\u00B0").adjust(d -> {
+                hsv[0] = (hsv[0] + 6 * d + 360) % 360;
+                if (hsv[1] < 0.05f) hsv[1] = 0.7f; // white has no hue to see
+                show.run();
+            }));
+            rows.add(new Panel.Row("Strength", null).value(Math.round(hsv[1] * 100) + "%").adjust(d -> {
+                hsv[1] = Math.max(0, Math.min(1, hsv[1] + d * 0.05f));
+                show.run();
+            }));
+            rows.add(new Panel.Row("Brightness", null).value(Math.round(hsv[2] * 100) + "%").adjust(d -> {
+                hsv[2] = Math.max(0.2f, Math.min(1, hsv[2] + d * 0.05f));
+                show.run();
+            }));
+            rows.add(new Panel.Row("Done", null).value(Theme.code(store.accent)));
+        });
+        p[0].show();
+    }
+
+    private void typeColor() {
+        new Panel(this, "Color code").message("Six letters and numbers, such as #FF8800.")
+                .input("#FF8800", Theme.code(store.accent), true, t -> {
+                    Integer c = Theme.parse(t);
+                    if (c == null) Ui.toast(this, "That is not a color code");
+                    else accent(c, null);
+                }).show();
+    }
+
+    private void themeChanged(Panel p) {
+        store.saveSettings();
+        Ui.theme(store.light, store.accent);
+        bar.paint();
+        progress.setBackgroundColor(Ui.accentText);
+        start.refresh();
+        if (p != null) p.repaint();
+        if (phone != null) {
+            stopPhone();
+            startPhone();
+        }
     }
 
     protected static String onOff(boolean b) { return b ? "ON" : "OFF"; }
@@ -1074,7 +1155,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         }
         String page;
         try {
-            page = new String(Http.bytes(getAssets().open("phone/index.html")), "UTF-8");
+            page = new String(Http.bytes(getAssets().open("phone/index.html")), "UTF-8")
+                    .replace("#3dff71", Theme.code(Theme.readable(Ui.accent, 0xFF1F1147, 4.5)))
+                    .replace("#08210f", Theme.code(Theme.inkOn(Theme.readable(Ui.accent, 0xFF1F1147, 4.5))));
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }
@@ -1507,6 +1590,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             try {
                 int added = Backup.restore(o, store, pictures);
                 restoreEdition(o);
+                themeChanged(null);
                 showCursorMode();
                 bookmarksChanged();
                 if (tab.atStart) showStart(true);

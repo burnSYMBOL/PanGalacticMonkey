@@ -436,7 +436,7 @@ final class GeckoTab extends Tab {
             }
             Log.w("Monkey", "load error " + e.category + "/" + e.code + " " + address);
             String page = "<!doctype html><meta name=viewport content='width=device-width'><title>Can't open this page</title>"
-                    + "<style>body{font:20px sans-serif;background:#111;color:#ddd;padding:12vh 10vw}h1{color:#3DFF71}"
+                    + "<style>body{font:20px sans-serif;background:#111;color:#ddd;padding:12vh 10vw}h1{color:" + Ui.accentOnDark() + "}"
                     + "p{overflow-wrap:anywhere}</style><h1>Can't open this page</h1><p>" + reason(e) + "</p><p>"
                     + android.text.TextUtils.htmlEncode(address == null ? "" : address) + "</p>";
             return GeckoResult.fromValue("data:text/html;charset=utf-8;base64,"

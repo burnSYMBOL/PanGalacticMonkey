@@ -50,6 +50,7 @@ public final class Panel extends Dialog {
         Runnable click, extraClick;
         Adjust adjust;
         boolean keepOpen;
+        Integer swatch;
 
         public Row(String title, Runnable click) {
             this.title = title;
@@ -58,6 +59,8 @@ public final class Panel extends Dialog {
 
         public Row subtitle(String s) { subtitle = s; return this; }
         public Row value(String s) { value = s; return this; }
+        /** A dot of this colour at the end of the row. */
+        Row swatch(int color) { value = ""; swatch = color; return this; }
         /** A second button at the end of the row, reached with Right. */
         public Row extra(String label, Runnable r) { extra = label; extraClick = r; return this; }
         /** Left and Right change a value. */
@@ -83,7 +86,8 @@ public final class Panel extends Dialog {
 
     private ListView list;
     private EditText input;
-    private TextView messageView;
+    private TextView messageView, head;
+    private LinearLayout box;
     private int selected;          // -1 while the text box has the focus
     private boolean onExtra;       // the selected row's second button is highlighted
     private int armedKey;          // key that was pressed down inside this panel
@@ -154,15 +158,13 @@ public final class Panel extends Dialog {
         Context c = getContext();
         int pad = Ui.dp(c, 20);
 
-        LinearLayout box = new LinearLayout(c);
+        box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundColor(Ui.PANEL);
         box.setPadding(pad, pad, pad, pad / 2);
         box.setClickable(true);
 
-        TextView head = new TextView(c);
+        head = new TextView(c);
         head.setText(title);
-        head.setTextColor(Ui.GREEN);
         head.setTextSize(22);
         head.setSingleLine();
         head.setEllipsize(TextUtils.TruncateAt.END);
@@ -179,7 +181,6 @@ public final class Panel extends Dialog {
         }
 
         messageView = new TextView(c);
-        messageView.setTextColor(0xFFDDDDDD);
         messageView.setTextSize(15);
         messageView.setMaxLines(8);
         messageView.setEllipsize(TextUtils.TruncateAt.END);
@@ -187,6 +188,7 @@ public final class Panel extends Dialog {
         box.addView(messageView);
 
         if (submit != null) box.addView(createInput(c, pad));
+        paint();
 
         list = new ListView(c);
         list.setDivider(null);
@@ -229,17 +231,32 @@ public final class Panel extends Dialog {
         box.animate().translationX(0).alpha(1).setDuration(120);
     }
 
+    /** Puts on the colours of the current theme. The rows follow with {@link #refresh()}. */
+    private void paint() {
+        box.setBackgroundColor(Ui.panel);
+        head.setTextColor(Ui.accentText);
+        messageView.setTextColor(Ui.soft);
+        if (input == null) return;
+        input.setTextColor(Ui.ink);
+        input.setHintTextColor(Ui.faint);
+        input.setBackground(Ui.round(getContext(), Ui.field, 6));
+        int pad = Ui.dp(getContext(), 10);
+        input.setPadding(pad, pad, pad, pad);
+    }
+
+    /** After the theme changed while this panel is open. */
+    void repaint() {
+        paint();
+        refresh();
+    }
+
     private View createInput(Context c, int pad) {
         input = new EditText(c);
         input.setHint(inputHint);
         input.setText(inputText);
-        input.setTextColor(Ui.WHITE);
-        input.setHintTextColor(0xFF888888);
         input.setTextSize(18);
         input.setSingleLine();
         input.setSelectAllOnFocus(true);
-        input.setBackground(Ui.round(c, 0xFF2A2A2A, 6));
-        input.setPadding(pad / 2, pad / 2, pad / 2, pad / 2);
         input.setInputType(secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : inputIsAddress
                 ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -477,12 +494,22 @@ public final class Panel extends Dialog {
             value.setVisibility(r.value == null ? GONE : VISIBLE);
             extra.setText(r.extra);
             extra.setVisibility(r.extra == null ? GONE : VISIBLE);
-            main.setBackground(Ui.round(getContext(), mainSel ? Ui.GREEN : 0xFF1F1F1F, 6));
-            title.setTextColor(mainSel ? Ui.BLACK : Ui.WHITE);
-            subtitle.setTextColor(mainSel ? 0xFF103018 : Ui.GREY);
-            value.setTextColor(mainSel ? Ui.BLACK : Ui.GREEN);
-            extra.setBackground(Ui.round(getContext(), extraSel ? Ui.GREEN : 0xFF333333, 6));
-            extra.setTextColor(extraSel ? Ui.BLACK : Ui.WHITE);
+            main.setBackground(Ui.round(getContext(), mainSel ? Ui.accent : Ui.row, 6));
+            title.setTextColor(mainSel ? Ui.onAccent : Ui.ink);
+            subtitle.setTextColor(mainSel ? Theme.mix(Ui.onAccent, Ui.accent, 0.15f) : Ui.soft);
+            value.setTextColor(mainSel ? Ui.onAccent : Ui.accentText);
+            android.graphics.drawable.GradientDrawable dot = null;
+            if (r.swatch != null) {
+                int size = Ui.dp(getContext(), 18);
+                dot = new android.graphics.drawable.GradientDrawable();
+                dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                dot.setColor(r.swatch);
+                dot.setStroke(Ui.dp(getContext(), 1), mainSel ? Ui.onAccent : Ui.faint);
+                dot.setBounds(0, 0, size, size);
+            }
+            value.setCompoundDrawables(null, null, dot, null);
+            extra.setBackground(Ui.round(getContext(), extraSel ? Ui.accent : Ui.rowButton, 6));
+            extra.setTextColor(extraSel ? Ui.onAccent : Ui.ink);
             extra.setOnTouchListener((v, e) -> {
                 if (e.getAction() == MotionEvent.ACTION_UP) {
                     selected = index;

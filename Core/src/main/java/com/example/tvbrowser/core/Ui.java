@@ -8,16 +8,43 @@ import android.widget.Toast;
 
 /** Colours and small drawing helpers, so every screen looks the same. */
 public final class Ui {
-    public static final int GREEN = 0xFF3DFF71;
     public static final int WHITE = 0xFFFFFFFF;
-    public static final int GREY = 0xFFA8A8A8;
     public static final int BLACK = 0xFF000000;
-    public static final int PANEL = 0xFF141414;
-    public static final int BUTTON = 0xFF242424;
+
+    // The theme. See theme().
+    static boolean light;
+    /** The highlight, what is written on it, and the same colour as text on a panel. */
+    public static int accent, onAccent, accentText;
+    static int bar, ink, soft, faint, panel, button, row, rowButton, field, startPage, startButton, folder;
+
+    static { theme(false, Theme.DEFAULT_ACCENT); }
+
+    /** Sets every colour. Screens already built have to be painted again. */
+    static void theme(boolean lightBars, int highlight) {
+        light = lightBars;
+        bar = light ? WHITE : BLACK;
+        ink = light ? 0xFF16161A : WHITE;
+        soft = light ? 0xFF55555E : 0xFFB8B8B8;
+        faint = light ? 0xFF6A6A73 : 0xFF888888;
+        panel = light ? 0xFFF4F4F7 : 0xFF141414;
+        button = light ? 0xFFE8E8ED : 0xFF242424;
+        row = light ? WHITE : 0xFF1F1F1F;
+        rowButton = light ? 0xFFE0E0E7 : 0xFF333333;
+        field = light ? WHITE : 0xFF2A2A2A;
+        startPage = light ? 0xFFF4F4F7 : 0xFF0C0C10;
+        startButton = light ? WHITE : 0xFF24242B;
+        folder = light ? 0xFF6B6B78 : 0xFF2B2B33;
+        accent = Theme.visible(highlight, row, button, panel, rowButton);
+        onAccent = Theme.inkOn(accent);
+        accentText = Theme.readable(highlight, light ? panel : row, 4.5);
+    }
 
     private static Toast lastToast;
 
     private Ui() {}
+
+    /** The accent as a CSS colour, for text on a dark page. */
+    public static String accentOnDark() { return Theme.code(Theme.readable(accent, 0xFF111111, 4.5)); }
 
     public static int dp(Context c, float dp) {
         return Math.round(dp * c.getResources().getDisplayMetrics().density);
@@ -37,12 +64,12 @@ public final class Ui {
         return d;
     }
 
-    /** Green while focused or under the cursor, dark otherwise. */
+    /** The accent colour while focused or under the cursor. */
     public static Drawable buttonBackground(Context c) {
         StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_focused}, round(c, GREEN, 6));
-        s.addState(new int[]{android.R.attr.state_activated}, round(c, GREEN, 6));
-        s.addState(new int[0], round(c, BUTTON, 6));
+        s.addState(new int[]{android.R.attr.state_focused}, round(c, accent, 6));
+        s.addState(new int[]{android.R.attr.state_activated}, round(c, accent, 6));
+        s.addState(new int[0], round(c, button, 6));
         return s;
     }
 }

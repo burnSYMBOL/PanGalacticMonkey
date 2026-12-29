@@ -47,7 +47,6 @@ final class StartPage extends ScrollView {
         store = s;
         pictures = p;
         actions = a;
-        setBackgroundColor(0xFF0C0C10);
         setFillViewport(true);
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -65,6 +64,7 @@ final class StartPage extends ScrollView {
 
     /** Builds everything again after bookmarks or settings changed. */
     void refresh() {
+        setBackgroundColor(Ui.startPage);
         int[] at = where(lit);
         box.removeAllViews();
         lines.clear();
@@ -73,7 +73,7 @@ final class StartPage extends ScrollView {
 
         TextView head = new TextView(c);
         head.setText("PanGalactic Monkey");
-        head.setTextColor(Ui.GREEN);
+        head.setTextColor(Ui.accentText);
         head.setTextSize(24);
         head.setGravity(Gravity.CENTER);
         box.addView(head);
@@ -81,7 +81,7 @@ final class StartPage extends ScrollView {
         LinearLayout bar = new LinearLayout(c);
         String engine = SearchEngines.nameOf(store.search);
         TextView search = button("Search with " + engine + " or enter an address", actions::address);
-        search.setTextColor(0xFFB8B8B8);
+        search.setTextColor(Ui.soft);
         bar.addView(search, new LinearLayout.LayoutParams(0, Ui.dp(c, 48), 1));
         TextView pick = button(engine + " \u25BE", actions::chooseSearch);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Ui.dp(c, 48));
@@ -99,7 +99,7 @@ final class StartPage extends ScrollView {
 
         List<View> tiles = new ArrayList<>();
         for (String f : store.folders) {
-            tiles.add(tile(f, "\uD83D\uDCC1", 0xFF2B2B33, null, () -> actions.openFolder(f), () -> actions.editFolder(f)));
+            tiles.add(tile(f, "\uD83D\uDCC1", Ui.folder, null, () -> actions.openFolder(f), () -> actions.editFolder(f)));
         }
         for (Store.Link l : store.bookmarks) {
             if (l.folder != null) continue;
@@ -109,7 +109,7 @@ final class StartPage extends ScrollView {
             tiles.add(tile(l.title, letter, COLOURS[(host.hashCode() & 0x7fffffff) % COLOURS.length], l,
                     () -> actions.open(l), () -> actions.editTile(l)));
         }
-        tiles.add(tile("Add a tile", "+", 0xFF2B2B33, null, actions::addTile, null));
+        tiles.add(tile("Add a tile", "+", Ui.folder, null, actions::addTile, null));
         LinearLayout row = null;
         for (int i = 0; i < tiles.size(); i++) {
             if (i % COLUMNS == 0) {
@@ -126,7 +126,7 @@ final class StartPage extends ScrollView {
         }
         TextView hint = new TextView(c);
         hint.setText("Hold OK on a tile to rename it, change its picture or move it");
-        hint.setTextColor(0xFF777777);
+        hint.setTextColor(Ui.faint);
         hint.setTextSize(13);
         hint.setGravity(Gravity.CENTER);
         hint.setPadding(0, Ui.dp(c, 14), 0, 0);
@@ -142,13 +142,13 @@ final class StartPage extends ScrollView {
         Context c = getContext();
         TextView t = new TextView(c);
         t.setText(text);
-        t.setTextColor(Ui.WHITE);
+        t.setTextColor(Ui.ink);
         t.setTextSize(16);
         t.setSingleLine();
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setPadding(Ui.dp(c, 18), 0, Ui.dp(c, 18), 0);
-        t.setBackground(Ui.round(c, 0xFF24242B, 24));
+        t.setBackground(Ui.round(c, Ui.startButton, 24));
         t.setOnClickListener(v -> r.run());
         t.setFocusable(false); // the page draws its own highlight
         return t;
@@ -225,7 +225,7 @@ final class StartPage extends ScrollView {
         lit = v;
         if (v == null) return;
         android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-        ring.setStroke(Ui.dp(getContext(), 3), Ui.GREEN);
+        ring.setStroke(Ui.dp(getContext(), 3), Theme.readable(Ui.accent, Ui.startPage, 2));
         ring.setCornerRadius(Ui.dp(getContext(), v.getParent() instanceof LinearLayout && v instanceof TextView ? 24 : 10));
         ring(v, ring);
         v.animate().scaleX(1.03f).scaleY(1.03f).setDuration(90);

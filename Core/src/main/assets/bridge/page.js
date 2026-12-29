@@ -5,7 +5,7 @@
   var LINKS = 'a[href],button,input:not([type=hidden]),textarea,select,summary,video,audio[controls],' +
     '[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],' +
     '[onclick],[tabindex]:not([tabindex="-1"]),[contenteditable=""],[contenteditable=true]';
-  var current = null, oldOutline = '', oldOffset = '', lastMove = 0;
+  var current = null, oldOutline = '', oldOffset = '', lastMove = 0, accent = '#3DFF71';
 
   function view() {
     var v = window.visualViewport;
@@ -36,7 +36,7 @@
     if (!el) return;
     oldOutline = el.style.outline;
     oldOffset = el.style.outlineOffset;
-    el.style.setProperty('outline', '3px solid #3DFF71', 'important');
+    el.style.setProperty('outline', '3px solid ' + accent, 'important');
     el.style.setProperty('outline-offset', '2px', 'important');
     if (!isEditable(el)) try { el.focus({ preventScroll: true }); } catch (e) {}
   }
@@ -67,7 +67,8 @@
     return free ? root : null;
   }
 
-  function move(dir) {
+  function move(dir, color) {
+    if (color) accent = color;
     // While a key is held, gliding would never catch up with the highlight.
     var now = Date.now(), glide = now - lastMove < 250 ? 'instant' : 'smooth';
     lastMove = now;
@@ -124,8 +125,8 @@
 
   window.__monkey = {
     move: move,
-    start: function () {
-      if (!current || !current.isConnected) move('down');
+    start: function (color) {
+      if (!current || !current.isConnected) move('down', color);
       return 'ok';
     },
     clear: function () { mark(null); return 'ok'; },

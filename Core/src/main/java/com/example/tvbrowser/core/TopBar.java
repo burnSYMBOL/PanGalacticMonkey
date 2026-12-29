@@ -11,10 +11,6 @@ import android.widget.TextView;
 
 /** The row of buttons above the page. */
 final class TopBar extends LinearLayout {
-    private static final ColorStateList INK = new ColorStateList(
-            new int[][]{{android.R.attr.state_focused}, {android.R.attr.state_activated}, {}},
-            new int[]{Ui.BLACK, Ui.BLACK, Ui.WHITE});
-
     final TextView address, cursor, tabs;
     final ImageButton star, reload;
     private View hovered;
@@ -26,7 +22,6 @@ final class TopBar extends LinearLayout {
 
     TopBar(Context c, Actions a, int editionIcon, String editionLabel) {
         super(c);
-        setBackgroundColor(Ui.BLACK);
         setGravity(Gravity.CENTER_VERTICAL);
         int p = Ui.dp(c, 6);
         setPadding(p, p, p, p);
@@ -34,7 +29,6 @@ final class TopBar extends LinearLayout {
         address = text("", a::address);
         address.setGravity(Gravity.CENTER_VERTICAL);
         address.setHint("Search or enter address");
-        address.setHintTextColor(0xFF888888);
         address.setEllipsize(TextUtils.TruncateAt.END);
         ((LayoutParams) address.getLayoutParams()).width = 0;
         ((LayoutParams) address.getLayoutParams()).weight = 1;
@@ -46,12 +40,27 @@ final class TopBar extends LinearLayout {
         cursor = text("Cursor: ON", a::cursorMode);
         tabs = text("Tabs (1)", a::tabs);
         icon(R.drawable.ic_menu, "Menu", a::menu);
+        paint();
+    }
+
+    /** Puts on the colours of the current theme. */
+    void paint() {
+        setBackgroundColor(Ui.bar);
+        ColorStateList ink = new ColorStateList(
+                new int[][]{{android.R.attr.state_focused}, {android.R.attr.state_activated}, {}},
+                new int[]{Ui.onAccent, Ui.onAccent, Ui.ink});
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            v.setBackground(Ui.buttonBackground(getContext()));
+            if (v instanceof ImageButton) ((ImageButton) v).setImageTintList(ink);
+            else ((TextView) v).setTextColor(ink);
+        }
+        address.setHintTextColor(Ui.faint);
     }
 
     private ImageButton icon(int res, String label, Runnable r) {
         ImageButton b = new ImageButton(getContext());
         b.setImageResource(res);
-        b.setImageTintList(INK);
         b.setContentDescription(label);
         b.setPadding(0, 0, 0, 0);
         add(b, Ui.dp(getContext(), 44), r);
@@ -61,7 +70,6 @@ final class TopBar extends LinearLayout {
     private TextView text(String s, Runnable r) {
         TextView t = new TextView(getContext());
         t.setText(s);
-        t.setTextColor(INK);
         t.setTextSize(14);
         t.setSingleLine();
         t.setGravity(Gravity.CENTER);
@@ -72,7 +80,6 @@ final class TopBar extends LinearLayout {
     }
 
     private void add(View v, int width, Runnable r) {
-        v.setBackground(Ui.buttonBackground(getContext()));
         v.setFocusable(true);
         v.setOnClickListener(x -> r.run());
         LayoutParams lp = new LayoutParams(width, Ui.dp(getContext(), 36));
