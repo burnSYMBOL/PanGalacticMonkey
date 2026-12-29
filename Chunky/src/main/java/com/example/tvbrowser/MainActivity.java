@@ -138,6 +138,11 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
             Engine.fixVideoColors(on, this::reloadPage);
         })
                 .subtitle("For Fire TVs that turn faces blue").value(onOff(Engine.fixesVideoColors())));
+        rows.add(new Panel.Row("Smoother videos", () -> {
+            boolean on = !Engine.smoothsVideos();
+            store.setSmootherVideos(on);
+            Engine.smoothVideos(on, this::reloadPage);
+        }).subtitle("If videos are choppy. Some may look less sharp").value(onOff(Engine.smoothsVideos())));
         rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
     }
 

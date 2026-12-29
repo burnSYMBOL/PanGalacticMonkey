@@ -167,6 +167,10 @@ public final class Store {
     /** Until the person chooses, the device decides. */
     public boolean fixVideoColors(boolean needed) { return prefs.getBoolean("fix_video_colors", needed); }
 
+    public boolean smootherVideos() { return prefs.getBoolean("smoother_videos", false); }
+
+    public void setSmootherVideos(boolean on) { prefs.edit().putBoolean("smoother_videos", on).apply(); }
+
     public void setFixVideoColors(boolean on) { prefs.edit().putBoolean("fix_video_colors", on).apply(); }
 
     synchronized void saveUpdate(String version, String file) {

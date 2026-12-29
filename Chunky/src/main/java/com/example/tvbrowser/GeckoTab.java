@@ -138,6 +138,7 @@ final class GeckoTab extends Tab {
         if (!session.isOpen()) {
             session.open(runtime);
             if (visible) attach();
+            else if (!isPopup) session.setActive(false); // or its videos would play unseen
         }
     }
 
@@ -234,7 +235,7 @@ final class GeckoTab extends Tab {
     }
 
     private void revive() {
-        if (closed || session.isOpen()) return;
+        if (closed || !visible || session.isOpen()) return; // show() comes back here
         open();
         if (state != null && !state.isEmpty()) session.restoreState(state);
         else if (!url.isEmpty()) session.loadUri(url);

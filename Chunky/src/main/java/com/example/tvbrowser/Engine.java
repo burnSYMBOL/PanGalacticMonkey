@@ -32,7 +32,9 @@ final class Engine {
 
     private static final String COLORS_ID = "colors@tvbrowser";
 
-    private static WebExtension bridge, youtube, colors;
+    private static final String SMOOTH_ID = "smooth@tvbrowser";
+
+    private static WebExtension bridge, youtube, colors, smooth;
     private static boolean ready;
     private static final List<Runnable> waiting = new ArrayList<>();
 
@@ -41,7 +43,7 @@ final class Engine {
     static GeckoRuntime get(Context c) {
         if (runtime != null) return runtime;
         GeckoRuntimeSettings.Builder settings = new GeckoRuntimeSettings.Builder();
-        if (Store.get(c).lowMemory) saveMemory(c, settings);
+        configure(c, settings);
         runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
                 .doubleTapZoomingEnabled(false)
@@ -73,8 +75,15 @@ final class Engine {
             colors = e;
             boolean on = Store.get(c).fixVideoColors(VideoColors.deviceSwapsThem());
             return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
-        }).accept(e -> {
+        }).then(e -> {
             colors = e;
+            return x.ensureBuiltIn("resource://android/assets/smooth/", SMOOTH_ID);
+        }).then(e -> {
+            smooth = e;
+            boolean on = Store.get(c).smootherVideos();
+            return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
+        }).accept(e -> {
+            smooth = e;
             setReady();
         }, error -> {
             Log.e("Monkey", "page helper", error);
@@ -85,20 +94,27 @@ final class Engine {
         return runtime;
     }
 
+    /**
+     * Gecko's newer way of drawing SVG color filters goes through several more pictures for each frame. With it,
+     * colors.js left a video about a quarter of its frames or fewer. The older way gives the same colors.
+     */
+    private static final String FAST_VIDEO_COLORS = "  gfx.webrender.svg-filter-effects.fecolormatrix: false\n";
+
     /** One page process, small caches, and no copies of earlier pages kept for Back. */
-    private static void saveMemory(Context c, GeckoRuntimeSettings.Builder settings) {
-        File f = new File(c.getFilesDir(), "low-memory.yaml");
+    private static final String SAVE_MEMORY = "  dom.ipc.processCount: 1\n"
+            + "  dom.ipc.processPrelaunch.enabled: false\n"
+            + "  browser.sessionhistory.max_total_viewers: 0\n"
+            + "  browser.cache.memory.capacity: 4096\n"
+            + "  image.mem.surfacecache.max_size_kb: 65536\n"
+            + "  media.memory_cache_max_size: 4096\n";
+
+    private static void configure(Context c, GeckoRuntimeSettings.Builder settings) {
+        File f = new File(c.getFilesDir(), "engine.yaml");
         try (FileOutputStream out = new FileOutputStream(f)) {
-            out.write(("prefs:\n"
-                    + "  dom.ipc.processCount: 1\n"
-                    + "  dom.ipc.processPrelaunch.enabled: false\n"
-                    + "  browser.sessionhistory.max_total_viewers: 0\n"
-                    + "  browser.cache.memory.capacity: 4096\n"
-                    + "  image.mem.surfacecache.max_size_kb: 65536\n"
-                    + "  media.memory_cache_max_size: 4096\n").getBytes("UTF-8"));
+            out.write(("prefs:\n" + FAST_VIDEO_COLORS + (Store.get(c).lowMemory ? SAVE_MEMORY : "")).getBytes("UTF-8"));
             settings.configFilePath(f.getPath());
         } catch (IOException e) {
-            Log.w("Monkey", "low memory settings", e);
+            Log.w("Monkey", "engine settings", e);
         }
     }
 
@@ -118,7 +134,7 @@ final class Engine {
     static WebExtension bridge() { return bridge; }
 
     /** Part of the app rather than something the user installed. */
-    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id); }
+    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id) || SMOOTH_ID.equals(e.id); }
 
     static boolean blocksYoutubeAds() { return youtube != null && youtube.metaData.enabled; }
 
@@ -138,6 +154,16 @@ final class Engine {
             colors = now;
             done.run();
         }, e -> Log.e("Monkey", "video colors", e));
+    }
+
+    static boolean smoothsVideos() { return smooth != null && smooth.metaData.enabled; }
+
+    static void smoothVideos(boolean on, Runnable done) {
+        if (smooth == null) return;
+        turn(smooth, on).accept(now -> {
+            smooth = now;
+            done.run();
+        }, e -> Log.e("Monkey", "smoother videos", e));
     }
 
     private static GeckoResult<WebExtension> turn(WebExtension e, boolean on) {

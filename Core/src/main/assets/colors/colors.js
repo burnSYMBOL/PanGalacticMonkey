@@ -48,20 +48,40 @@
     }
   }
 
-  function look(root) {
-    var all = root.querySelectorAll('*');
-    for (var i = 0; i < all.length; i++) {
-      if (all[i].localName === 'video') fix(all[i]);
-      else {
-        var inside = all[i].openOrClosedShadowRoot || all[i].shadowRoot;
-        if (inside) look(inside);
+  // Done in the moments the page has to spare, or a long page would make its video hitch.
+  var todo = [], at = 0, waiting = false;
+  function look(idle) {
+    while (todo.length) {
+      var all = todo[0];
+      for (; at < all.length; at++) {
+        if (at % 50 === 49 && idle.timeRemaining() < 2) {
+          at++;
+          check(all[at - 1]);
+          return requestIdleCallback(look);
+        }
+        check(all[at]);
       }
+      todo.shift();
+      at = 0;
     }
+    waiting = false;
+  }
+
+  function check(e) {
+    if (e.localName === 'video') return fix(e);
+    var inside = e.openOrClosedShadowRoot || e.shadowRoot;
+    if (inside) todo.push(inside.querySelectorAll('*'));
   }
 
   ['loadeddata', 'playing', 'seeked', 'emptied'].forEach(function (name) {
     document.addEventListener(name, function (e) { if (e.target.localName === 'video') fix(e.target); }, true);
   });
   // Events from players inside a shadow tree never reach the document.
-  setInterval(function () { if (!document.hidden) look(document); }, 2000);
+  setInterval(function () {
+    if (document.hidden || waiting) return;
+    waiting = true;
+    todo = [document.querySelectorAll('*')];
+    at = 0;
+    requestIdleCallback(look);
+  }, 2000);
 })();

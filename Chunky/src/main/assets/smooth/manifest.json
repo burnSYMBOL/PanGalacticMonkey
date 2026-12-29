@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "PanGalacticMonkey smoother videos",
+  "version": "2.3.0",
+  "description": "Asks sites for videos that are easy to play. Raise the version whenever smooth.js changes, or installed copies keep the old one.",
+  "browser_specific_settings": { "gecko": { "id": "smooth@tvbrowser" } },
+  "content_scripts": [{
+    "matches": ["<all_urls>"],
+    "js": ["smooth.js"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "match_about_blank": true,
+    "world": "MAIN"
+  }]
+}
