@@ -40,7 +40,8 @@
 
 ## 🎨 New in 2.3.0
 
-- **Smoother video in Chunky:** with blue videos corrected, about 3 times as many frames in our test. Still choppy? Menu → **Smoother videos**
+- **Smoother video in Chunky:** the blue video fix is now off until you turn it on, because it costs frames. When on, it is lighter and never searches the page. Chunky also skips 4K, 60 fps and AV1 unless you turn off Menu → **Smoother videos**
+- **Match TV to video and Frame counter in Chunky:** two new switches in the menu, both off at first  
 - **Themes:** a light or dark address bar and menus, and any highlight color you like. Menu → **Theme…**
 
 <details>
@@ -233,13 +234,13 @@ Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Read
 **💙 Fix Blue Videos**
 
 - A December 2026 Fire TV update makes the first Fire TV Stick 4K Max show videos with blue faces  
-- Chunky corrects it by itself on the updates known to do this. On any other device, use Menu → **Fix blue videos**  
-- In 2.3.0, Chunky does this without slowing the video down  
+- Menu → **Fix blue videos** puts the colors right. It is off by default, because it makes video less smooth  
+- In full screen, Chunky lets Android correct the colors, which is lighter. The colored parts of a player's buttons look different there  
 
 **🪶 Low‑Memory Mode**
 
 - Keeps one page loaded at a time, and gives Chunky's engine smaller caches  
-- On by itself on devices with about 1 GB of memory  
+- Off until you turn it on in the menu, on every device  
 
 **🎭 User Agent Switcher**
 

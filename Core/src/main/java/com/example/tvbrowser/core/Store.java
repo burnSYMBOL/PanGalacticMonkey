@@ -109,9 +109,7 @@ public final class Store {
         agent = prefs.getString("agent", UserAgents.SILK);
         customAgent = prefs.getString("custom_agent", "");
         downloadDir = prefs.getString("download_dir", null);
-        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
-        ((android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
-        lowMemory = prefs.getBoolean("low_memory", m.totalMem < 1_200_000_000L);
+        lowMemory = prefs.getBoolean("low_memory", false);
         phone = prefs.getBoolean("phone", false);
         phoneCode = prefs.getString("phone_code", null);
         updates = prefs.getBoolean("updates", true);
@@ -158,18 +156,27 @@ public final class Store {
                 .apply();
     }
 
-    /** Kept apart, so that a device's automatic choice isn't written down as the person's. */
+    /** Off on every device until the person turns it on. */
     void setLowMemory(boolean on) {
         lowMemory = on;
         prefs.edit().putBoolean("low_memory", on).apply();
     }
 
-    /** Until the person chooses, the device decides. */
-    public boolean fixVideoColors(boolean needed) { return prefs.getBoolean("fix_video_colors", needed); }
+    /** Off until the person turns it on, on every device: it costs frames. */
+    public boolean fixVideoColors() { return prefs.getBoolean("fix_video_colors", false); }
 
-    public boolean smootherVideos() { return prefs.getBoolean("smoother_videos", false); }
+    /** On until the person turns it off: no 4K, no 60 frames a second and no AV1. */
+    public boolean smootherVideos() { return prefs.getBoolean("smoother_videos", true); }
 
     public void setSmootherVideos(boolean on) { prefs.edit().putBoolean("smoother_videos", on).apply(); }
+
+    public boolean matchRate() { return prefs.getBoolean("match_rate", false); }
+
+    public void setMatchRate(boolean on) { prefs.edit().putBoolean("match_rate", on).apply(); }
+
+    public boolean frameCounter() { return prefs.getBoolean("frame_counter", false); }
+
+    public void setFrameCounter(boolean on) { prefs.edit().putBoolean("frame_counter", on).apply(); }
 
     public void setFixVideoColors(boolean on) { prefs.edit().putBoolean("fix_video_colors", on).apply(); }
 

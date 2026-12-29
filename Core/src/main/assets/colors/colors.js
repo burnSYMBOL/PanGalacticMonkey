@@ -42,46 +42,76 @@
     var frame = v.readyState > 1 && (!v.poster || !v.paused || v.currentTime > 0), root = v.getRootNode();
     if (!frame) {
       if (v.style.filter.indexOf(ID) >= 0) v.style.removeProperty('filter');
+    } else if (recolored(v)) {
+      v.style.removeProperty('filter');
     } else if (root.getElementById) {
       addFilter(root);
       if (v.style.filter.indexOf(ID) < 0) v.style.setProperty('filter', 'url("#' + ID + '")', 'important');
     }
   }
 
-  // Done in the moments the page has to spare, or a long page would make its video hitch.
-  var todo = [], at = 0, waiting = false;
-  function look(idle) {
-    while (todo.length) {
-      var all = todo[0];
-      for (; at < all.length; at++) {
-        if (at % 50 === 49 && idle.timeRemaining() < 2) {
-          at++;
-          check(all[at - 1]);
-          return requestIdleCallback(look);
-        }
-        check(all[at]);
+  // In full screen Android can recolor the whole picture, which leaves the video its speed. The app is asked for that
+  // (by ask.js, in Chunky only), and until it says yes the filter stays.
+  var full = null, done = false;
+
+  function fills(v) {
+    var f = document.fullscreenElement, n = v;
+    while (f && n && n !== f) n = n.parentNode || n.host;
+    return !!f && !!n && v.clientWidth * 2 > innerWidth;
+  }
+
+  function ask(on) { document.dispatchEvent(new CustomEvent('monkey-recolor', { detail: on })); }
+
+  function recolored(v) {
+    if (fills(v)) {
+      if (!full) {
+        full = v;
+        ask(true);
       }
-      todo.shift();
-      at = 0;
-    }
-    waiting = false;
+    } else if (full === v) giveUp();
+    return done && fills(v);
   }
 
-  function check(e) {
-    if (e.localName === 'video') return fix(e);
-    var inside = e.openOrClosedShadowRoot || e.shadowRoot;
-    if (inside) todo.push(inside.querySelectorAll('*'));
+  function giveUp() {
+    full = null;
+    done = false;
+    ask(false);
   }
 
-  ['loadeddata', 'playing', 'seeked', 'emptied'].forEach(function (name) {
-    document.addEventListener(name, function (e) { if (e.target.localName === 'video') fix(e.target); }, true);
+  document.addEventListener('monkey-recolored', function (e) {
+    done = !!full && e.detail === true;
+    if (done) fix(full);
   });
-  // Events from players inside a shadow tree never reach the document.
-  setInterval(function () {
-    if (document.hidden || waiting) return;
-    waiting = true;
-    todo = [document.querySelectorAll('*')];
-    at = 0;
-    requestIdleCallback(look);
-  }, 2000);
+  document.addEventListener('fullscreenchange', function () {
+    if (!full) return;
+    var v = full;
+    if (!fills(v)) giveUp();
+    fix(v);
+  });
+
+  // Only a video's own events lead here. The page is never searched, so this costs nothing while a video plays.
+  // timeupdate comes a few times a second from a playing video, and catches one that began before this script.
+  var EVENTS = ['loadeddata', 'playing', 'seeked', 'emptied', 'timeupdate'], heard = new WeakSet();
+  function onEvent(e) { if (e.target.localName === 'video') fix(e.target); }
+  function listen(to) {
+    if (heard.has(to)) return;
+    heard.add(to);
+    EVENTS.forEach(function (name) { to.addEventListener(name, onEvent, true); });
+  }
+  listen(document);
+
+  // Events from players inside a shadow tree never reach the document, so those are listened to where they are.
+  // This needs the page's own functions: the script has to run in the page's world.
+  function also(owner, name, after) {
+    if (!owner || typeof owner[name] !== 'function') return;
+    owner[name] = new Proxy(owner[name], {
+      apply: function (f, self, args) {
+        var out = Reflect.apply(f, self, args);
+        try { after(self, out); } catch (e) { }
+        return out;
+      }
+    });
+  }
+  also(Element.prototype, 'attachShadow', function (host, root) { listen(root); });
+  also(HTMLMediaElement.prototype, 'play', function (video) { listen(video); });
 })();

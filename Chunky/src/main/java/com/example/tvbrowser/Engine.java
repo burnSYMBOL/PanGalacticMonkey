@@ -7,7 +7,6 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.example.tvbrowser.core.Store;
-import com.example.tvbrowser.core.VideoColors;
 
 import org.mozilla.geckoview.ContentBlocking;
 import org.mozilla.geckoview.GeckoResult;
@@ -20,7 +19,9 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /** The one Gecko engine of this process. It outlives the activity. */
 final class Engine {
@@ -32,9 +33,11 @@ final class Engine {
 
     private static final String COLORS_ID = "colors@tvbrowser";
 
-    private static final String SMOOTH_ID = "smooth@tvbrowser";
+    /** Built-in helpers for video, each with its own switch in the menu. The names are those of their folders. */
+    static final String SMOOTH = "smooth", COUNTER = "counter", MATCH = "match";
+    private static final Map<String, WebExtension> helpers = new HashMap<>();
 
-    private static WebExtension bridge, youtube, colors, smooth;
+    private static WebExtension bridge, youtube, colors;
     private static boolean ready;
     private static final List<Runnable> waiting = new ArrayList<>();
 
@@ -73,17 +76,14 @@ final class Engine {
             return x.ensureBuiltIn("resource://android/assets/colors/", COLORS_ID);
         }).then(e -> {
             colors = e;
-            boolean on = Store.get(c).fixVideoColors(VideoColors.deviceSwapsThem());
+            boolean on = Store.get(c).fixVideoColors();
             return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
         }).then(e -> {
             colors = e;
-            return x.ensureBuiltIn("resource://android/assets/smooth/", SMOOTH_ID);
-        }).then(e -> {
-            smooth = e;
-            boolean on = Store.get(c).smootherVideos();
-            return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
-        }).accept(e -> {
-            smooth = e;
+            return helper(SMOOTH, Store.get(c).smootherVideos());
+        }).then(e -> helper(MATCH, Store.get(c).matchRate())
+        ).then(e -> helper(COUNTER, Store.get(c).frameCounter())
+        ).accept(e -> {
             setReady();
         }, error -> {
             Log.e("Monkey", "page helper", error);
@@ -133,8 +133,10 @@ final class Engine {
 
     static WebExtension bridge() { return bridge; }
 
+    static WebExtension colors() { return colors; }
+
     /** Part of the app rather than something the user installed. */
-    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id) || SMOOTH_ID.equals(e.id); }
+    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id) || helpers.containsKey(e.id.replace("@tvbrowser", "")); }
 
     static boolean blocksYoutubeAds() { return youtube != null && youtube.metaData.enabled; }
 
@@ -156,14 +158,31 @@ final class Engine {
         }, e -> Log.e("Monkey", "video colors", e));
     }
 
-    static boolean smoothsVideos() { return smooth != null && smooth.metaData.enabled; }
+    private static GeckoResult<WebExtension> helper(String name, boolean on) {
+        return runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + name + "/", name + "@tvbrowser")
+                .then(e -> {
+                    helpers.put(name, e);
+                    return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
+                }).then(e -> {
+                    helpers.put(name, e);
+                    return GeckoResult.fromValue(e);
+                });
+    }
 
-    static void smoothVideos(boolean on, Runnable done) {
-        if (smooth == null) return;
-        turn(smooth, on).accept(now -> {
-            smooth = now;
+    static WebExtension helper(String name) { return helpers.get(name); }
+
+    static boolean isOn(String name) {
+        WebExtension e = helpers.get(name);
+        return e != null && e.metaData.enabled;
+    }
+
+    static void turnHelper(String name, boolean on, Runnable done) {
+        WebExtension e = helpers.get(name);
+        if (e == null) return;
+        turn(e, on).accept(now -> {
+            helpers.put(name, now);
             done.run();
-        }, e -> Log.e("Monkey", "smoother videos", e));
+        }, error -> Log.e("Monkey", name, error));
     }
 
     private static GeckoResult<WebExtension> turn(WebExtension e, boolean on) {

@@ -10,6 +10,7 @@ import com.example.tvbrowser.core.BrowserActivity;
 import com.example.tvbrowser.core.Downloads;
 import com.example.tvbrowser.core.Panel;
 import com.example.tvbrowser.core.Tab;
+import com.example.tvbrowser.core.VideoColors;
 
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
@@ -137,12 +138,23 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
             store.setFixVideoColors(on);
             Engine.fixVideoColors(on, this::reloadPage);
         })
-                .subtitle("For Fire TVs that turn faces blue").value(onOff(Engine.fixesVideoColors())));
+                .subtitle(VideoColors.deviceSwapsThem() ? "This Fire TV may need it. Costs some smoothness"
+                        : "For Fire TVs that turn faces blue. Costs some smoothness").value(onOff(Engine.fixesVideoColors())));
         rows.add(new Panel.Row("Smoother videos", () -> {
-            boolean on = !Engine.smoothsVideos();
+            boolean on = !Engine.isOn(Engine.SMOOTH);
             store.setSmootherVideos(on);
-            Engine.smoothVideos(on, this::reloadPage);
-        }).subtitle("If videos are choppy. Some may look less sharp").value(onOff(Engine.smoothsVideos())));
+            Engine.turnHelper(Engine.SMOOTH, on, this::reloadPage);
+        }).subtitle("Skips 4K, 60 fps and AV1").value(onOff(Engine.isOn(Engine.SMOOTH))));
+        rows.add(new Panel.Row("Match TV to video", () -> {
+            boolean on = !Engine.isOn(Engine.MATCH);
+            store.setMatchRate(on);
+            Engine.turnHelper(Engine.MATCH, on, this::reloadPage);
+        }).subtitle("Full screen uses a fitting refresh rate. The TV may go black for a second").value(onOff(Engine.isOn(Engine.MATCH))));
+        rows.add(new Panel.Row("Frame counter", () -> {
+            boolean on = !Engine.isOn(Engine.COUNTER);
+            store.setFrameCounter(on);
+            Engine.turnHelper(Engine.COUNTER, on, this::reloadPage);
+        }).subtitle("Shows a video's frames a second").value(onOff(Engine.isOn(Engine.COUNTER))));
         rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
     }
 

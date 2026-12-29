@@ -104,6 +104,12 @@ final class GeckoTab extends Tab {
             if (Engine.bridge() != null) {
                 session.getWebExtensionController().setMessageDelegate(Engine.bridge(), new Bridge(), "browser");
             }
+            if (Engine.colors() != null) {
+                session.getWebExtensionController().setMessageDelegate(Engine.colors(), new Colors(), "browser");
+            }
+            if (Engine.helper(Engine.MATCH) != null) {
+                session.getWebExtensionController().setMessageDelegate(Engine.helper(Engine.MATCH), new Rate(), "browser");
+            }
         });
         chunky.tabCreated(this);
     }
@@ -199,6 +205,7 @@ final class GeckoTab extends Tab {
 
     @Override
     public void hide() {
+        if (visible) Recolor.stop(view);
         visible = false;
         detach();
         if (!session.isOpen()) return;
@@ -372,6 +379,30 @@ final class GeckoTab extends Tab {
         }
     }
 
+    /** colors.js asks for a full-screen video to be recolored by Android, and keeps its own filter if it can't be. */
+    private final class Colors implements WebExtension.MessageDelegate {
+        @Override
+        public GeckoResult<Object> onMessage(String app, Object message, WebExtension.MessageSender from) {
+            boolean on = "on".equals(message) && visible && !closed;
+            if (on) on = Recolor.start(view);
+            else if (visible) Recolor.stop(view);
+            return GeckoResult.fromValue(on ? "on" : "off");
+        }
+    }
+
+    /** match.js counted the frames of a full-screen video. */
+    private final class Rate implements WebExtension.MessageDelegate {
+        @Override
+        public GeckoResult<Object> onMessage(String app, Object message, WebExtension.MessageSender from) {
+            if (visible && fullscreen && message instanceof String) {
+                try {
+                    TvRate.fit(activity, Float.parseFloat((String) message));
+                } catch (NumberFormatException ignored) { }
+            }
+            return null;
+        }
+    }
+
     // ---- links that are not pages ----
 
     /** True when the address was handled some other way than by loading it. */
@@ -491,6 +522,8 @@ final class GeckoTab extends Tab {
         @Override
         public void onFullScreen(GeckoSession s, boolean on) {
             fullscreen = on;
+            if (!on && visible) Recolor.stop(view);
+            if (!on) TvRate.reset(activity);
             host.onFullscreen(GeckoTab.this, on);
         }
 
@@ -532,9 +565,11 @@ final class GeckoTab extends Tab {
         media = null;
         if (fullscreen) {
             fullscreen = false;
+            TvRate.reset(activity);
             host.onFullscreen(this, false);
         }
         if (!visible || closed) return;
+        Recolor.stop(view);
         detach();
         handler.post(() -> {
             if (!visible || closed) return;
