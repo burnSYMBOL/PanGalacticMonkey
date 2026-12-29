@@ -1,0 +1,3 @@
+- Light and dark themes, and any highlight color
+- Low-memory mode is now off until you turn it on in the menu
+- Fix blue videos no longer searches the page while a video plays

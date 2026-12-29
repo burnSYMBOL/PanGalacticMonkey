@@ -1,0 +1,5 @@
+- Smoother video: skips 4K, 60 fps and AV1. For 4K, turn off Menu, Smoother videos
+- Low-memory mode is on at first. Turn it off in the menu to keep more pages loaded
+- Fix blue videos is now off until you turn it on in the menu
+- New switches: Match TV to video, and Frame counter
+- Light and dark themes, and any highlight color

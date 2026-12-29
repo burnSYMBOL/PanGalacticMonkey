@@ -109,7 +109,8 @@ public final class Store {
         agent = prefs.getString("agent", UserAgents.SILK);
         customAgent = prefs.getString("custom_agent", "");
         downloadDir = prefs.getString("download_dir", null);
-        lowMemory = prefs.getBoolean("low_memory", false);
+        // Chunky's engine is the heavy one, so there it is on until the person turns it off.
+        lowMemory = prefs.getBoolean("low_memory", c.getPackageName().endsWith(".chunky"));
         phone = prefs.getBoolean("phone", false);
         phoneCode = prefs.getString("phone_code", null);
         updates = prefs.getBoolean("updates", true);
@@ -156,7 +157,6 @@ public final class Store {
                 .apply();
     }
 
-    /** Off on every device until the person turns it on. */
     void setLowMemory(boolean on) {
         lowMemory = on;
         prefs.edit().putBoolean("low_memory", on).apply();

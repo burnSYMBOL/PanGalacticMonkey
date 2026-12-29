@@ -40,7 +40,7 @@
 
 ## 🎨 New in 2.3.0
 
-- **Smoother video in Chunky:** the blue video fix is now off until you turn it on, because it costs frames. When on, it is lighter and never searches the page. Chunky also skips 4K, 60 fps and AV1 unless you turn off Menu → **Smoother videos**
+- **Smoother video in Chunky:** the blue video fix is now off until you turn it on, because it costs frames. When on, it is lighter and never searches the page. Chunky also skips 4K, 60 fps and AV1, and starts in low-memory mode. For 4K or 60 fps, turn off Menu → **Smoother videos**
 - **Match TV to video and Frame counter in Chunky:** two new switches in the menu, both off at first  
 - **Themes:** a light or dark address bar and menus, and any highlight color you like. Menu → **Theme…**
 
@@ -240,7 +240,7 @@ Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Read
 **🪶 Low‑Memory Mode**
 
 - Keeps one page loaded at a time, and gives Chunky's engine smaller caches  
-- Off until you turn it on in the menu, on every device  
+- On at first in Chunky, off in Slim. Pages load again when you go back to their tab. Change it in Menu → **Low-memory mode**  
 
 **🎭 User Agent Switcher**
 
