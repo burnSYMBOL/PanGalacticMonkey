@@ -10,11 +10,13 @@
 
 <div align="center">
 
-# 🧩 The first TV browser family with Firefox add‑ons and Chrome extensions
+# 🐒 The world's smallest modern Android TV web browser\*
 
-**Firefox add‑ons in Chunky. Chrome extensions in [Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0), new and still a test version.**
+**Slim is 113 KB, about 36 times smaller than TV Bro. It blocks ads, on YouTube too, and works with just your remote.**
 
-<sub>As far as we know: we looked for others in December 2026 and found none.</sub>
+🧩 **Also the first TV browser family with Firefox add‑ons (Chunky) and Chrome extensions ([Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0), test version)\*\***
+
+<sub>\* By APK size, as far as we know, comparing current versions of general‑purpose browsers made for TV. [What we compared](#how-the-sizes-compare). &nbsp; \*\* As far as we know. Both checked in December 2026.</sub>
 
 </div>
 
@@ -28,7 +30,7 @@
 |:--|:--|:--|:--|
 | **Powered by** | Android WebView | Firefox's GeckoView | Our own Chromium build |
 | **Add‑ons** | Userscripts | **Firefox add‑ons** | **Chrome extensions** |
-| **Size** | **0.3 MB** | About 90 MB | About 175 MB |
+| **Size** | **0.11 MB (113 KB)** | About 90 MB | About 175 MB |
 | **Best for** | Any Fire TV | Add‑on fans | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Test version**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0) |
 
@@ -90,24 +92,24 @@ Both editions were rewritten from scratch.
 
 ## 🐒 Slim
 
-**The smallest TV browser we know of that runs userscripts**, and about 15 times smaller than TV Bro. It has an ad blocker too.
+**A whole TV browser in 113 KB**, down from 280 KB, with every feature kept: ad blocker, YouTube without ads, userscripts, tabs, themes, downloads and typing from your phone.
 
-<img src="docs/art/slide-slim.jpg" width="100%" alt="Slim: 0.3 MB, ad blocker, userscripts, YouTube without ads"/>
+<img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 113 KB Android TV and Fire TV browser with ad blocker, userscripts and YouTube without ads"/>
 
-<details>
-<summary><b>How the sizes compare</b></summary>
-<br>
+### How the sizes compare
 
-| Download | Size |
+| Browser for Android TV, current version | APK size |
 |:--|--:|
-| **PanGalactic Monkey Slim 2.3.0** | **0.28 MB** |
-| Sofa 1.3.3 | 2.4 MB |
-| TV Bro 3.2.0, without its Gecko engine | 4.1 MB |
-| mrowser 1.5.0 | 5.1 MB |
+| **PanGalactic Monkey Slim** | **113 KB** |
+| tv-translate 2.17 | 121 KB |
+| viyiviyi tv-browser 1.1.2 | 126 KB |
+| Beesh TV Browser 2.14 | 418 KB |
+| Prism TV 7.1.0 | 2,050 KB |
+| Sofa 1.3.3 | 2,435 KB |
+| TV Bro 3.2.0, without its Gecko engine | 4,123 KB |
+| mrowser 1.5.0 | 5,051 KB |
 
-<sub>Sizes of the files on each project's GitHub releases page, December 2026. Slim uses the web engine that is already on the TV, and so do the others here. Three little-known TV browsers of about 80 to 130 KB also open YouTube, but none of them runs userscripts.</sub>
-
-</details>
+<sub>Files on each project's GitHub releases page, December 2026. All of them use the web engine that is already on the TV. Not counted: apps made for one site or service, unfinished prototypes, phone browsers that a TV remote can't control (TinyBrowser is 8 KB), and old versions. Prism TV 3.0.0 was 78 KB, and the versions after it are about 2 MB. Know a smaller one? [Tell us](https://github.com/burnSYMBOL/PanGalacticMonkey/issues) and we'll change this page.</sub>
 
 ## 🦍 Chunky
 
@@ -358,6 +360,32 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 | **Package** | `com.burnsymbol.pangalacticmonkey.slim` / `com.burnsymbol.pangalacticmonkey.chunky` / `com.burnsymbol.pangalacticmonkey.hefty` |
 | **Min Android** | Slim 5.0 (API 21) / Chunky 8.0 (API 26) / Hefty 10 (API 29) |
 | **Platform** | Fire TV / Android TV |
+
+</details>
+
+## ❓ Questions
+
+<details>
+<summary><b>Size, ads, YouTube, Fire TV Stick, and what makes it different</b></summary>
+<br>
+
+**What is the smallest web browser for Android TV and Fire TV?**
+As far as we know, PanGalactic Monkey Slim. Its APK is 113 KB (0.11 MB), smaller than the current version of every other general‑purpose TV browser we found in December 2026. Versions 1.x were about 3 MB, so some older pages still give that size.
+
+**Does it block ads? On YouTube too?**
+Yes. Slim and Chunky block ads and trackers on web pages, and video ads on YouTube.
+
+**Does it work with a Fire TV Stick remote?**
+Yes. A pointer moves with the arrow buttons, or you can jump from link to link. You don't need a mouse, a keyboard or an air mouse.
+
+**Can I use Firefox add‑ons or Chrome extensions on a TV?**
+Yes. Chunky installs Firefox add‑ons such as uBlock Origin from addons.mozilla.org. Hefty, a test version, is for Chrome extensions.
+
+**How can a whole browser fit in 113 KB?**
+Slim shows pages with the web engine that is already on your TV, and uses no libraries. Its icons are drawn from a few lines of code, and its files are packed with a slower, tighter method.
+
+**Is it free?**
+Yes. It is free and open source under GPL‑3.0, needs no account, and the app collects nothing about you.
 
 </details>
 
