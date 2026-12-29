@@ -85,6 +85,7 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
     }
 
     private void reloadClean() {
+        for (Tab t : tabs) ((WebTab) t).adBlockerChanged();
         if (tab.url.isEmpty()) return;
         ((WebTab) tab).web().clearCache(true);
         tab.reload();

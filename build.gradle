@@ -5,6 +5,6 @@ plugins {
 
 // Shared by both editions.
 ext {
-    monkeyVersionCode = 20000
-    monkeyVersionName = '2.0.0'
+    monkeyVersionCode = 20100
+    monkeyVersionName = '2.1.0'
 }

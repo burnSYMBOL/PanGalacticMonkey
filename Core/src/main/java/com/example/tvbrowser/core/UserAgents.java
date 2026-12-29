@@ -31,6 +31,16 @@ public final class UserAgents {
         return "Custom";
     }
 
+    /**
+     * Google only lets people sign in when the browser's name fits everything else it can see about it,
+     * and answers "This browser or app may not be secure" to Silk's. So its sign-in pages always get the
+     * engine's true name, whatever is chosen for other sites. Mozilla's add-on site only offers its
+     * Install buttons to Firefox.
+     */
+    public static boolean needsTrueName(String host) {
+        return host.equals("accounts.google.com") || host.equals("addons.mozilla.org");
+    }
+
     /** The text to send, or null for the engine's own. */
     public static String text(Context c, Store s) {
         switch (s.agent) {

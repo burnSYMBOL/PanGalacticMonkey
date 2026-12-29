@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "name": "PanGalacticMonkey YouTube ad blocker",
+  "version": "2.1.0",
+  "description": "Keeps adverts out of YouTube. Raise the version whenever youtube.js changes, or installed copies keep the old one.",
+  "browser_specific_settings": { "gecko": { "id": "youtube@tvbrowser" } },
+  "content_scripts": [{
+    "matches": ["*://*.youtube.com/*", "*://*.youtube-nocookie.com/*", "*://*.youtubekids.com/*"],
+    "js": ["youtube.js"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "world": "MAIN"
+  }]
+}

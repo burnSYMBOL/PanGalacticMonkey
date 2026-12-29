@@ -110,6 +110,8 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void addEditionMenu(List<Panel.Row> rows) {
+        rows.add(new Panel.Row("Block YouTube ads", () ->
+                Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));
         rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
     }
 

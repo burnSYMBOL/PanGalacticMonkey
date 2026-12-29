@@ -243,11 +243,13 @@ final class GeckoTab extends Tab {
 
     private String agent;
 
-    /** Mozilla's add-on site only offers its Install buttons to Firefox. */
-    private void useAgentFor(String address) {
-        String now = Urls.host(address).equals("addons.mozilla.org") ? null : agent;
+    /** True when the site at this address has to be told another name than the page before it. */
+    private boolean useAgentFor(String address) {
+        String now = UserAgents.needsTrueName(Urls.host(address)) ? null : agent;
         GeckoSessionSettings g = session.getSettings();
-        if (!java.util.Objects.equals(now, g.getUserAgentOverride())) g.setUserAgentOverride(now);
+        if (java.util.Objects.equals(now, g.getUserAgentOverride())) return false;
+        g.setUserAgentOverride(now);
+        return true;
     }
 
     private final MotionEvent.PointerProperties[] pointer = {new MotionEvent.PointerProperties()};
@@ -378,8 +380,14 @@ final class GeckoTab extends Tab {
 
         @Override
         public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest r) {
-            if (r.uri.startsWith("http")) useAgentFor(r.uri);
+            boolean renamed = r.uri.startsWith("http") && useAgentFor(r.uri);
             if (r.isDirectNavigation) return GeckoResult.allow();
+            if (renamed && UserAgents.needsTrueName(Urls.host(r.uri))) {
+                // This request already carries the other name, so it is stopped and made again.
+                again = r.uri;
+                handler.postDelayed(GeckoTab.this::loadAgain, 300);
+                return GeckoResult.deny();
+            }
             if (!Links.isForBrowser(r.uri)) {
                 Links.openInApp(activity, r.uri, page -> load(page));
                 return GeckoResult.deny();
@@ -394,6 +402,10 @@ final class GeckoTab extends Tab {
 
         @Override
         public GeckoResult<String> onLoadError(GeckoSession s, String address, WebRequestError e) {
+            if (again != null) { // stopped on purpose, see onLoadRequest
+                handler.post(GeckoTab.this::loadAgain);
+                return null;
+            }
             Log.w("Monkey", "load error " + e.category + "/" + e.code + " " + address);
             String page = "<!doctype html><meta name=viewport content='width=device-width'><title>Can't open this page</title>"
                     + "<style>body{font:20px sans-serif;background:#111;color:#ddd;padding:12vh 10vw}h1{color:#3DFF71}"
@@ -402,6 +414,15 @@ final class GeckoTab extends Tab {
             return GeckoResult.fromValue("data:text/html;charset=utf-8;base64,"
                     + Base64.encodeToString(page.getBytes(java.nio.charset.StandardCharsets.UTF_8), Base64.NO_WRAP));
         }
+    }
+
+    private String again;
+
+    private void loadAgain() {
+        if (again == null) return;
+        String address = again;
+        again = null;
+        load(address);
     }
 
     private static String reason(WebRequestError e) {

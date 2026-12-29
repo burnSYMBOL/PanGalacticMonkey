@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 330" width="1200" height="330" role="img" aria-label="Wait before the first YouTube video: about 21 seconds with ads, about 2 seconds in 2.1.0" font-family="Segoe UI,Helvetica Neue,Arial,sans-serif"><style>
+.a{animation:a 9s linear infinite}@keyframes a{0%{transform:scaleX(0)}70%,100%{transform:scaleX(1)}}
+.b{animation:b 9s linear infinite}@keyframes b{0%{transform:scaleX(0)}6.7%,100%{transform:scaleX(1)}}
+.v{animation:v 9s linear infinite}@keyframes v{0%,6.7%{transform:scaleX(0)}70%,100%{transform:scaleX(1)}}
+.k{animation:k 9s linear infinite}@keyframes k{0%,8%{opacity:0}12%,100%{opacity:1}}
+.a,.b,.v{transform-box:fill-box;transform-origin:left}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#120b2e"/><stop offset=".55" stop-color="#1f1147"/><stop offset="1" stop-color="#0a1a2e"/></linearGradient></defs>
+<rect width="1200" height="330" rx="22" fill="url(#g)"/>
+<text x="50" y="62" font-size="32" font-weight="700" fill="#fff">Wait before the first YouTube video</text>
+<text x="1150" y="62" font-size="32" font-weight="700" fill="#7ef7a4" text-anchor="end">−90%</text>
+<text x="50" y="128" font-size="22" fill="#ddd6f3">With ads</text><rect x="190" y="98" width="840" height="46" rx="8" fill="#2a1c58"/><rect class="a" x="190" y="98" width="840" height="46" rx="8" fill="#8b7bbf"/><text x="1150" y="129" font-size="24" fill="#fff" text-anchor="end">21 s</text>
+<text x="50" y="208" font-size="22" fill="#ddd6f3">2.1.0</text><rect x="190" y="178" width="840" height="46" rx="8" fill="#2a1c58"/><rect class="b" x="190" y="178" width="80" height="46" rx="8" fill="#03c95a"/><rect class="v" x="274" y="178" width="756" height="46" rx="8" fill="#1d5a45"/><text class="k" x="300" y="208" font-size="20" fill="#fff">▶ your video is already playing</text><text x="1150" y="209" font-size="24" fill="#fff" text-anchor="end">2 s</text>
+<text x="50" y="286" font-size="18" fill="#b3a8d6">Slim on an Android TV emulator, as a new visitor. Times vary with the video and the connection.</text></svg>

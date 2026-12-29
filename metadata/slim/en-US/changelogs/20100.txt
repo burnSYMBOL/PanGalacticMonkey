@@ -1,0 +1,2 @@
+YouTube plays without ads, and videos start without a wait.
+Fixed: Google and YouTube sign-in no longer says "This browser or app may not be secure".

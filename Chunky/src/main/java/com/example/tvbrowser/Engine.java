@@ -1,6 +1,7 @@
 package com.example.tvbrowser;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -20,7 +21,9 @@ final class Engine {
     private static final long BRIDGE_WAIT_MS = 4000;
 
     private static GeckoRuntime runtime;
-    private static WebExtension bridge;
+    private static final String YOUTUBE_ID = "youtube@tvbrowser";
+
+    private static WebExtension bridge, youtube;
     private static boolean ready;
     private static final List<Runnable> waiting = new ArrayList<>();
 
@@ -36,6 +39,7 @@ final class Engine {
                 .lowMemoryDetection(true)
                 .extensionsProcessEnabled(true)
                 .extensionsWebAPIEnabled(true) // "Add to Firefox" on addons.mozilla.org
+                .remoteDebuggingEnabled((c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
                 .contentBlocking(new ContentBlocking.Settings.Builder()
                         .antiTracking(ContentBlocking.AntiTracking.DEFAULT)
                         .build())
@@ -45,7 +49,13 @@ final class Engine {
             @Override
             public void onDisabledProcessSpawning() { x.enableExtensionProcessSpawning(); }
         });
-        x.ensureBuiltIn("resource://android/assets/bridge/", BRIDGE_ID).accept(e -> {
+        x.ensureBuiltIn("resource://android/assets/youtube/", YOUTUBE_ID).then(e -> {
+            youtube = e;
+            return x.ensureBuiltIn("resource://android/assets/bridge/", BRIDGE_ID);
+        }, error -> {
+            Log.e("Monkey", "YouTube ad blocker", error);
+            return x.ensureBuiltIn("resource://android/assets/bridge/", BRIDGE_ID);
+        }).accept(e -> {
             bridge = e;
             setReady();
         }, error -> {
@@ -72,5 +82,18 @@ final class Engine {
 
     static WebExtension bridge() { return bridge; }
 
-    static boolean isBridge(WebExtension e) { return BRIDGE_ID.equals(e.id); }
+    /** Part of the app rather than something the user installed. */
+    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id); }
+
+    static boolean blocksYoutubeAds() { return youtube != null && youtube.metaData.enabled; }
+
+    static void blockYoutubeAds(boolean on, Runnable done) {
+        if (youtube == null) return;
+        WebExtensionController x = runtime.getWebExtensionController();
+        (on ? x.enable(youtube, WebExtensionController.EnableSource.USER)
+                : x.disable(youtube, WebExtensionController.EnableSource.USER)).accept(now -> {
+            youtube = now;
+            done.run();
+        }, e -> Log.e("Monkey", "YouTube ad blocker", e));
+    }
 }

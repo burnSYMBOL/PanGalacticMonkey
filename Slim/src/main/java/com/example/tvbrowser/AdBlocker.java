@@ -2,11 +2,17 @@ package com.example.tvbrowser;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.content.res.AssetManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+
+import androidx.webkit.ScriptHandler;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
 
 import com.example.tvbrowser.core.Http;
 import com.example.tvbrowser.core.Urls;
@@ -37,6 +43,8 @@ final class AdBlocker {
     };
     private static final long REFRESH_MS = 3 * 24 * 3600_000L;
 
+    private final AssetManager assets;
+    private String youtube;
     private final SharedPreferences prefs;
     private final File dir;
     private final Set<String> lists;
@@ -51,6 +59,7 @@ final class AdBlocker {
     final AtomicInteger blockedCount = new AtomicInteger();
 
     AdBlocker(Context c) {
+        assets = c.getAssets();
         prefs = c.getSharedPreferences("adblock_prefs", Context.MODE_PRIVATE);
         dir = new File(c.getFilesDir(), "filters");
         dir.mkdirs();
@@ -163,6 +172,39 @@ final class AdBlocker {
             Log.w("Monkey", "can't fetch " + url + ": " + e);
             return false;
         }
+    }
+
+    // ---- YouTube, whose adverts no filter list can stop ----
+
+    private static final String[] YOUTUBE = {"www.youtube.com", "m.youtube.com", "music.youtube.com", "tv.youtube.com",
+            "www.youtube-nocookie.com", "www.youtubekids.com"};
+
+    /** Puts youtube.js into YouTube's pages, unless adverts are allowed there. */
+    ScriptHandler attach(WebView w, ScriptHandler old) {
+        if (old != null) old.remove();
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return null;
+        Set<String> pages = new HashSet<>();
+        for (String host : YOUTUBE) if (cleansYoutube(host)) pages.add("https://" + host);
+        return pages.isEmpty() ? null : WebViewCompat.addDocumentStartJavaScript(w, youtube(), pages);
+    }
+
+    /** Older WebViews can't run scripts at the start of a page, so they get it as early as possible. */
+    void pageStarted(WebView w, String host) {
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+        for (String h : YOUTUBE) if (h.equals(host) && cleansYoutube(h)) w.evaluateJavascript(youtube(), null);
+    }
+
+    private boolean cleansYoutube(String host) { return enabled && !trusted.contains(host); }
+
+    private String youtube() {
+        if (youtube == null) {
+            try {
+                youtube = new String(Http.bytes(assets.open("youtube/youtube.js")), "UTF-8");
+            } catch (IOException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return youtube;
     }
 
     /** Null lets the request through. Called on network threads, for every single request. */

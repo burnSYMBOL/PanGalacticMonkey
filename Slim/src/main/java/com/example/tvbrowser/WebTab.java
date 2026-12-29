@@ -89,6 +89,10 @@ final class WebTab extends Tab {
 
     WebView web() { return web; }
 
+    void adBlockerChanged() {
+        if (!gone()) youtube = slim.ads().attach(web, youtube);
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createWebView() {
         WebView w = new Page();
@@ -128,6 +132,7 @@ final class WebTab extends Tab {
         });
         w.setOnLongClickListener(v -> longPress());
         slim.scripts().attach(w, scriptHandlers);
+        youtube = slim.ads().attach(w, null);
         return w;
     }
 
@@ -149,6 +154,7 @@ final class WebTab extends Tab {
         }
     }
 
+    private ScriptHandler youtube;
     private float lastX, lastY;
     private long crashedAt;
     private boolean keepsCrashing;
@@ -164,6 +170,7 @@ final class WebTab extends Tab {
         if (gone()) revive(false);
         if (route(address)) return;
         url = address;
+        useNameFor(address);
         web.loadUrl(address);
     }
 
@@ -248,9 +255,41 @@ final class WebTab extends Tab {
         store = s;
         if (gone()) return;
         web.getSettings().setJavaScriptEnabled(s.javascript);
-        String chosen = UserAgents.text(activity, s);
-        web.getSettings().setUserAgentString(chosen != null ? chosen : userAgent(s.desktop));
-        describeBrowser(s, chosen);
+        trueName = !UserAgents.needsTrueName(Urls.host(url)); // so that the next line always acts
+        useNameFor(url);
+    }
+
+    private boolean trueName;
+    /** The name was changed for a page that is still on its way; the old one may yet report that it's done. */
+    private boolean renaming;
+
+    /** Tells the page at this address which browser this is. True when that differs from the page before it. */
+    private boolean useNameFor(String address) {
+        boolean now = UserAgents.needsTrueName(Urls.host(address));
+        if (now == trueName) return false;
+        trueName = now;
+        renaming = true;
+        if (now) {
+            web.getSettings().setUserAgentString(null);
+            describeWebView();
+        } else {
+            String chosen = UserAgents.text(activity, store);
+            web.getSettings().setUserAgentString(chosen != null ? chosen : userAgent(store.desktop));
+            describeBrowser(store, chosen);
+        }
+        return true;
+    }
+
+    /** What an app's WebView says when nobody changes it. */
+    private void describeWebView() {
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return;
+        String full = UserAgents.chromeVersion(activity), major = full.substring(0, full.indexOf('.'));
+        List<UserAgentMetadata.BrandVersion> brands = new ArrayList<>();
+        brands.add(brand("Not:A-Brand", "99", "99.0.0.0"));
+        brands.add(brand("Chromium", major, full));
+        brands.add(brand("Android WebView", major, full));
+        WebSettingsCompat.setUserAgentMetadata(web.getSettings(), new UserAgentMetadata.Builder()
+                .setBrandVersionList(brands).setFullVersion(full).setPlatform("Android").setMobile(true).build());
     }
 
     /** Newer sites ask for the browser's name separately, so that answer has to match. */
@@ -433,6 +472,8 @@ final class WebTab extends Tab {
 
     // ---- WebView callbacks ----
 
+    private String renamed;
+
     private final class Client extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
@@ -447,7 +488,12 @@ final class WebTab extends Tab {
         }
 
         private boolean decide(String address) {
-            if (address.startsWith("http")) return route(address);
+            if (address.startsWith("http")) {
+                if (route(address)) return true;
+                if (!useNameFor(address)) return false;
+                web.loadUrl(address); // a new name only counts from the next request on
+                return true;
+            }
             if (Links.isForBrowser(address)) return false;
             Links.openInApp(activity, address, page -> web.loadUrl(page));
             return true;
@@ -465,6 +511,16 @@ final class WebTab extends Tab {
         @Override
         public void onPageStarted(WebView v, String address, Bitmap icon) {
             pageHost = Urls.host(address);
+            renaming = false;
+            // Going back or a form led here, so this page was asked for under the wrong name. Not done on the
+            // way out of such a page: a site's answer to signing in may be a form, which can't be sent twice.
+            if (UserAgents.needsTrueName(pageHost) && !address.equals(renamed) && useNameFor(address)) {
+                renamed = address;
+                v.loadUrl(address);
+                return;
+            }
+            renamed = null;
+            slim.ads().pageStarted(v, pageHost);
             slim.scripts().pageStarted(v);
         }
 
@@ -479,6 +535,8 @@ final class WebTab extends Tab {
             if (v != web) return;
             url = address;
             title = v.getTitle() == null ? "" : v.getTitle();
+            // After signing in. Doing it sooner would load the page twice.
+            if (!renaming) useNameFor(address);
             slim.scripts().pageFinished(v, address);
             host.onPageDone(WebTab.this);
         }

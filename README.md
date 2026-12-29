@@ -13,6 +13,13 @@ A remote‑friendly, full‑featured web browser built specifically for **Amazon
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
+# 📺 New in 2.1.0
+
+<img src="docs/art/youtube-2.1.0.svg" width="100%" alt="Wait before the first YouTube video: about 21 seconds with ads, about 2 seconds in 2.1.0"/>
+
+- **YouTube without ads**, built into Slim and Chunky and on by default  
+- **Google and YouTube sign‑in** no longer stops at "This browser or app may not be secure"  
+
 # 🚀 New in 2.0.0
 
 <img src="docs/art/features.svg" width="100%" alt="Start page, user agent switcher, search engines, bookmark folders, backup and restore, extension settings"/>
@@ -119,6 +126,7 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 ## 🎭 User Agent Switcher
 - **Amazon Silk** by default  
 - Also Chrome, Firefox, Safari on iPad, the browser's own, or a custom one  
+- Google's sign-in page always gets the engine's true name, because Google refuses Silk's  
 
 ## 💾 Backup & Restore
 - Saves bookmarks, folders, tile pictures and settings to one file (Slim: also filter lists and userscripts)  
@@ -137,6 +145,10 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 - Toggle desktop user‑agent mode  
 - Works together with the user agent switcher  
 - Improves compatibility with desktop‑optimized websites  
+
+## 📺 YouTube Without Ads
+- Built into both editions and on by default  
+- Videos start right away, with no blank wait where the ad would be  
 
 ## 🛡️ Ad‑Block Support (Slim Only)
 - Enabled by default  
@@ -194,6 +206,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 | Size | ~0.2MB | ~90MB |
 | Extensions | ❌ None | ✅ Full Firefox (.xpi) |
 | Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension |
+| YouTube without ads | ✅ Built‑in | ✅ Built‑in |
 | Userscripts | ✅  Built‑in | ✔️ Use Standalone extension |
 | Performance | Fast & lightweight | Heavy but powerful |
 | Compatibility | Universal | Requires correct 32/64‑bit build |
@@ -234,7 +247,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 <div align="center">
 
-`Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Download location` · `Backup and restore`
+`Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Block YouTube ads (Chunky)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Download location` · `Backup and restore`
 
 </div>
 
