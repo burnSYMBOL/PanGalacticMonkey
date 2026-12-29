@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.dirname(HERE)
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 HEFTY = '../../../Hefty/assets/overlay/chrome/android/java/res/drawable-nodpi/bare_welcome_logo.png'
-HEFTY_STATE = 'In the works'  # Change when there is an app to install.
+HEFTY_STATE = ''  # Change when there is an app to install.
 
 product = open(os.path.join(HERE, 'product.html')).read()
 DEFS = re.search(r'<svg width=0.*?</defs></svg>', product, re.S).group(0)
@@ -82,12 +82,12 @@ def themes(sub='Light or dark, in any color', dots=8, size=30):
     return f'<div style="display:flex;align-items:center">{half}{row}</div>' + cap('Themes', sub, 19)
 
 def everything():
-    line = 'Firefox add-ons on your TV' if HEFTY_STATE else 'The first TV browsers with Firefox<br>add-ons and Chrome extensions'
+    line = 'Firefox add-ons on your TV' if HEFTY_STATE else 'The first TV browser family with<br>Firefox add-ons and Chrome extensions'
     a = [t(4, 8, 4, 10, WAVE + f'<div class="in" style="display:flex;align-items:center;gap:18px">{face(160)}<div class="h" style="text-align:left;color:#fff;font-size:60px;line-height:.98">PanGalactic<br><span style="font-weight:300">Monkey</span><div style="font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.2;margin-top:14px">{line}</div></div></div>', SUNSET)]
     # The three
     a += [t(8, 8, 5, 3, face(74) + '<div style="font-size:46px;font-weight:200;letter-spacing:-1px;margin-top:10px">Slim</div><div class="sub">Tiny. 0.3 MB.<br>For any Fire TV</div>'),
           t(8, 11, 5, 4, face(112) + '<div style="font-size:44px;font-weight:900;letter-spacing:-2px;margin-top:10px">Chunky</div><div class="sub" style="color:#1d1d1fcc">Firefox engine<br>and add-ons</div>', SKY),
-          t(8, 15, 5, 3, stars(230, 360, 45) + f'<img class="in" src="{HEFTY}" style="width:128px"><div class="in h" style="font-size:44px;line-height:1.2;{GREEN}">Hefty</div><div class="in" style="font-size:14.500px;font-weight:500;color:#d9d2f3">Chromium edition</div><div class="in pill" style="font-size:13px;margin-top:9px">{HEFTY_STATE}</div>', SPACE)]
+          t(8, 15, 5, 3, stars(230, 360, 45) + f'<img class="in" src="{HEFTY}" style="width:128px"><div class="in h" style="font-size:44px;line-height:1.2;{GREEN}">Hefty</div><div class="in" style="font-size:14.500px;font-weight:500;color:#d9d2f3">Chromium edition</div>' + (f'<div class="in pill" style="font-size:13px;margin-top:9px">{HEFTY_STATE}</div>' if HEFTY_STATE else ''), SPACE)]
     # Above the middle
     a += [t(1, 8, 3, 3, puzzle(66, '#ffbd2e', '#e0357a', 'pa') + cap('Firefox add-ons', 'Chunky', 17), 'background:linear-gradient(160deg,#fff7ec,#ffe3cf)'),
           t(1, 11, 3, 4, puzzle(66, '#34c759', '#5e5ce6', 'pb') + cap('Chrome extensions', 'Hefty, in the works' if HEFTY_STATE else 'Hefty', 17), 'background:linear-gradient(160deg,#edf5ff,#d6ecff)'),

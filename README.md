@@ -4,19 +4,17 @@
 
 [![Download](https://img.shields.io/github/v/release/burnSYMBOL/PanGalacticMonkey?style=for-the-badge&label=Download&color=03c95a&logo=android&logoColor=white)](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)
 ![Platform](https://img.shields.io/badge/Platform-Fire%20TV%20%7C%20Android%20TV-6a0dad?style=for-the-badge&logo=androidtv&logoColor=white)
-![Core](https://img.shields.io/badge/Core-WebView%20%7C%20GeckoView%20%7C%20Chromium%20soon-1a1a2e?style=for-the-badge&logo=googlechrome&logoColor=white)
+![Core](https://img.shields.io/badge/Core-WebView%20%7C%20GeckoView%20%7C%20Chromium-1a1a2e?style=for-the-badge&logo=googlechrome&logoColor=white)
 
 </div>
 
 <div align="center">
 
-# 🧩 Firefox add‑ons on your TV
+# 🧩 The first TV browser family with Firefox add‑ons and Chrome extensions
 
-**uBlock Origin, Tampermonkey, Dark Reader and more, in Chunky.**
+**Firefox add‑ons in Chunky. Chrome extensions in [Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0), new and still a test version.**
 
-### 🚧 Next, with Hefty: the first TV browser family with Firefox add‑ons and Chrome extensions
-
-**We know of no other that has both. Hefty is still being built.**
+<sub>As far as we know: we looked for others in December 2026 and found none.</sub>
 
 </div>
 
@@ -26,15 +24,15 @@
 
 ## Three editions. Three ways to power them.
 
-| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** 🚧 |
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** 🧪 |
 |:--|:--|:--|:--|
 | **Powered by** | Android WebView | Firefox's GeckoView | Our own Chromium build |
 | **Add‑ons** | Userscripts | **Firefox add‑ons** | **Chrome extensions** |
-| **Size** | **0.3 MB** | About 90 MB | Not known yet |
+| **Size** | **0.3 MB** | About 90 MB | About 175 MB |
 | **Best for** | Any Fire TV | Add‑on fans | 2 GB sticks, Fire OS 8+ |
-| | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | Being built |
+| | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Test version**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0) |
 
-**We know of no other browser today, on TV or anywhere else, that comes in all three.** Hefty can't be installed yet.
+**We know of no other browser today, on TV or anywhere else, that comes in all three.**
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
@@ -119,9 +117,11 @@ Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Read
 
 ## 🏋️ Hefty
 
-> 🚧 **Nothing to install yet.** Hefty has not finished its first build. Its source is in the [`Hefty`](Hefty) folder.
+Chrome extensions on your TV, with uBlock Origin included. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
 
-<img src="docs/art/slide-hefty.jpg" width="100%" alt="Hefty, in the works: Chromium 159, Chrome extensions, uBlock Origin included"/>
+> 🧪 **[Get the test version](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0).** It has not been tried on a real Fire TV yet. Please [tell us](https://github.com/burnSYMBOL/PanGalacticMonkey/issues) how it goes on yours.
+
+<img src="docs/art/slide-hefty.jpg" width="100%" alt="Hefty: Chromium 159, Chrome extensions, uBlock Origin included"/>
 
 ## 🎮 Remote
 
@@ -317,16 +317,16 @@ Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Read
 <summary><b>Slim, Chunky and Hefty compared</b></summary>
 <br>
 
-| Feature | **Slim (WebView)** | **Chunky (GeckoView)** | **Hefty (Chromium, in the works)** |
+| Feature | **Slim (WebView)** | **Chunky (GeckoView)** | **Hefty (Chromium, test version)** |
 |--------|---------------------|-------------------------|---|
 | Engine | WebView | GeckoView | Chromium 159 |
-| Size | ~0.3MB | ~90MB | Not known yet |
-| Extensions | ❌ None | ✅ Full Firefox (.xpi) | 🚧 Chrome extensions |
-| Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension | 🚧 uBlock Origin included |
-| YouTube without ads | ✅ Built‑in | ✅ Built‑in | 🚧 To be tested |
-| Userscripts | ✅  Built‑in | ✔️ Use Standalone extension | 🚧 To be tested |
+| Size | ~0.3MB | ~90MB | ~175MB |
+| Extensions | ❌ None | ✅ Full Firefox (.xpi) | ✅ Chrome extensions |
+| Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension | ✅ uBlock Origin included |
+| YouTube without ads | ✅ Built‑in | ✅ Built‑in | 🧪 Through uBlock Origin |
+| Userscripts | ✅  Built‑in | ✔️ Use Standalone extension | ✔️ With an extension, not tried yet |
 | Performance | Fast & lightweight | Heavy but powerful | Not measured yet |
-| Compatibility | Universal | Requires correct 32/64‑bit build | Planned: 2 GB sticks, Fire OS 8+ |
+| Compatibility | Universal | Requires correct 32/64‑bit build | 2 GB sticks, Fire OS 8+ |
 
 </details>
 
@@ -355,8 +355,8 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 | Key | Value |
 |:---|:---|
-| **Package** | `com.burnsymbol.pangalacticmonkey.slim` / `com.burnsymbol.pangalacticmonkey.chunky` |
-| **Min Android** | Slim 5.0 (API 21) / Chunky 8.0 (API 26) |
+| **Package** | `com.burnsymbol.pangalacticmonkey.slim` / `com.burnsymbol.pangalacticmonkey.chunky` / `com.burnsymbol.pangalacticmonkey.hefty` |
+| **Min Android** | Slim 5.0 (API 21) / Chunky 8.0 (API 26) / Hefty 10 (API 29) |
 | **Platform** | Fire TV / Android TV |
 
 </details>
