@@ -4,7 +4,7 @@
 
 [![Download](https://img.shields.io/github/v/release/burnSYMBOL/PanGalacticMonkey?style=for-the-badge&label=Download&color=03c95a&logo=android&logoColor=white)](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)
 ![Platform](https://img.shields.io/badge/Platform-Fire%20TV%20%7C%20Android%20TV-6a0dad?style=for-the-badge&logo=androidtv&logoColor=white)
-![Core](https://img.shields.io/badge/Core-WebView%20%7C%20GeckoView-1a1a2e?style=for-the-badge&logo=googlechrome&logoColor=white)
+![Core](https://img.shields.io/badge/Core-WebView%20%7C%20GeckoView%20%7C%20Chromium%20soon-1a1a2e?style=for-the-badge&logo=googlechrome&logoColor=white)
 
 </div>
 
@@ -12,6 +12,18 @@
 A remote‑friendly, full‑featured web browser built specifically for **Amazon Fire TV** and **Android TV**. No mouse. No keyboard. Just a remote — and the whole internet.
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
+
+<img src="docs/art/product.jpg" width="100%" alt="PanGalactic Monkey: Slim, Chunky with Firefox add-ons, and Hefty with Chrome extensions, which is in the works"/>
+
+# 💙 New in 2.2.0
+
+<img src="docs/art/new-2.2.0.svg" width="100%" alt="Fix blue videos, YouTube past one minute in Chunky, ad blocker ready 90% sooner in Slim, type from your phone, settings for each site, low-memory mode, update notices"/>
+
+- **Blue videos** on some Fire TV sticks get their true colors back  
+- **YouTube in Chunky** no longer stops after one minute  
+- **Type from your phone**, and send pages to the TV  
+- **Settings for each site**, clear browsing data, update notices and low‑memory mode  
+- **Slim's ad blocker** is ready about 90% sooner after the app opens  
 
 # 📺 New in 2.1.0
 
@@ -39,17 +51,15 @@ Both editions were rewritten from scratch.
 
 <img src="docs/art/divider.svg" width="100%" alt=""/>
 
-<img src="https://iili.io/C0Dfvgj.jpg" width="100%"/>
+# *Meet Slim, Chunky & Hefty*
 
-# *Introducing Slim & Chunky!*
+The PanGalactic Monkey browser family comes in **two editions you can install today**, Slim and Chunky, which share the same core experience. A third one, **Hefty**, is being built.
 
-The PanGalactic Monkey browser family now comes in **two editions**, each designed for different needs while sharing the same core experience.
-
-## 🐒 PanGalactic Monkey Slim (WebView Edition ~0.2MB)
+## 🐒 PanGalactic Monkey Slim (WebView Edition ~0.3MB)
 The original lightweight browser — now officially named **Slim**.
 
 - Built on **Android WebView**
-- Ultra‑tiny footprint (~0.2MB)
+- Ultra‑tiny footprint (~0.3MB)
 - Fast, simple, minimal
 - Universal compatibility across all Android devices
 - Ideal for users who want speed and minimal storage usage
@@ -65,6 +75,17 @@ The new heavyweight version — **Chunky** — powered by **GeckoView**.
 - Better standards support  
 - Same familiar Monkey interface  
 - Requires correct 32‑bit or 64‑bit build (download both if unsure)
+
+## 🏋️ PanGalactic Monkey Hefty (Chromium Edition, in the works)
+The strongest of the three: a full **Chromium** browser of our own, for a TV remote.
+
+> 🚧 **Nothing to install yet.** Hefty has not finished its first build. Its source code is in the [`Hefty`](Hefty) folder.
+
+- Made to run **Chrome extensions**, which Slim and Chunky can't  
+- Comes with **uBlock Origin**  
+- Based on Chromium 159 and the open‑source Bare Browser, with remote control support and our own look  
+- Planned for newer Fire TV sticks with 2 GB of memory and Fire OS 8 or later  
+- Not built from the shared core below, so its features will differ  
 
 ---
 
@@ -149,7 +170,7 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 ## 🎭 User Agent Switcher
 - **Amazon Silk** by default  
 - Also Chrome, Firefox, Safari on iPad, the browser's own, or a custom one  
-- Google's sign-in page always gets the engine's true name, because Google refuses Silk's  
+- Google's sign-in page always gets the engine's true name, because Google refuses Silk's. In Chunky, so does YouTube  
 
 ## 💾 Backup & Restore
 - Saves bookmarks, folders, tile pictures and settings to one file (Slim: also filter lists and userscripts)  
@@ -207,13 +228,14 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 
 # ⚡ Moving from 1.x, and building it yourself
 
-Both editions share one code base:
+Slim and Chunky share one code base:
 
 | Folder | What it is |
 |--------|------------|
 | `Core` | Remote control, cursor, top bar, menus, tabs, downloads, settings |
 | `Slim` | WebView pages, ad blocker, userscripts |
 | `Chunky` | GeckoView pages, Firefox extensions |
+| `Hefty` | Patches and build scripts for the Chromium edition, separate from the shared code |
 
 Version 2.0 has new app IDs: it installs next to 1.x instead of replacing it, and Slim and Chunky can both be installed. Bookmarks from 1.x don't carry over.
 
@@ -221,19 +243,19 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 ---
 
-# 🆚 Slim vs Chunky — Comparison Table
+# 🆚 Slim vs Chunky vs Hefty
 
-| Feature | **Slim (WebView)** | **Chunky (GeckoView)** |
-|--------|---------------------|-------------------------|
-| Engine | WebView | GeckoView |
-| Size | ~0.2MB | ~90MB |
-| Extensions | ❌ None | ✅ Full Firefox (.xpi) |
-| Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension |
-| YouTube without ads | ✅ Built‑in | ✅ Built‑in |
-| Userscripts | ✅  Built‑in | ✔️ Use Standalone extension |
-| Performance | Fast & lightweight | Heavy but powerful |
-| Compatibility | Universal | Requires correct 32/64‑bit build |
-| Ideal For | Minimalist users | Power users / extension lovers |
+| Feature | **Slim (WebView)** | **Chunky (GeckoView)** | **Hefty (Chromium, in the works)** |
+|--------|---------------------|-------------------------|---|
+| Engine | WebView | GeckoView | Chromium 159 |
+| Size | ~0.3MB | ~90MB | Not known yet |
+| Extensions | ❌ None | ✅ Full Firefox (.xpi) | 🚧 Chrome extensions |
+| Ad‑Block | ✅ Built‑in (EasyList) | ✔️ Use uBlock Origin extension | 🚧 uBlock Origin included |
+| YouTube without ads | ✅ Built‑in | ✅ Built‑in | 🚧 To be tested |
+| Userscripts | ✅  Built‑in | ✔️ Use Standalone extension | 🚧 To be tested |
+| Performance | Fast & lightweight | Heavy but powerful | Not measured yet |
+| Compatibility | Universal | Requires correct 32/64‑bit build | Planned: 2 GB sticks, Fire OS 8+ |
+| Ideal For | Minimalist users | Power users / extension lovers | Chrome extension fans |
 
 ---
 
@@ -307,17 +329,13 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 ---
 
-# 🏋️ Hefty (in the works)
-
-A third edition, built on Chromium with **Chrome extensions**, is being made in the [`Hefty`](Hefty) folder. There is nothing to install yet. It has its own license (BSD 3‑Clause).
-
----
-
 # 📜 License
 
 PanGalacticMonkey is free software, released under the [GNU General Public License v3.0](LICENSE). You may use, study, share and change it; if you share a modified version, its source code must be available under the same license.
 
 Libraries it uses keep their own licenses: GeckoView (Mozilla Public License 2.0), AndroidX (Apache License 2.0) and ZXing (Apache License 2.0).
+
+The [`Hefty`](Hefty) folder has its own license, BSD 3‑Clause, like the Chromium code it changes.
 
 ---
 
