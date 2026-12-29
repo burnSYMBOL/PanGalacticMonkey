@@ -22,7 +22,7 @@
 | **Best for** | Any Fire TV | Add‑on fans | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | Being built |
 
-**We know of no other TV browser, or Android browser, that comes in all three.** Firefox add‑ons work today in Chunky. Chrome extensions come with Hefty, which can't be installed yet.
+**We know of no other browser today, on TV or anywhere else, that comes in all three.** Firefox add‑ons work today in Chunky. Chrome extensions come with Hefty, which can't be installed yet.
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
