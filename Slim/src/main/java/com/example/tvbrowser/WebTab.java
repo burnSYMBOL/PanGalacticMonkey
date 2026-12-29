@@ -51,6 +51,7 @@ import org.json.JSONTokener;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 /** A page shown by Android's WebView. */
@@ -60,6 +61,7 @@ final class WebTab extends Tab {
 
     /** The parts of Slim that a page needs. */
     interface Slim {
+        boolean fixesVideoColors();
         AdBlocker ads();
         UserScripts scripts();
         void openFile(WebTab t, String url);
@@ -135,6 +137,7 @@ final class WebTab extends Tab {
         w.setOnLongClickListener(v -> longPress());
         slim.scripts().attach(w, scriptHandlers);
         youtube = slim.ads().attach(w, null);
+        attachColors(w);
         return w;
     }
 
@@ -156,7 +159,7 @@ final class WebTab extends Tab {
         }
     }
 
-    private ScriptHandler youtube;
+    private ScriptHandler youtube, colors;
     private float lastX, lastY;
     private long crashedAt;
     private boolean keepsCrashing;
@@ -389,14 +392,27 @@ final class WebTab extends Tab {
         });
     }
 
-    private String pageScript() {
-        if (pageScript == null) {
-            try {
-                pageScript = new String(Http.bytes(activity.getAssets().open("bridge/page.js")), "UTF-8");
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
+    void videoColorsChanged() {
+        if (!gone()) attachColors(web);
+    }
+
+    /** WebView's own videos are right on the Fire TVs known so far, so here only the person turns this on. */
+    private void attachColors(WebView w) {
+        if (colors != null) colors.remove();
+        colors = slim.fixesVideoColors() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
+                ? WebViewCompat.addDocumentStartJavaScript(w, asset("colors/colors.js"), Collections.singleton("*")) : null;
+    }
+
+    private String asset(String name) {
+        try {
+            return new String(Http.bytes(activity.getAssets().open(name)), "UTF-8");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
         }
+    }
+
+    private String pageScript() {
+        if (pageScript == null) pageScript = asset("bridge/page.js");
         return pageScript;
     }
 
@@ -540,6 +556,7 @@ final class WebTab extends Tab {
                 return;
             }
             renamed = null;
+            if (colors == null && slim.fixesVideoColors()) v.evaluateJavascript(asset("colors/colors.js"), null);
             slim.ads().pageStarted(v, pageHost);
             slim.scripts().pageStarted(v);
         }

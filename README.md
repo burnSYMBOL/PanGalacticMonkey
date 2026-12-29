@@ -138,6 +138,10 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 ## ⬆️ Update Notices
 - Once a day the browser asks GitHub for a newer version, and nothing about you is sent. Menu → **Updates…** turns it off  
 
+## 💙 Fix Blue Videos
+- A December 2026 Fire TV update makes the first Fire TV Stick 4K Max show videos with blue faces  
+- Chunky corrects it by itself on the updates known to do this. On any other device, use Menu → **Fix blue videos**  
+
 ## 🪶 Low‑Memory Mode
 - Keeps one page loaded at a time, and gives Chunky's engine smaller caches  
 - On by itself on devices with about 1 GB of memory  
@@ -266,7 +270,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 <div align="center">
 
-`Phone and Send to TV` · `Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Block YouTube ads (Chunky)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Settings for this site` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Low-memory mode` · `Download location` · `Clear browsing data` · `Backup and restore` · `Updates`
+`Phone and Send to TV` · `Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Block YouTube ads (Chunky)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Settings for this site` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Fix blue videos` · `Low-memory mode` · `Download location` · `Clear browsing data` · `Backup and restore` · `Updates`
 
 </div>
 

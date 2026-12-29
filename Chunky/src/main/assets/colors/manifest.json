@@ -1,0 +1,14 @@
+{
+  "manifest_version": 2,
+  "name": "PanGalacticMonkey video colors",
+  "version": "2.2.0",
+  "description": "Puts right videos that a Fire TV shows blue. Raise the version whenever colors.js changes, or installed copies keep the old one.",
+  "browser_specific_settings": { "gecko": { "id": "colors@tvbrowser" } },
+  "content_scripts": [{
+    "matches": ["<all_urls>"],
+    "js": ["colors.js"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "match_about_blank": true
+  }]
+}

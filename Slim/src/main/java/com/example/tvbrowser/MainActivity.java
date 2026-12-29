@@ -100,8 +100,15 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
                 reloadClean();
             }).subtitle(host).value(onOff(ads.isTrusted(host))).stay());
         }
+        rows.add(new Panel.Row("Fix blue videos", () -> {
+            store.setFixVideoColors(!fixesVideoColors());
+            for (Tab t : tabs) ((WebTab) t).videoColorsChanged();
+            if (!tab.url.isEmpty()) tab.reload();
+        }).subtitle("For Fire TVs that turn faces blue").value(onOff(fixesVideoColors())));
         rows.add(new Panel.Row("Userscripts", this::showScripts).value("" + scripts.scripts.size()));
     }
+
+    @Override public boolean fixesVideoColors() { return store.fixVideoColors(false); }
 
     private void reloadClean() {
         for (Tab t : tabs) ((WebTab) t).adBlockerChanged();

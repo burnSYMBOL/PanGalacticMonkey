@@ -1,6 +1,7 @@
-- Type from your phone, and send links to the TV: scan a code, then use your phone's keyboard
-- Settings for single sites: zoom, user agent, desktop mode and JavaScript
-- Clear browsing data: history, cookies and site data, cached files
-- Update notices: once a day the browser checks for a newer version. Can be turned off
+- Fixes videos with blue faces on some Fire TV sticks (Menu, Fix blue videos)
+- Type from your phone, and send links to the TV
+- Settings for single sites: zoom, user agent, desktop mode, JavaScript
+- Clear browsing data
+- Update notices, checked once a day. Can be turned off
 - Low-memory mode, on by itself on the smallest devices
 - The ad blocker is ready about ten times faster after opening the app

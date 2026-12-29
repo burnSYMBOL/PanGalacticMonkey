@@ -132,6 +132,12 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     protected void addEditionMenu(List<Panel.Row> rows) {
         rows.add(new Panel.Row("Block YouTube ads", () ->
                 Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));
+        rows.add(new Panel.Row("Fix blue videos", () -> {
+            boolean on = !Engine.fixesVideoColors();
+            store.setFixVideoColors(on);
+            Engine.fixVideoColors(on, this::reloadPage);
+        })
+                .subtitle("For Fire TVs that turn faces blue").value(onOff(Engine.fixesVideoColors())));
         rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
     }
 

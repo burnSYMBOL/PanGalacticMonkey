@@ -157,6 +157,11 @@ public final class Store {
         prefs.edit().putBoolean("low_memory", on).apply();
     }
 
+    /** Until the person chooses, the device decides. */
+    public boolean fixVideoColors(boolean needed) { return prefs.getBoolean("fix_video_colors", needed); }
+
+    public void setFixVideoColors(boolean on) { prefs.edit().putBoolean("fix_video_colors", on).apply(); }
+
     synchronized void saveUpdate(String version, String file) {
         updateVersion = version;
         updateFile = file;

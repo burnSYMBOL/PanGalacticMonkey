@@ -248,10 +248,25 @@ final class GeckoTab extends Tab {
 
     private Store store;
 
+    /**
+     * YouTube stops a video after exactly one minute when the browser's name doesn't fit the engine it finds,
+     * as Silk's doesn't fit Gecko. So it gets the engine's true name. Another name chosen by the
+     * person is still used.
+     */
+    private String nameFor(String address, Store.Look look) {
+        String host = Urls.host(address);
+        if (UserAgents.needsTrueName(host) || (look.agent.equals(UserAgents.SILK) && isYoutube(host))) return null;
+        return UserAgents.text(activity, look);
+    }
+
+    private static boolean isYoutube(String host) {
+        return host.equals("youtu.be") || host.matches("(.+\\.)?youtube(kids|-nocookie)?\\.com");
+    }
+
     /** True when the site at this address has to be told another name than the page before it. */
     private boolean useSettingsFor(String address) {
         Store.Look look = store.look(address);
-        String now = UserAgents.needsTrueName(Urls.host(address)) ? null : UserAgents.text(activity, look);
+        String now = nameFor(address, look);
         GeckoSessionSettings g = session.getSettings();
         int mode = look.desktop ? GeckoSessionSettings.USER_AGENT_MODE_DESKTOP : GeckoSessionSettings.USER_AGENT_MODE_MOBILE;
         boolean same = java.util.Objects.equals(now, g.getUserAgentOverride())
@@ -395,7 +410,7 @@ final class GeckoTab extends Tab {
         public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest r) {
             boolean renamed = r.uri.startsWith("http") && useSettingsFor(r.uri);
             if (r.isDirectNavigation) return GeckoResult.allow();
-            if (renamed && (UserAgents.needsTrueName(Urls.host(r.uri)) || store.look(r.uri).own)) {
+            if (renamed && (UserAgents.needsTrueName(Urls.host(r.uri)) || isYoutube(Urls.host(r.uri)) || store.look(r.uri).own)) {
                 // This request already carries the other settings, so it is stopped and made again.
                 again = r.uri;
                 handler.postDelayed(GeckoTab.this::loadAgain, 300);

@@ -7,8 +7,10 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.example.tvbrowser.core.Store;
+import com.example.tvbrowser.core.VideoColors;
 
 import org.mozilla.geckoview.ContentBlocking;
+import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.WebExtension;
@@ -28,7 +30,9 @@ final class Engine {
     private static GeckoRuntime runtime;
     private static final String YOUTUBE_ID = "youtube@tvbrowser";
 
-    private static WebExtension bridge, youtube;
+    private static final String COLORS_ID = "colors@tvbrowser";
+
+    private static WebExtension bridge, youtube, colors;
     private static boolean ready;
     private static final List<Runnable> waiting = new ArrayList<>();
 
@@ -62,8 +66,15 @@ final class Engine {
         }, error -> {
             Log.e("Monkey", "YouTube ad blocker", error);
             return x.ensureBuiltIn("resource://android/assets/bridge/", BRIDGE_ID);
-        }).accept(e -> {
+        }).then(e -> {
             bridge = e;
+            return x.ensureBuiltIn("resource://android/assets/colors/", COLORS_ID);
+        }).then(e -> {
+            colors = e;
+            boolean on = Store.get(c).fixVideoColors(VideoColors.deviceSwapsThem());
+            return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
+        }).accept(e -> {
+            colors = e;
             setReady();
         }, error -> {
             Log.e("Monkey", "page helper", error);
@@ -107,17 +118,31 @@ final class Engine {
     static WebExtension bridge() { return bridge; }
 
     /** Part of the app rather than something the user installed. */
-    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id); }
+    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id); }
 
     static boolean blocksYoutubeAds() { return youtube != null && youtube.metaData.enabled; }
 
     static void blockYoutubeAds(boolean on, Runnable done) {
         if (youtube == null) return;
-        WebExtensionController x = runtime.getWebExtensionController();
-        (on ? x.enable(youtube, WebExtensionController.EnableSource.USER)
-                : x.disable(youtube, WebExtensionController.EnableSource.USER)).accept(now -> {
+        turn(youtube, on).accept(now -> {
             youtube = now;
             done.run();
         }, e -> Log.e("Monkey", "YouTube ad blocker", e));
+    }
+
+    static boolean fixesVideoColors() { return colors != null && colors.metaData.enabled; }
+
+    static void fixVideoColors(boolean on, Runnable done) {
+        if (colors == null) return;
+        turn(colors, on).accept(now -> {
+            colors = now;
+            done.run();
+        }, e -> Log.e("Monkey", "video colors", e));
+    }
+
+    private static GeckoResult<WebExtension> turn(WebExtension e, boolean on) {
+        WebExtensionController x = runtime.getWebExtensionController();
+        return on ? x.enable(e, WebExtensionController.EnableSource.USER)
+                : x.disable(e, WebExtensionController.EnableSource.USER);
     }
 }
