@@ -8,6 +8,18 @@
 
 </div>
 
+<div align="center">
+
+# 🥇 The first TV browser with Firefox add‑ons
+
+**In Chunky since July 2026, months before any other we could find.**
+
+### 🚧 Next: Chrome extensions, with Hefty
+
+**No TV browser we know of installs them today. Hefty is being built to.**
+
+</div>
+
 **A web browser made for Fire TV and Android TV. No mouse, no keyboard. Just your remote.**
 
 <img src="docs/art/slide-all.jpg" width="100%" alt="All features of PanGalactic Monkey Slim, Chunky and Hefty"/>
@@ -22,7 +34,7 @@
 | **Best for** | Any Fire TV | Add‑on fans | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | Being built |
 
-**We know of no other browser today, on TV or anywhere else, that comes in all three.** Firefox add‑ons work today in Chunky. Chrome extensions come with Hefty, which can't be installed yet.
+**We know of no other browser today, on TV or anywhere else, that comes in all three.** Hefty can't be installed yet.
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
@@ -78,7 +90,7 @@ Both editions were rewritten from scratch.
 
 ## 🐒 Slim
 
-One of the smallest TV browsers there is, about 15 times smaller than TV Bro.
+**The smallest TV browser we know of that runs userscripts**, and about 15 times smaller than TV Bro. It has an ad blocker too.
 
 <img src="docs/art/slide-slim.jpg" width="100%" alt="Slim: 0.3 MB, ad blocker, userscripts, YouTube without ads"/>
 
@@ -93,13 +105,13 @@ One of the smallest TV browsers there is, about 15 times smaller than TV Bro.
 | TV Bro 3.2.0, without its Gecko engine | 4.1 MB |
 | mrowser 1.5.0 | 5.1 MB |
 
-<sub>Sizes of the files on each project's GitHub releases page, December 2026. Slim uses the web engine that is already on the TV, and so do the others here. A few little-known TV browsers are smaller still, at about 30 to 130 KB.</sub>
+<sub>Sizes of the files on each project's GitHub releases page, December 2026. Slim uses the web engine that is already on the TV, and so do the others here. Three little-known TV browsers of about 80 to 130 KB also open YouTube, but none of them runs userscripts.</sub>
 
 </details>
 
 ## 🦍 Chunky
 
-**The first TV browser we know of that installs Firefox add‑ons, since July 2026.**
+**🥇 The first TV browser we know of that installs Firefox add‑ons.**
 
 Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. Pick the 32‑bit or 64‑bit download for your device; if unsure, try both.
 
