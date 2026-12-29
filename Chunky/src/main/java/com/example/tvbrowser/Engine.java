@@ -6,12 +6,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import com.example.tvbrowser.core.Store;
+
 import org.mozilla.geckoview.ContentBlocking;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoRuntimeSettings;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebExtensionController;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -31,7 +36,9 @@ final class Engine {
 
     static GeckoRuntime get(Context c) {
         if (runtime != null) return runtime;
-        runtime = GeckoRuntime.create(c.getApplicationContext(), new GeckoRuntimeSettings.Builder()
+        GeckoRuntimeSettings.Builder settings = new GeckoRuntimeSettings.Builder();
+        if (Store.get(c).lowMemory) saveMemory(c, settings);
+        runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
                 .doubleTapZoomingEnabled(false)
                 .inputAutoZoomEnabled(false)
@@ -65,6 +72,23 @@ final class Engine {
         // Pages still open if the helper never arrives.
         new Handler(Looper.getMainLooper()).postDelayed(Engine::setReady, BRIDGE_WAIT_MS);
         return runtime;
+    }
+
+    /** One page process, small caches, and no copies of earlier pages kept for Back. */
+    private static void saveMemory(Context c, GeckoRuntimeSettings.Builder settings) {
+        File f = new File(c.getFilesDir(), "low-memory.yaml");
+        try (FileOutputStream out = new FileOutputStream(f)) {
+            out.write(("prefs:\n"
+                    + "  dom.ipc.processCount: 1\n"
+                    + "  dom.ipc.processPrelaunch.enabled: false\n"
+                    + "  browser.sessionhistory.max_total_viewers: 0\n"
+                    + "  browser.cache.memory.capacity: 4096\n"
+                    + "  image.mem.surfacecache.max_size_kb: 65536\n"
+                    + "  media.memory_cache_max_size: 4096\n").getBytes("UTF-8"));
+            settings.configFilePath(f.getPath());
+        } catch (IOException e) {
+            Log.w("Monkey", "low memory settings", e);
+        }
     }
 
     private static void setReady() {

@@ -20,7 +20,9 @@ import android.webkit.JsResult;
 import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
+import android.webkit.WebBackForwardList;
 import android.webkit.WebChromeClient;
+import android.webkit.WebHistoryItem;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -170,7 +172,7 @@ final class WebTab extends Tab {
         if (gone()) revive(false);
         if (route(address)) return;
         url = address;
-        useNameFor(address);
+        useSettingsFor(address);
         web.loadUrl(address);
     }
 
@@ -185,8 +187,17 @@ final class WebTab extends Tab {
     @Override public void stop() { web.stopLoading(); }
     @Override public boolean canGoBack() { return !gone() && web.canGoBack(); }
     @Override public boolean canGoForward() { return !gone() && web.canGoForward(); }
-    @Override public void goBack() { web.goBack(); }
-    @Override public void goForward() { web.goForward(); }
+    @Override public void goBack() { step(-1); }
+    @Override public void goForward() { step(1); }
+
+    /** Going back asks nobody first, so the next page's own settings are put in place here. */
+    private void step(int by) {
+        WebBackForwardList l = web.copyBackForwardList();
+        WebHistoryItem to = l.getItemAtIndex(l.getCurrentIndex() + by);
+        if (to != null) useSettingsFor(to.getUrl());
+        web.goBackOrForward(by);
+    }
+
     @Override public boolean canScrollUp() { return web.canScrollVertically(-1); }
 
     @Override
@@ -254,28 +265,37 @@ final class WebTab extends Tab {
     public void applySettings(Store s) {
         store = s;
         if (gone()) return;
-        web.getSettings().setJavaScriptEnabled(s.javascript);
-        trueName = !UserAgents.needsTrueName(Urls.host(url)); // so that the next line always acts
-        useNameFor(url);
+        settings = ""; // so that the next line always acts
+        useSettingsFor(url);
     }
 
-    private boolean trueName;
+    /** Which settings the engine has now. */
+    private String settings = "";
+    private Store.Look look;
     /** The name was changed for a page that is still on its way; the old one may yet report that it's done. */
     private boolean renaming;
 
-    /** Tells the page at this address which browser this is. True when that differs from the page before it. */
-    private boolean useNameFor(String address) {
-        boolean now = UserAgents.needsTrueName(Urls.host(address));
-        if (now == trueName) return false;
-        trueName = now;
+    /** Pages here can't be shown with the settings of the page before them. */
+    private boolean isSpecial(String address) {
+        return UserAgents.needsTrueName(Urls.host(address)) || store.look(address).own;
+    }
+
+    /** The browser's name and other settings for this address. True when they differ from the page before it. */
+    private boolean useSettingsFor(String address) {
+        boolean trueName = UserAgents.needsTrueName(Urls.host(address));
+        look = store.look(address);
+        String now = trueName ? "true name|" + look.javascript : look.key();
+        if (now.equals(settings)) return false;
+        settings = now;
         renaming = true;
-        if (now) {
+        web.getSettings().setJavaScriptEnabled(look.javascript);
+        if (trueName) {
             web.getSettings().setUserAgentString(null);
             describeWebView();
         } else {
-            String chosen = UserAgents.text(activity, store);
-            web.getSettings().setUserAgentString(chosen != null ? chosen : userAgent(store.desktop));
-            describeBrowser(store, chosen);
+            String chosen = UserAgents.text(activity, look);
+            web.getSettings().setUserAgentString(chosen != null ? chosen : userAgent(look.desktop));
+            describeBrowser(look, chosen);
         }
         return true;
     }
@@ -293,7 +313,7 @@ final class WebTab extends Tab {
     }
 
     /** Newer sites ask for the browser's name separately, so that answer has to match. */
-    private void describeBrowser(Store s, String chosen) {
+    private void describeBrowser(Store.Look s, String chosen) {
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return;
         boolean silk = s.agent.equals(UserAgents.SILK), windows = s.agent.equals("chrome");
         if (chosen != null && !silk && !windows && !s.agent.equals("android")) {
@@ -354,7 +374,7 @@ final class WebTab extends Tab {
     /** The helper script is only put into a page the first time it is needed there. */
     @Override
     public void page(String call, Reply result) {
-        if (gone() || !store.javascript) {
+        if (gone() || !look.javascript) {
             result.on(null);
             return;
         }
@@ -490,7 +510,7 @@ final class WebTab extends Tab {
         private boolean decide(String address) {
             if (address.startsWith("http")) {
                 if (route(address)) return true;
-                if (!useNameFor(address)) return false;
+                if (!useSettingsFor(address)) return false;
                 web.loadUrl(address); // a new name only counts from the next request on
                 return true;
             }
@@ -514,7 +534,7 @@ final class WebTab extends Tab {
             renaming = false;
             // Going back or a form led here, so this page was asked for under the wrong name. Not done on the
             // way out of such a page: a site's answer to signing in may be a form, which can't be sent twice.
-            if (UserAgents.needsTrueName(pageHost) && !address.equals(renamed) && useNameFor(address)) {
+            if (isSpecial(address) && !address.equals(renamed) && useSettingsFor(address)) {
                 renamed = address;
                 v.loadUrl(address);
                 return;
@@ -536,7 +556,7 @@ final class WebTab extends Tab {
             url = address;
             title = v.getTitle() == null ? "" : v.getTitle();
             // After signing in. Doing it sooner would load the page twice.
-            if (!renaming) useNameFor(address);
+            if (!renaming) useSettingsFor(address);
             slim.scripts().pageFinished(v, address);
             host.onPageDone(WebTab.this);
         }

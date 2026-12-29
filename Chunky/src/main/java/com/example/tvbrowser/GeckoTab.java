@@ -89,6 +89,9 @@ final class GeckoTab extends Tab {
         session.setPermissionDelegate(new Permissions());
         session.setPromptDelegate(prompts);
         session.setMediaSessionDelegate(new Media());
+        session.setHistoryDelegate(new GeckoSession.HistoryDelegate() {
+            @Override public void onHistoryStateChange(GeckoSession s, HistoryList now) { history = now; }
+        });
         session.setScrollDelegate(new GeckoSession.ScrollDelegate() {
             @Override
             public void onScrollChanged(GeckoSession s, int x, int y) {
@@ -116,7 +119,7 @@ final class GeckoTab extends Tab {
         url = address;
         Engine.whenReady(() -> {
             if (closed || !address.equals(url)) return;
-            useAgentFor(address);
+            useSettingsFor(address);
             open();
             session.loadUri(address);
         });
@@ -150,8 +153,16 @@ final class GeckoTab extends Tab {
     @Override public void stop() { session.stop(); }
     @Override public boolean canGoBack() { return back; }
     @Override public boolean canGoForward() { return forward; }
-    @Override public void goBack() { session.goBack(); }
-    @Override public void goForward() { session.goForward(); }
+    @Override public void goBack() { step(-1); session.goBack(); }
+    @Override public void goForward() { step(1); session.goForward(); }
+
+    /** Gecko asks nobody before going back, so the next page's own settings are put in place here. */
+    private void step(int by) {
+        int to = history == null ? -1 : history.getCurrentIndex() + by;
+        if (to >= 0 && to < history.size()) useSettingsFor(history.get(to).getUri());
+    }
+
+    private GeckoSession.HistoryDelegate.HistoryList history;
     @Override public boolean canScrollUp() { return scrollY > 0; }
 
     @Override
@@ -231,24 +242,26 @@ final class GeckoTab extends Tab {
 
     @Override
     public void applySettings(Store s) {
-        agent = UserAgents.text(activity, s);
-        useAgentFor(url);
-        GeckoSessionSettings g = session.getSettings();
-        g.setAllowJavascript(s.javascript);
-        g.setUserAgentMode(s.desktop
-                ? GeckoSessionSettings.USER_AGENT_MODE_DESKTOP : GeckoSessionSettings.USER_AGENT_MODE_MOBILE);
-        g.setViewportMode(s.desktop
-                ? GeckoSessionSettings.VIEWPORT_MODE_DESKTOP : GeckoSessionSettings.VIEWPORT_MODE_MOBILE);
+        store = s;
+        useSettingsFor(url);
     }
 
-    private String agent;
+    private Store store;
 
     /** True when the site at this address has to be told another name than the page before it. */
-    private boolean useAgentFor(String address) {
-        String now = UserAgents.needsTrueName(Urls.host(address)) ? null : agent;
+    private boolean useSettingsFor(String address) {
+        Store.Look look = store.look(address);
+        String now = UserAgents.needsTrueName(Urls.host(address)) ? null : UserAgents.text(activity, look);
         GeckoSessionSettings g = session.getSettings();
-        if (java.util.Objects.equals(now, g.getUserAgentOverride())) return false;
+        int mode = look.desktop ? GeckoSessionSettings.USER_AGENT_MODE_DESKTOP : GeckoSessionSettings.USER_AGENT_MODE_MOBILE;
+        boolean same = java.util.Objects.equals(now, g.getUserAgentOverride())
+                && mode == g.getUserAgentMode() && look.javascript == g.getAllowJavascript();
+        if (same) return false;
         g.setUserAgentOverride(now);
+        g.setAllowJavascript(look.javascript);
+        g.setUserAgentMode(mode);
+        g.setViewportMode(look.desktop
+                ? GeckoSessionSettings.VIEWPORT_MODE_DESKTOP : GeckoSessionSettings.VIEWPORT_MODE_MOBILE);
         return true;
     }
 
@@ -380,10 +393,10 @@ final class GeckoTab extends Tab {
 
         @Override
         public GeckoResult<AllowOrDeny> onLoadRequest(GeckoSession s, LoadRequest r) {
-            boolean renamed = r.uri.startsWith("http") && useAgentFor(r.uri);
+            boolean renamed = r.uri.startsWith("http") && useSettingsFor(r.uri);
             if (r.isDirectNavigation) return GeckoResult.allow();
-            if (renamed && UserAgents.needsTrueName(Urls.host(r.uri))) {
-                // This request already carries the other name, so it is stopped and made again.
+            if (renamed && (UserAgents.needsTrueName(Urls.host(r.uri)) || store.look(r.uri).own)) {
+                // This request already carries the other settings, so it is stopped and made again.
                 again = r.uri;
                 handler.postDelayed(GeckoTab.this::loadAgain, 300);
                 return GeckoResult.deny();

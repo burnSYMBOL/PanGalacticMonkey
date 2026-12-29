@@ -4,6 +4,8 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
+import android.webkit.WebStorage;
+import android.webkit.WebViewDatabase;
 
 import androidx.webkit.Profile;
 import androidx.webkit.ProfileStore;
@@ -51,6 +53,23 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
     @Override protected String editionLabel() { return "Userscripts"; }
     @Override public void edition() { showScripts(); }
     @Override protected Downloads.Fetcher fetcher() { return null; }
+
+    @Override protected String updateFile() { return "Slim"; }
+
+    @Override
+    protected void clearEngine(boolean cookies, boolean cache, Runnable done) {
+        if (cache) ((WebTab) tab).web().clearCache(true);
+        if (!cookies) {
+            done.run();
+            return;
+        }
+        WebStorage.getInstance().deleteAllData();
+        WebViewDatabase.getInstance(this).clearHttpAuthUsernamePassword();
+        CookieManager.getInstance().removeAllCookies(any -> {
+            CookieManager.getInstance().flush();
+            done.run();
+        });
+    }
 
     // ---- private browsing ----
 

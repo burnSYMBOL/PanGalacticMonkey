@@ -148,6 +148,34 @@
       document.documentElement.style.zoom = f === 1 ? '' : f;
       return 'ok';
     },
+    // Text that was typed on a phone. It comes percent-encoded, and replaces what is in the box.
+    type: function (encoded) {
+      var text = decodeURIComponent(encoded), doc = document, el = doc.activeElement;
+      while (el && (el.shadowRoot || el.tagName === 'IFRAME')) {
+        var inner = el.shadowRoot;
+        if (!inner) {
+          try { inner = el.contentDocument; } catch (e) {}
+          if (!inner) return 'frame';
+          doc = inner;
+        }
+        if (!inner.activeElement) break;
+        el = inner.activeElement;
+      }
+      if (!el || !isEditable(el)) el = current && current.isConnected && isEditable(current) ? current : null;
+      if (!el || el.readOnly || el.disabled) return 'none';
+      el.focus({ preventScroll: true });
+      if (el.isContentEditable) {
+        doc.getSelection().selectAllChildren(el);
+        doc.execCommand(text ? 'insertText' : 'delete', false, text);
+        return 'ok';
+      }
+      // The prototype's own setter, because some sites replace the one on the element.
+      var kind = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement : HTMLInputElement;
+      Object.getOwnPropertyDescriptor(kind.prototype, 'value').set.call(el, text);
+      el.dispatchEvent(new InputEvent('input', { bubbles: true, composed: true, inputType: 'insertText', data: text }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
+      return 'ok';
+    },
     // What is under a point: background pictures, lazy images and videos that the engine misses.
     at: function (fx, fy) {
       var v = view(), out = {}, el = document.elementFromPoint(v.x + fx * v.w, v.y + fy * v.h);

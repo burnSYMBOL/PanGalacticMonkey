@@ -100,6 +100,13 @@ public final class Downloads {
         p.show();
     }
 
+    /** For the app's own updates, which were already agreed to. */
+    void get(String url) {
+        Tab.DownloadRequest r = new Tab.DownloadRequest();
+        r.url = url;
+        start(r, Urls.fileName(url, null, null));
+    }
+
     private static void drop(Tab.DownloadRequest r) {
         if (r.body != null) Http.IO.execute(() -> {
             try { r.body.close(); } catch (IOException ignored) { }

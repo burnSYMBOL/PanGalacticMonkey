@@ -15,6 +15,7 @@ import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.GeckoWebExecutor;
+import org.mozilla.geckoview.StorageController;
 import org.mozilla.geckoview.WebRequest;
 
 import java.io.IOException;
@@ -69,6 +70,25 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         GeckoTab before = (GeckoTab) tab;
         if (before != null && before != t && !((GeckoTab) t).isPopup()) before.notActiveForExtensions();
         super.switchTo(t);
+    }
+
+    /** Both kinds of Chunky can be installed on a 64-bit device, so this asks which one is running. */
+    @Override protected String updateFile() { return android.os.Process.is64Bit() ? "ARM64-Chunky" : "ARM32-Chunky"; }
+
+    @Override
+    protected void clearEngine(boolean cookies, boolean cache, Runnable done) {
+        long what = (cookies ? StorageController.ClearFlags.COOKIES | StorageController.ClearFlags.DOM_STORAGES
+                | StorageController.ClearFlags.AUTH_SESSIONS | StorageController.ClearFlags.PERMISSIONS : 0)
+                | (cache ? StorageController.ClearFlags.ALL_CACHES : 0);
+        runtime.getStorageController().clearData(what).accept(ok -> done.run(), e -> {
+            android.util.Log.e("Monkey", "clear data", e);
+            done.run();
+        });
+    }
+
+    @Override
+    protected void lowMemoryChanged() {
+        com.example.tvbrowser.core.Ui.toast(this, "Close the browser and open it again to finish");
     }
 
     // ---- files ----

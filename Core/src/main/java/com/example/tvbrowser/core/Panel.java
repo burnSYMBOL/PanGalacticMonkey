@@ -74,6 +74,8 @@ public final class Panel extends Dialog {
     private final Rows adapter = new Rows();
     private final String title;
     private String message;
+    private android.graphics.Bitmap picture;
+    private static Panel current; // the one in front
     private Builder builder;
     private String inputHint, inputText;
     private boolean inputIsAddress, emptyAllowed, secret;
@@ -93,6 +95,28 @@ public final class Panel extends Dialog {
     }
 
     public Panel message(String m) { message = m; return this; }
+
+    /** A picture under the title, such as a code to scan. */
+    Panel picture(android.graphics.Bitmap b) { picture = b; return this; }
+
+    /** The panel on screen that has a text box, for typing from a phone. */
+    static Panel withInput() { return current != null && current.isShowing() && current.input != null ? current : null; }
+
+    static Panel showing() { return current != null && current.isShowing() ? current : null; }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        current = this;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (current == this) current = null;
+    }
+
+    String title() { return title; }
 
     public Panel rows(Builder b) { builder = b; return this; }
 
@@ -144,6 +168,15 @@ public final class Panel extends Dialog {
         head.setEllipsize(TextUtils.TruncateAt.END);
         head.setPadding(pad / 2, 0, 0, pad / 2);
         box.addView(head);
+
+        if (picture != null) {
+            android.widget.ImageView v = new android.widget.ImageView(c);
+            v.setImageBitmap(picture);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+            lp.gravity = Gravity.CENTER_HORIZONTAL;
+            lp.bottomMargin = pad / 2;
+            box.addView(v, lp);
+        }
 
         messageView = new TextView(c);
         messageView.setTextColor(0xFFDDDDDD);

@@ -42,7 +42,7 @@ public final class UserAgents {
     }
 
     /** The text to send, or null for the engine's own. */
-    public static String text(Context c, Store s) {
+    public static String text(Context c, Store.Look s) {
         switch (s.agent) {
             case SILK: return silk(chromeVersion(c), s.desktop);
             case OWN: return null;

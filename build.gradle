@@ -5,6 +5,7 @@ plugins {
 
 // Shared by both editions.
 ext {
-    monkeyVersionCode = 20100
-    monkeyVersionName = '2.1.0'
+    monkeyVersionCode = 20200
+    // -PmonkeyVersion=2.0.0 makes a test build that sees the newest release as an update.
+    monkeyVersionName = findProperty('monkeyVersion') ?: '2.2.0'
 }

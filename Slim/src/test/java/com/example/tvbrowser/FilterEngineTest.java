@@ -93,4 +93,32 @@ public class FilterEngineTest {
         assertTrue("http://localhost:8099/gm?1".matches(UserScripts.matchPattern("http://localhost:8099/gm*")));
         assertTrue("http://box:81/".matches(UserScripts.matchPattern("http://box/*")));
     }
+
+    private static byte[] saved(FilterEngine e, long stamp) throws Exception {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        e.save(new java.io.DataOutputStream(out), stamp);
+        return out.toByteArray();
+    }
+
+    @Test public void preparedCopyAnswersTheSame() throws Exception {
+        FilterEngine e = with("||ads.net^", "||widgets.com^$third-party", "@@||ads.net/player.js$script", "/banner/*/img^",
+                "|https://start.com/ad", "/tail.js|", "||x.com^$domain=example.com|~shop.example.com", "@@||good.org^$document",
+                "/w\u00e9rbung/", "*$image,domain=other.org");
+        FilterEngine copy = FilterEngine.load(saved(e, 7), 7);
+        assertEquals(e.toString(), copy.toString());
+        assertEquals(e.slowRules(), copy.slowRules());
+        String[] pages = {"news.example.com", "shop.example.com", "other.org", "good.org"};
+        String[] urls = {"https://ads.net/a.js", "https://ads.net/player.js", "https://widgets.com/a", "https://a.com/banner/q/img",
+                "https://start.com/ad", "https://a.com/tail.js", "https://a.com/tail.js?1", "https://x.com/1",
+                "https://a.com/w\u00e9rbung/1", "https://fine.com/"};
+        for (String page : pages) for (String url : urls) for (int type = 1; type < 256; type <<= 1) {
+            assertEquals(url + " on " + page, e.blocks(url, page, type), copy.blocks(url, page, type));
+        }
+    }
+
+    @Test public void unusablePreparedCopiesAreRefused() throws Exception {
+        byte[] data = saved(with("||ads.net^", "/banner/*/img^$domain=a.com"), 7);
+        org.junit.Assert.assertNull(FilterEngine.load(data, 8));
+        for (int n = 0; n < data.length; n++) org.junit.Assert.assertNull(FilterEngine.load(java.util.Arrays.copyOf(data, n), 7));
+    }
 }

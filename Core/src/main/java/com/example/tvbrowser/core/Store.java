@@ -39,6 +39,27 @@ public final class Store {
         public String name, path, status;
     }
 
+    /** What someone chose for one site only. Null means the same as everywhere else. */
+    public static final class Site {
+        String agent;
+        Boolean desktop, javascript;
+        Float zoom;
+
+        boolean isEmpty() { return agent == null && desktop == null && javascript == null && zoom == null; }
+    }
+
+    /** The settings that count for one page: the site's own where it has them, the normal ones elsewhere. */
+    public static final class Look {
+        public String agent, customAgent;
+        public boolean desktop, javascript;
+        public float zoom;
+        /** Someone chose something for this site. */
+        public boolean own;
+
+        /** Pages with the same key can follow each other without the engine being told anything. */
+        public String key() { return agent + '|' + desktop + '|' + javascript; }
+    }
+
     private static Store instance;
 
     private final SharedPreferences prefs;
@@ -53,6 +74,14 @@ public final class Store {
     public boolean javascript, desktop, cursorMode, cursorAutoHide;
     public float zoom;
     public String downloadDir;
+    /** Settings by site, under the host name without "www." */
+    final java.util.Map<String, Site> sites = new java.util.TreeMap<>();
+    /** Gives up some comfort to stay alive on devices with little memory. On by itself on the smallest. */
+    public boolean lowMemory;
+    /** The phone link, its secret code, and the newest version that was found. */
+    boolean phone, updates;
+    String phoneCode, updateVersion, updateFile, updateShown;
+    long updateChecked;
 
     public static synchronized Store get(Context c) {
         if (instance == null) instance = new Store(c.getApplicationContext());
@@ -75,6 +104,19 @@ public final class Store {
         agent = prefs.getString("agent", UserAgents.SILK);
         customAgent = prefs.getString("custom_agent", "");
         downloadDir = prefs.getString("download_dir", null);
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        ((android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE)).getMemoryInfo(m);
+        lowMemory = prefs.getBoolean("low_memory", m.totalMem < 1_200_000_000L);
+        phone = prefs.getBoolean("phone", false);
+        phoneCode = prefs.getString("phone_code", null);
+        updates = prefs.getBoolean("updates", true);
+        updateChecked = prefs.getLong("update_checked", 0);
+        updateVersion = prefs.getString("update_version", "0");
+        updateFile = prefs.getString("update_file", null);
+        updateShown = prefs.getString("update_shown", "");
+        try {
+            readSites(new JSONObject(prefs.getString("sites", "{}")));
+        } catch (JSONException ignored) { }
         bookmarks = readLinks(prefs.getString("bookmarks", "[]"));
         try {
             JSONArray a = new JSONArray(prefs.getString("folders", "[]"));
@@ -102,7 +144,88 @@ public final class Store {
                 .putString("agent", agent)
                 .putString("custom_agent", customAgent)
                 .putString("download_dir", downloadDir)
+                .putString("sites", sitesToJson().toString())
+                .putBoolean("phone", phone)
+                .putString("phone_code", phoneCode)
+                .putBoolean("updates", updates)
                 .apply();
+    }
+
+    /** Kept apart, so that a device's automatic choice isn't written down as the person's. */
+    void setLowMemory(boolean on) {
+        lowMemory = on;
+        prefs.edit().putBoolean("low_memory", on).apply();
+    }
+
+    synchronized void saveUpdate(String version, String file) {
+        updateVersion = version;
+        updateFile = file;
+        updateChecked = System.currentTimeMillis();
+        prefs.edit().putString("update_version", version).putString("update_file", file)
+                .putLong("update_checked", updateChecked).apply();
+    }
+
+    void updateShown(String version) {
+        updateShown = version;
+        prefs.edit().putString("update_shown", version).apply();
+    }
+
+    // ---- settings per site ----
+
+    static String siteOf(String url) {
+        if (url == null || !url.startsWith("http")) return "";
+        String host = Urls.host(url);
+        return host.startsWith("www.") ? host.substring(4) : host;
+    }
+
+    public Look look(String url) {
+        Site s = sites.isEmpty() ? null : sites.get(siteOf(url));
+        Look l = new Look();
+        l.own = s != null;
+        l.customAgent = customAgent;
+        l.agent = s != null && s.agent != null ? s.agent : agent;
+        l.desktop = s != null && s.desktop != null ? s.desktop : desktop;
+        l.javascript = s != null && s.javascript != null ? s.javascript : javascript;
+        l.zoom = s != null && s.zoom != null ? s.zoom : zoom;
+        return l;
+    }
+
+    /** Choosing what is already normal takes the site's own setting away again. */
+    void setSite(String host, String agent, Boolean desktop, Boolean javascript, Float zoom) {
+        Site s = new Site();
+        s.agent = agent == null || agent.equals(this.agent) ? null : agent;
+        s.desktop = desktop == null || desktop == this.desktop ? null : desktop;
+        s.javascript = javascript == null || javascript == this.javascript ? null : javascript;
+        s.zoom = zoom == null || zoom == this.zoom ? null : zoom;
+        if (s.isEmpty()) sites.remove(host);
+        else sites.put(host, s);
+        saveSettings();
+    }
+
+    private JSONObject sitesToJson() {
+        JSONObject all = new JSONObject();
+        for (java.util.Map.Entry<String, Site> e : sites.entrySet()) {
+            Site s = e.getValue();
+            try {
+                all.put(e.getKey(), new JSONObject().putOpt("agent", s.agent).putOpt("desktop", s.desktop)
+                        .putOpt("javascript", s.javascript).putOpt("zoom", s.zoom));
+            } catch (JSONException ignored) { }
+        }
+        return all;
+    }
+
+    private void readSites(JSONObject all) {
+        for (java.util.Iterator<String> i = all.keys(); i.hasNext(); ) {
+            String host = i.next();
+            JSONObject o = all.optJSONObject(host);
+            if (o == null) continue;
+            Site s = new Site();
+            if (o.has("agent")) s.agent = o.optString("agent");
+            if (o.has("desktop")) s.desktop = o.optBoolean("desktop");
+            if (o.has("javascript")) s.javascript = o.optBoolean("javascript", true);
+            if (o.has("zoom")) s.zoom = clamp((float) o.optDouble("zoom", 1), 0.5f, 3f);
+            if (!s.isEmpty()) sites.put(host, s);
+        }
     }
 
     /** For the backup file. The download folder stays out: another device may not have it. */
@@ -110,7 +233,8 @@ public final class Store {
         return new JSONObject().put("home", home).put("search", search).put("agent", agent)
                 .put("custom_agent", customAgent).put("cursor_speed", cursorSpeed).put("scroll_speed", scrollSpeed)
                 .put("javascript", javascript).put("desktop", desktop).put("cursor_mode", cursorMode)
-                .put("cursor_auto_hide", cursorAutoHide).put("zoom", zoom);
+                .put("cursor_auto_hide", cursorAutoHide).put("zoom", zoom)
+                .put("sites", sitesToJson());
     }
 
     void applySettings(JSONObject o) {
@@ -127,6 +251,7 @@ public final class Store {
         cursorMode = o.optBoolean("cursor_mode", cursorMode);
         cursorAutoHide = o.optBoolean("cursor_auto_hide", cursorAutoHide);
         zoom = clamp((float) o.optDouble("zoom", zoom), 0.5f, 3f);
+        if (o.optJSONObject("sites") != null) readSites(o.optJSONObject("sites"));
         saveSettings();
     }
 

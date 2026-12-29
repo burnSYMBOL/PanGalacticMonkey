@@ -17,8 +17,10 @@ import androidx.webkit.WebViewFeature;
 import com.example.tvbrowser.core.Http;
 import com.example.tvbrowser.core.Urls;
 
+import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
+import java.io.DataOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -30,6 +32,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Keeps the filter lists on disk, refreshes them now and then, and answers for every request. */
@@ -42,6 +46,8 @@ final class AdBlocker {
             {"NoCoin", "https://filters.adtidy.org/extension/chromium/filters/242.txt"},
     };
     private static final long REFRESH_MS = 3 * 24 * 3600_000L;
+    /** The first page's pictures and scripts wait this long at most for the filters. */
+    private static final long WAIT_MS = 1500;
 
     private final AssetManager assets;
     private String youtube;
@@ -56,6 +62,7 @@ final class AdBlocker {
     private volatile FilterEngine engine = new FilterEngine();
     private volatile boolean enabled;
     private volatile Set<String> trustedNow;
+    private final CountDownLatch loaded = new CountDownLatch(1);
     final AtomicInteger blockedCount = new AtomicInteger();
 
     AdBlocker(Context c) {
@@ -67,7 +74,17 @@ final class AdBlocker {
         lists = new HashSet<>(prefs.getStringSet("filter_urls", Collections.singleton(PRESETS[0][1])));
         trusted = new HashSet<>(prefs.getStringSet("whitelist", Collections.emptySet()));
         trustedNow = new HashSet<>(trusted);
-        rebuild(null);
+        // Its own thread, because the shared ones run at low priority and the first page needs this now.
+        List<String> urls = lists();
+        int mine = generation.incrementAndGet();
+        new Thread(() -> {
+            try {
+                parse(urls, mine);
+            } finally {
+                loaded.countDown();
+            }
+            Http.IO.execute(() -> refresh(urls, mine));
+        }, "monkey-filters").start();
     }
 
     boolean isEnabled() { return enabled; }
@@ -133,31 +150,73 @@ final class AdBlocker {
         List<String> urls = lists();
         Http.IO.execute(() -> {
             parse(urls, mine);
-            boolean changed = false;
-            for (String url : urls) {
-                File f = fileFor(url);
-                if (System.currentTimeMillis() - f.lastModified() < REFRESH_MS) continue;
-                changed |= download(url, f);
-            }
-            if (changed) parse(urls, mine);
+            refresh(urls, mine);
             if (done != null) ui.post(done);
         });
     }
 
-    private void parse(List<String> urls, int mine) {
-        long t = System.currentTimeMillis();
-        FilterEngine next = new FilterEngine();
+    private void refresh(List<String> urls, int mine) {
+        boolean changed = false;
         for (String url : urls) {
             File f = fileFor(url);
-            if (!f.exists()) continue;
-            try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 65536)) {
-                next.read(in);
+            if (System.currentTimeMillis() - f.lastModified() < REFRESH_MS) continue;
+            changed |= download(url, f);
+        }
+        if (changed) parse(urls, mine);
+    }
+
+    /** Different whenever a list was added, removed or downloaded again. */
+    private long stampOf(List<String> urls) {
+        long h = 17;
+        for (String url : urls) {
+            File f = fileFor(url);
+            h = ((h * 31 + url.hashCode()) * 31 + f.length()) * 31 + f.lastModified();
+        }
+        return h;
+    }
+
+    private synchronized void parse(List<String> urls, int mine) {
+        if (mine != generation.get()) return; // the lists changed while this one waited
+        long t = System.currentTimeMillis(), stamp = stampOf(urls);
+        File prepared = new File(dir, "prepared");
+        FilterEngine next = null;
+        if (prepared.exists()) {
+            try {
+                next = FilterEngine.load(Http.bytes(new FileInputStream(prepared)), stamp);
             } catch (IOException e) {
-                Log.w("Monkey", "filter list", e);
+                Log.w("Monkey", "prepared filters", e);
+            }
+        }
+        boolean quick = next != null;
+        if (!quick) {
+            next = new FilterEngine();
+            for (String url : urls) {
+                File f = fileFor(url);
+                if (!f.exists()) continue;
+                try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(f), "UTF-8"), 65536)) {
+                    next.read(in);
+                } catch (IOException e) {
+                    Log.w("Monkey", "filter list", e);
+                }
             }
         }
         if (mine == generation.get()) engine = next;
-        Log.i("Monkey", "ad filters: " + next.size() + " rules in " + (System.currentTimeMillis() - t) + " ms");
+        Log.i("Monkey", "ad filters: " + next.size() + " rules in " + (System.currentTimeMillis() - t) + " ms"
+                + (quick ? " (prepared)" : ""));
+        if (!quick) save(next, prepared, stamp);
+    }
+
+    private static void save(FilterEngine e, File to, long stamp) {
+        File part = new File(to.getPath() + ".part");
+        try {
+            try (DataOutputStream out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(part), 65536))) {
+                e.save(out, stamp);
+            }
+            if (!part.renameTo(to)) throw new IOException("can't rename");
+        } catch (IOException x) {
+            Log.w("Monkey", "prepared filters", x);
+            part.delete();
+        }
     }
 
     private static boolean download(String url, File to) {
@@ -213,6 +272,13 @@ final class AdBlocker {
         String url = r.getUrl().toString();
         if (!url.startsWith("http")) return null;
         Map<String, String> h = r.getRequestHeaders();
+        if (loaded.getCount() > 0) {
+            try {
+                loaded.await(WAIT_MS, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
         int type = FilterEngine.typeOf(url, h == null ? null : h.get("Accept"), Urls.extension(url));
         if (!engine.blocks(url, pageHost, type)) return null;
         blockedCount.incrementAndGet();

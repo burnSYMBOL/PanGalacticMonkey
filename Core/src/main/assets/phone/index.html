@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PanGalactic Monkey</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font:17px/1.45 system-ui,sans-serif;color:#eee;background:linear-gradient(160deg,#120b2e,#1f1147 55%,#0a1a2e) fixed;padding:24px 18px 40px}
+main{max-width:520px;margin:auto}
+h1{font-size:23px;color:#3dff71;margin:0 0 4px}
+p{margin:0 0 18px;color:#c9c1e6}
+textarea,input[type=text],input[type=password]{width:100%;font:inherit;font-size:19px;color:#fff;background:#0d0822;border:2px solid #4b3b87;border-radius:12px;padding:14px}
+textarea:focus,input:focus{outline:0;border-color:#3dff71}
+button{width:100%;font:inherit;font-weight:600;border:0;border-radius:12px;padding:15px;margin-top:12px;background:#3a2a75;color:#fff}
+button.main{background:#3dff71;color:#08210f}
+button:active{opacity:.7}
+.two{display:flex;gap:12px}
+label{display:block;margin-top:12px;color:#c9c1e6}
+#said{min-height:26px;margin:16px 0 0;color:#3dff71}
+details{margin-top:26px;color:#c9c1e6}summary{color:#fff;padding:8px 0}
+.mark{display:inline-block;padding:10px 16px;border-radius:10px;background:#3a2a75;color:#fff;text-decoration:none;margin:6px 0}
+small{color:#a79dcb}
+[hidden]{display:none}
+</style>
+<main>
+<h1>PanGalactic Monkey</h1>
+<form id="ask" hidden><p>Type the code shown on your TV.</p><input type="text" id="code" autocapitalize="none" autocomplete="off" autocorrect="off" maxlength="8"><button class="main">Connect</button></form>
+<div id="app" hidden>
+<p>Type here and it appears on your TV.</p>
+<input type="text" id="text" placeholder="Address, search or text" autocomplete="off">
+<button class="main" id="open">Open on TV</button>
+<div class="two"><button id="type">Type into TV</button><button id="enter">Press Enter</button></div>
+<label><input type="checkbox" id="hide"> Hide what I type</label>
+<p id="said" role="status"><!--said--></p>
+<details><summary>Send links with one tap</summary>
+<p>Save the button below as a bookmark (hold it, or drag it to your bookmarks). On any page, open that bookmark and the page opens on your TV.</p>
+<a class="mark" id="mark">Send to TV</a>
+<p><small>If your TV gets a new address from your router, save it again.</small></p></details>
+<p><small>Works while the browser is open on the TV and both are on the same Wi-Fi. The connection isn't encrypted, so don't use it for passwords on a network you share with strangers.</small></p>
+</div>
+</main>
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)},code=location.pathname.split('/')[1]||'';
+  if(!/^[a-z2-9]{8}$/.test(code)){
+    $('ask').hidden=false;
+    $('ask').onsubmit=function(e){e.preventDefault();location.href='/'+$('code').value.trim().toLowerCase()};
+    return;
+  }
+  $('app').hidden=false;
+  if(location.pathname.split('/')[2])history.replaceState(null,'','/'+code);
+  function send(what,text){
+    $('said').textContent='\u2026';
+    fetch('/'+code+'/'+what,{method:'POST',body:text}).then(function(r){
+      if(r.status===404)throw 0;return r.text()}).then(function(t){$('said').textContent=t})
+      .catch(function(e){$('said').textContent=e===0?'This code is no longer valid. Scan the new one on your TV.':"Can't reach the TV. Is the browser open on it?"});
+  }
+  function open(){var t=$('text').value.trim();if(t){send('open',t);$('text').select()}}
+  $('open').onclick=open;
+  $('text').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();open()}};
+  $('type').onclick=function(){send('type',$('text').value)};
+  $('enter').onclick=function(){send('enter','')};
+  $('hide').onchange=function(){$('text').type=this.checked?'password':'text'};
+  $('mark').href="javascript:location.href='"+location.origin+'/'+code+"/send?u='+encodeURIComponent(location.href)";
+})();
+</script></html>

@@ -66,7 +66,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     private boolean barVisible = true, fullscreen, keyboardUp;
     private long lastExitPress, moveSentAt;
     private boolean movePending;
-    private int liveTabs;
+    private int roomyTabs;
+    private Phone phone;
 
     // ---- what each edition provides ----
 
@@ -88,11 +89,15 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         downloads = new Downloads(this, store, fetcher());
         ActivityManager.MemoryInfo m = new ActivityManager.MemoryInfo();
         ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
-        liveTabs = m.totalMem < 1_600_000_000L ? 2 : 4;
+        roomyTabs = m.totalMem < 1_600_000_000L ? 2 : 4;
         pictures = new Pictures(this);
         buildScreen();
         if (!openIntent(getIntent())) openTab(store.home, null, true);
+        handler.postDelayed(this::lookForUpdate, 8000);
     }
+
+    /** How many tabs may stay loaded. The others load again when they are looked at. */
+    private int liveTabs() { return store.lowMemory ? 1 : roomyTabs; }
 
     private void buildScreen() {
         barHeight = Ui.dp(this, 48);
@@ -159,6 +164,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     protected void onStart() {
         super.onStart();
+        startPhone();
         if (tab != null) {
             tab.setPaused(false);
             if (tab.atStart) tab.hide();
@@ -168,6 +174,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     protected void onStop() {
         super.onStop();
+        stopPhone();
         remote.stop();
         if (tab != null) tab.setPaused(true);
     }
@@ -242,7 +249,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         // Most recently used tabs stay in memory, older ones reload when needed.
         order.remove(t);
         order.add(t);
-        freeTabs(liveTabs);
+        freeTabs(liveTabs());
     }
 
     private final List<Tab> order = new ArrayList<>();
@@ -370,7 +377,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     public void onPageDone(Tab t) {
         if (!t.isPrivate && t.url.startsWith("http")) store.visited(t.title, t.url);
-        if (store.zoom != 1f) t.page("zoom(" + store.zoom + ")", r -> { });
+        float zoom = store.look(t.url).zoom;
+        if (zoom != 1f) t.page("zoom(" + zoom + ")", r -> { });
         if (t != tab) return;
         onChanged(t);
         if (!store.cursorMode && !t.atStart) t.page("start()", r -> { });
@@ -827,6 +835,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         p.input("Search or enter address", here, true, t -> load(Urls.fromInput(t, store.search)));
         p.rows(rows -> {
             rows.add(new Panel.Row("Go", p::submitText).stay());
+            if (p.text().isEmpty() || p.text().equals(here)) rows.add(new Panel.Row("\uD83D\uDCF1 Type from your phone\u2026", this::phone));
             String typed = p.text().toLowerCase(Locale.ROOT);
             boolean all = typed.isEmpty() || typed.equals(here.toLowerCase(Locale.ROOT));
             List<String> seen = new ArrayList<>();
@@ -868,12 +877,17 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     public void menu() {
         remote.stop();
         new Panel(this, "Menu").rows(rows -> {
+            if (updateReady()) rows.add(new Panel.Row("\u2B06 Update to " + store.updateVersion, this::offerUpdate));
             rows.add(new Panel.Row("Bookmarks", this::bookmarks));
             rows.add(new Panel.Row("History", this::history));
             rows.add(new Panel.Row("Downloads", downloads::show));
             rows.add(new Panel.Row("New tab", () -> openTab(store.home, null, true)));
             addEditionMenu(rows);
             rows.add(new Panel.Row("Private browsing", this::togglePrivate).value(onOff(privateMode)));
+            rows.add(new Panel.Row("Phone and Send to TV\u2026", this::phone).value(onOff(store.phone)));
+            String site = tab.atStart ? "" : Store.siteOf(tab.url);
+            if (!site.isEmpty()) rows.add(new Panel.Row("Settings for this site\u2026", () -> siteSettings(site))
+                    .subtitle(site).value(store.sites.containsKey(site) ? "\u25CF" : null));
             rows.add(new Panel.Row("Search engine\u2026", this::searchEngine).value(SearchEngines.nameOf(store.search)));
             rows.add(new Panel.Row("User agent\u2026", this::userAgent).value(UserAgents.nameOf(store.agent)));
             rows.add(new Panel.Row("Request desktop site", () -> {
@@ -883,7 +897,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("Zoom", null).value(Math.round(store.zoom * 100) + "%").adjust(d -> {
                 store.zoom = Math.max(0.5f, Math.min(3f, Math.round(store.zoom * 10 + d) / 10f));
                 store.saveSettings();
-                if (!tab.atStart) tab.page("zoom(" + store.zoom + ")", r -> { });
+                if (!tab.atStart) tab.page("zoom(" + store.look(tab.url).zoom + ")", r -> { });
             }));
             rows.add(new Panel.Row("Cursor speed", null).value("" + (int) store.cursorSpeed).adjust(d -> {
                 store.cursorSpeed += d;
@@ -902,11 +916,18 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 store.javascript = !store.javascript;
                 applyToTabs();
             }).value(onOff(store.javascript)).stay());
+            rows.add(new Panel.Row("Low-memory mode", () -> {
+                store.setLowMemory(!store.lowMemory);
+                freeTabs(liveTabs());
+                lowMemoryChanged();
+            }).subtitle("Keeps one page loaded at a time").value(onOff(store.lowMemory)).stay());
+            rows.add(new Panel.Row("Clear browsing data\u2026", this::clearData));
             rows.add(new Panel.Row("Homepage\u2026", this::homepage).subtitle(store.home.equals(Urls.START) ? "Start page" : store.home));
             rows.add(new Panel.Row("Download location\u2026", downloads::chooseFolder));
             rows.add(new Panel.Row("Backup and restore\u2026", this::backup));
+            rows.add(new Panel.Row("Updates\u2026", this::updates).value(onOff(store.updates)));
             rows.add(new Panel.Row("Created by burnSYMBOL.com", () -> load("https://burnsymbol.com"))
-                    .subtitle(version()));
+                    .subtitle("Version " + version()));
         }).show();
     }
 
@@ -914,9 +935,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private String version() {
         try {
-            return "Version " + getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (android.content.pm.PackageManager.NameNotFoundException e) {
-            return null;
+            return "0";
         }
     }
 
@@ -939,6 +960,265 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         for (Tab t : new ArrayList<>(tabs)) if (t.isPrivate) closeTab(t);
         onPrivateModeEnded();
         Ui.toast(this, "Private browsing off");
+    }
+
+    // ---- settings for one site ----
+
+    private void siteSettings(String site) {
+        Panel[] p = new Panel[1];
+        p[0] = new Panel(this, site).message("These count for this site only. Everything else keeps your normal settings.").rows(rows -> {
+            Store.Look now = store.look("https://" + site);
+            Store.Site own = store.sites.containsKey(site) ? store.sites.get(site) : new Store.Site();
+            rows.add(new Panel.Row("Zoom", null).subtitle(own.zoom == null ? "Normal" : "Only here")
+                    .value(Math.round(now.zoom * 100) + "%").adjust(d -> {
+                float z = Math.max(0.5f, Math.min(3f, Math.round(now.zoom * 10 + d) / 10f));
+                store.setSite(site, own.agent, own.desktop, own.javascript, z);
+                if (Store.siteOf(tab.url).equals(site)) tab.page("zoom(" + z + ")", r -> { });
+            }));
+            rows.add(new Panel.Row("User agent\u2026", () -> siteAgent(site)).subtitle(own.agent == null ? "Normal" : "Only here")
+                    .value(UserAgents.nameOf(now.agent)));
+            rows.add(new Panel.Row("Request desktop site", () -> {
+                store.setSite(site, own.agent, !now.desktop, own.javascript, own.zoom);
+                applyToTabs();
+            }).subtitle(own.desktop == null ? "Normal" : "Only here").value(onOff(now.desktop)).stay());
+            rows.add(new Panel.Row("JavaScript", () -> {
+                store.setSite(site, own.agent, own.desktop, !now.javascript, own.zoom);
+                applyToTabs();
+            }).subtitle(own.javascript == null ? "Normal" : "Only here").value(onOff(now.javascript)).stay());
+            if (!own.isEmpty()) rows.add(new Panel.Row("Back to normal settings", () -> {
+                store.sites.remove(site);
+                applyToTabs();
+            }));
+            rows.add(new Panel.Row("Close", null));
+        });
+        p[0].show();
+    }
+
+    private void siteAgent(String site) {
+        new Panel(this, "User agent for " + site).rows(rows -> {
+            Store.Site own = store.sites.containsKey(site) ? store.sites.get(site) : new Store.Site();
+            rows.add(new Panel.Row("Same as other sites", () -> setSiteAgent(site, own, null))
+                    .subtitle(UserAgents.nameOf(store.agent)).value(own.agent == null ? "\u25CF" : null));
+            for (String[] c : UserAgents.CHOICES) {
+                if (!c[0].equals(store.agent)) rows.add(new Panel.Row(c[1], () -> setSiteAgent(site, own, c[0])).subtitle(c[2])
+                        .value(c[0].equals(own.agent) ? "\u25CF" : null));
+            }
+        }).show();
+    }
+
+    private void setSiteAgent(String site, Store.Site own, String agent) {
+        store.setSite(site, agent, own.desktop, own.javascript, own.zoom);
+        applyToTabs();
+        Ui.toast(this, site + ": " + UserAgents.nameOf(store.look("https://" + site).agent));
+    }
+
+    // ---- clearing ----
+
+    /** Removes what the engine keeps about sites. */
+    protected abstract void clearEngine(boolean cookies, boolean cache, Runnable done);
+    protected void lowMemoryChanged() { }
+
+    private void clearData() {
+        boolean[] on = {true, true, true, false, false};
+        String[][] what = {{"History", "The list of pages you visited"},
+                {"Cookies and site data", "Signs you out of websites"},
+                {"Cached files", "Pictures and scripts kept to load pages faster"},
+                {"List of downloads", "The files themselves stay"},
+                {"Settings for single sites", null}};
+        new Panel(this, "Clear browsing data").message("Bookmarks and your other settings always stay.").rows(rows -> {
+            for (int i = 0; i < on.length; i++) {
+                int n = i;
+                rows.add(new Panel.Row(what[n][0], () -> on[n] = !on[n]).subtitle(what[n][1]).value(onOff(on[n])).stay());
+            }
+            rows.add(new Panel.Row("Clear now", () -> clear(on)).subtitle("This can't be undone"));
+            rows.add(new Panel.Row("Cancel", null));
+        }).show();
+    }
+
+    private void clear(boolean[] on) {
+        if (on[0]) {
+            store.history.clear();
+            store.saveHistory();
+        }
+        if (on[3]) {
+            for (int i = store.downloads.size() - 1; i >= 0; i--) {
+                if (!store.downloads.get(i).status.equals("downloading")) store.downloads.remove(i);
+            }
+            store.saveDownloads();
+        }
+        if (on[4]) {
+            store.sites.clear();
+            store.saveSettings();
+            for (Tab t : tabs) t.applySettings(store);
+        }
+        if (!on[1] && !on[2]) {
+            Ui.toast(this, "Cleared");
+            return;
+        }
+        // Pages that are still open would write their data straight back.
+        if (on[1]) freeTabs(1);
+        clearEngine(on[1], on[2], () -> {
+            if (isFinishing()) return;
+            if (!tab.atStart && !tab.url.isEmpty()) tab.reload();
+            Ui.toast(this, "Cleared");
+        });
+    }
+
+    // ---- phone ----
+
+    private void startPhone() {
+        if (!store.phone || phone != null) return;
+        if (store.phoneCode == null) {
+            store.phoneCode = Phone.newCode();
+            store.saveSettings();
+        }
+        String page;
+        try {
+            page = new String(Http.bytes(getAssets().open("phone/index.html")), "UTF-8");
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        phone = new Phone(page, store.phoneCode, new FromPhone());
+        if (!phone.start()) phone = null;
+    }
+
+    private void stopPhone() {
+        if (phone != null) phone.stop();
+        phone = null;
+    }
+
+    private void phone() {
+        if (!store.phone) {
+            store.phone = true;
+            store.saveSettings();
+        }
+        startPhone();
+        String address = Phone.address();
+        if (phone == null || address == null) {
+            Panel.ask(this, "Type from your phone", address == null
+                    ? "This device isn't on a home network. Connect it to the same Wi-Fi as your phone and try again."
+                    : "Another app is using the connection this needs. Restart the device and try again.", "Try again", this::phone);
+            return;
+        }
+        String full = address + "/" + store.phoneCode;
+        new Panel(this, "Type from your phone").picture(Phone.picture(full, Ui.dp(this, 170)))
+                .message("Point your phone's camera at this, or open " + address.substring(7) + " and type " + store.phoneCode
+                        + ".\n\nThen type on your phone, or send links to this TV. Both have to be on the same Wi-Fi.").rows(rows -> {
+            rows.add(new Panel.Row("Done", null));
+            rows.add(new Panel.Row("Make a new code", () -> {
+                stopPhone();
+                store.phoneCode = Phone.newCode();
+                store.saveSettings();
+                phone();
+            }).subtitle("Phones that used the old one can't connect any more"));
+            rows.add(new Panel.Row("Turn off", () -> {
+                stopPhone();
+                store.phone = false;
+                store.saveSettings();
+                Ui.toast(this, "Phones can't connect any more");
+            }));
+        }).show();
+    }
+
+    private final class FromPhone implements Phone.Screen {
+        @Override
+        public void open(String text, Tab.Reply answer) {
+            String url = Urls.fromInput(text, store.search);
+            if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("http")) {
+                answer.on("That can't be opened on the TV");
+                return;
+            }
+            if (Panel.showing() != null) Panel.showing().cancel();
+            if (tab.atStart || tab.url.isEmpty()) load(url);
+            else openTab(url, null, true);
+            focusPage();
+            answer.on("Opened on your TV");
+        }
+
+        @Override
+        public void type(String text, Tab.Reply answer) {
+            Panel p = Panel.withInput();
+            if (p != null) {
+                p.setText(text);
+                answer.on("Typed into: " + p.title());
+                return;
+            }
+            String none = "First select a text box on your TV";
+            if (Panel.showing() != null || tab.atStart) {
+                answer.on(none);
+                return;
+            }
+            // Percent-encoded, so nothing in the text can be taken for a script. Uri.encode leaves ' alone.
+            tab.page("type('" + Uri.encode(text).replace("'", "%27") + "')", r -> answer.on("ok".equals(r) ? "Typed on your TV"
+                    : "frame".equals(r) ? "That text box belongs to another site inside the page, which can't be reached" : none));
+        }
+
+        @Override
+        public void enter(Tab.Reply answer) {
+            Panel p = Panel.withInput();
+            if (p != null) p.submitText();
+            else if (Panel.showing() != null || tab.atStart) {
+                answer.on("First select a text box on your TV");
+                return;
+            } else {
+                for (int action : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+                    pageView().dispatchKeyEvent(new KeyEvent(action, KeyEvent.KEYCODE_ENTER));
+                }
+            }
+            answer.on("Pressed Enter");
+        }
+    }
+
+    // ---- updates ----
+
+    /** How the names of this edition's files on GitHub begin. */
+    protected abstract String updateFile();
+
+    private boolean updateReady() { return Updates.newer(store.updateVersion, version()); }
+
+    private void lookForUpdate() {
+        long since = System.currentTimeMillis() - store.updateChecked;
+        if (!store.updates) return;
+        if (since >= 0 && since < Updates.EVERY_MS) announceUpdate();
+        else Updates.check(store, updateFile(), ok -> runOnUiThread(this::announceUpdate));
+    }
+
+    /** Once for each version, and never over a video or while typing. The menu keeps showing it. */
+    private void announceUpdate() {
+        if (isFinishing() || !updateReady() || store.updateVersion.equals(store.updateShown)) return;
+        if (fullscreen || keyboardUp || !hasWindowFocus() || Panel.showing() != null) return;
+        store.updateShown(store.updateVersion);
+        offerUpdate();
+    }
+
+    private void offerUpdate() {
+        new Panel(this, "Version " + store.updateVersion + " is out")
+                .message("You have " + version() + ". Bookmarks and settings stay when you update.").rows(rows -> {
+            if (store.updateFile != null) rows.add(new Panel.Row("Download", () -> downloads.get(store.updateFile))
+                    .subtitle("Then choose Install"));
+            rows.add(new Panel.Row("What's new", () -> openTab(Updates.PAGE, null, true)));
+            rows.add(new Panel.Row("Later", null).subtitle("It stays at the top of the menu"));
+        }).show();
+    }
+
+    private void updates() {
+        new Panel(this, "Updates").message("You have version " + version()
+                + ". Once a day the browser asks GitHub if there is a newer one. Nothing about you is sent.").rows(rows -> {
+            rows.add(new Panel.Row("Check now", () -> {
+                Ui.toast(this, "Checking\u2026");
+                Updates.check(store, updateFile(), ok -> runOnUiThread(() -> {
+                    if (isFinishing()) return;
+                    if (!ok) Ui.toast(this, "Can't reach GitHub right now");
+                    else if (updateReady()) offerUpdate();
+                    else Ui.toast(this, "You have the newest version");
+                }));
+            }));
+            rows.add(new Panel.Row("Look for updates", () -> {
+                store.updates = !store.updates;
+                store.saveSettings();
+            }).value(onOff(store.updates)).stay());
+            rows.add(new Panel.Row("Close", null));
+        }).show();
     }
 
     // ---- bookmarks ----

@@ -1,9 +1,16 @@
 package com.example.tvbrowser;
 
 import java.io.BufferedReader;
+import java.io.DataOutputStream;
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Decides whether a request is an advert, using the Adblock Plus list format (EasyList and co).
@@ -214,6 +221,129 @@ final class FilterEngine {
         r.except = except.length > 0 ? except : null;
     }
 
+    // ---- the prepared copy ----
+
+    /** Raise this whenever the format or the way rules are read changes. */
+    private static final int FORMAT = 0x4d4b0001;
+
+    /**
+     * Saves the rules in the shape they are used in, which loads many times faster than the lists.
+     * All text goes into one string, and everything else is numbers that point into it.
+     */
+    void save(DataOutputStream out, long stamp) throws IOException {
+        StringBuilder pool = new StringBuilder();
+        Map<String, Integer> hosts = new HashMap<>();
+        List<String> names = new ArrayList<>();
+        out.writeInt(FORMAT);
+        out.writeLong(stamp);
+        out.writeInt(count);
+        for (Hosts h : new Hosts[]{blocked, blockedThirdParty, allowed, allowedPages}) h.save(out);
+        for (Rules all : new Rules[]{blockRules, allowRules}) {
+            List<Rule> list = all.list();
+            for (Rule r : list) {
+                for (String[] some : new String[][]{r.only, r.except}) {
+                    if (some != null) for (String d : some) if (!hosts.containsKey(d)) {
+                        hosts.put(d, names.size());
+                        names.add(d);
+                    }
+                }
+            }
+        }
+        out.writeInt(names.size());
+        for (String n : names) {
+            pool.append(n);
+            out.writeInt(n.length());
+        }
+        for (Rules all : new Rules[]{blockRules, allowRules}) {
+            List<Rule> list = all.list();
+            out.writeInt(list.size());
+            for (Rule r : list) {
+                pool.append(r.pattern);
+                out.writeInt(r.pattern.length());
+                out.writeInt(r.types | r.party << 8 | (r.atHost ? 1 << 10 : 0) | (r.atStart ? 1 << 11 : 0)
+                        | (r.atEnd ? 1 << 12 : 0) | (r.page ? 1 << 13 : 0) | (r.wordless ? 1 << 14 : 0));
+                out.writeInt(r.word);
+                for (String[] some : new String[][]{r.only, r.except}) {
+                    out.writeInt(some == null ? 0 : some.length);
+                    if (some != null) for (String d : some) out.writeInt(hosts.get(d));
+                }
+            }
+        }
+        byte[] text = pool.toString().getBytes(StandardCharsets.UTF_8);
+        out.writeInt(text.length);
+        out.write(text);
+        out.writeInt(FORMAT); // a file that was cut short has something else here
+    }
+
+    /** Null when the copy was made from other lists, by another version, or is damaged. */
+    static FilterEngine load(byte[] data, long stamp) {
+        try {
+            ByteBuffer in = ByteBuffer.wrap(data);
+            if (in.getInt() != FORMAT || in.getLong() != stamp || in.getInt(data.length - 4) != FORMAT) return null;
+            FilterEngine e = new FilterEngine();
+            e.count = in.getInt();
+            for (Hosts h : new Hosts[]{e.blocked, e.blockedThirdParty, e.allowed, e.allowedPages}) h.load(in);
+            // The text comes last, so its place is found by reading the numbers first.
+            String[] names = new String[in.getInt()];
+            int[] lengths = new int[names.length];
+            in.asIntBuffer().get(lengths);
+            in.position(in.position() + lengths.length * 4);
+            Rules[] both = {e.blockRules, e.allowRules};
+            List<Rule> rules = new ArrayList<>();
+            List<int[]> only = new ArrayList<>(), except = new ArrayList<>();
+            int[] sizes = new int[2];
+            for (int i = 0; i < 2; i++) {
+                sizes[i] = in.getInt();
+                for (int n = 0; n < sizes[i]; n++) {
+                    Rule r = new Rule();
+                    r.length = in.getInt();
+                    int flags = in.getInt();
+                    r.types = flags & ANY;
+                    r.party = flags >> 8 & 3;
+                    r.atHost = (flags & 1 << 10) != 0;
+                    r.atStart = (flags & 1 << 11) != 0;
+                    r.atEnd = (flags & 1 << 12) != 0;
+                    r.page = (flags & 1 << 13) != 0;
+                    r.wordless = (flags & 1 << 14) != 0;
+                    r.word = in.getInt();
+                    only.add(numbers(in));
+                    except.add(numbers(in));
+                    rules.add(r);
+                }
+            }
+            int size = in.getInt();
+            String pool = new String(data, in.position(), size, StandardCharsets.UTF_8);
+            int at = 0;
+            for (int i = 0; i < names.length; i++) names[i] = pool.substring(at, at += lengths[i]);
+            for (int i = 0; i < rules.size(); i++) {
+                Rule r = rules.get(i);
+                r.pattern = pool.substring(at, at += r.length);
+                r.only = pick(names, only.get(i));
+                r.except = pick(names, except.get(i));
+                both[i < sizes[0] ? 0 : 1].file(r);
+            }
+            return at == pool.length() ? e : null;
+        } catch (RuntimeException damaged) {
+            return null;
+        }
+    }
+
+    private static int[] numbers(ByteBuffer in) {
+        int n = in.getInt();
+        if (n == 0) return null;
+        if (n < 0 || n > in.remaining() / 4) throw new IllegalArgumentException();
+        int[] out = new int[n];
+        for (int i = 0; i < n; i++) out[i] = in.getInt();
+        return out;
+    }
+
+    private static String[] pick(String[] names, int[] which) {
+        if (which == null) return null;
+        String[] out = new String[which.length];
+        for (int i = 0; i < out.length; i++) out[i] = names[which[i]];
+        return out;
+    }
+
     // ---- plain host names ----
 
     static final class Hosts {
@@ -235,6 +365,22 @@ final class FilterEngine {
             if (slots[i] == 0) {
                 slots[i] = h;
                 used++;
+            }
+        }
+
+        void save(DataOutputStream out) throws IOException {
+            out.writeInt(slots.length);
+            out.writeInt(used);
+            for (long v : slots) if (v != 0) out.writeLong(v);
+        }
+
+        void load(ByteBuffer in) {
+            slots = new long[in.getInt()];
+            used = in.getInt();
+            if (used * 2L > slots.length + 2L) throw new IllegalArgumentException();
+            for (int i = 0; i < used; i++) {
+                long v = in.getLong();
+                slots[find(v)] = v;
             }
         }
 
@@ -266,6 +412,8 @@ final class FilterEngine {
         int party; // 1 = only from other sites, 2 = only from the same site
         String[] only, except;
         int word;
+        boolean wordless;
+        int length; // of the pattern, while the prepared copy is being read
         Rule next;
 
         boolean matches(String url, int hostStart, int hostEnd, String page, boolean third, int type) {
@@ -345,17 +493,30 @@ final class FilterEngine {
                 }
                 i = j;
             }
-            if (bestAt < 0) {
+            r.wordless = bestAt < 0;
+            int h = 0;
+            for (int i = Math.max(0, bestAt); i < bestAt + best; i++) h = h * 31 + p.charAt(i);
+            r.word = h;
+            file(r);
+        }
+
+        /** Puts a rule whose word is known in its place. */
+        void file(Rule r) {
+            if (r.wordless) {
                 r.next = wordless;
                 wordless = r;
                 return;
             }
-            int h = 0;
-            for (int i = bestAt; i < bestAt + best; i++) h = h * 31 + p.charAt(i);
-            r.word = h;
-            int slot = (h ^ h >>> 15) & table.length - 1;
+            int h = r.word, slot = (h ^ h >>> 15) & table.length - 1;
             r.next = table[slot];
             table[slot] = r;
+        }
+
+        List<Rule> list() {
+            List<Rule> out = new ArrayList<>();
+            for (Rule r = wordless; r != null; r = r.next) out.add(r);
+            for (Rule first : table) for (Rule r = first; r != null; r = r.next) out.add(r);
+            return out;
         }
 
         boolean matches(String u, int hs, int he, String page, boolean third, int type) {

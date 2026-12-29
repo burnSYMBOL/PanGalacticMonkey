@@ -123,6 +123,25 @@ PanGalactic Monkey provides a complete TV‑optimized browsing experience across
 ## 🔎 Search Engines
 - Google, DuckDuckGo, Bing, Brave, Startpage, Ecosia, Qwant, Yahoo, or your own  
 
+## 📱 Type From Your Phone & Send to TV
+- Menu → **Phone and Send to TV…**, then scan the code with your phone  
+- Type addresses, searches or text on your phone and it appears on the TV  
+- Save the **Send to TV** bookmark on your phone to open any page on the TV with one tap  
+- Off until you turn it on, only works on your own Wi‑Fi while the browser is open, and needs the code shown on the TV  
+
+## 🎯 Settings for Single Sites
+- Menu → **Settings for this site…** remembers zoom, user agent, desktop mode and JavaScript for one site  
+
+## 🧹 Clear Browsing Data
+- History, cookies and site data, cached files, the download list and single‑site settings, each with its own switch  
+
+## ⬆️ Update Notices
+- Once a day the browser asks GitHub for a newer version, and nothing about you is sent. Menu → **Updates…** turns it off  
+
+## 🪶 Low‑Memory Mode
+- Keeps one page loaded at a time, and gives Chunky's engine smaller caches  
+- On by itself on devices with about 1 GB of memory  
+
 ## 🎭 User Agent Switcher
 - **Amazon Silk** by default  
 - Also Chrome, Firefox, Safari on iPad, the browser's own, or a custom one  
@@ -247,7 +266,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 <div align="center">
 
-`Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Block YouTube ads (Chunky)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Download location` · `Backup and restore`
+`Phone and Send to TV` · `Bookmarks` · `History` · `Downloads` · `New tab` · `Ad blocker (Slim)` · `Allow ads on this site (Slim)` · `Userscripts (Slim)` · `Block YouTube ads (Chunky)` · `Extensions (Chunky)` · `Private browsing` · `Search engine` · `User agent` · `Desktop site` · `Zoom` · `Settings for this site` · `Cursor & Scroll speed` · `Hide idle cursor` · `JavaScript` · `Homepage` · `Low-memory mode` · `Download location` · `Clear browsing data` · `Backup and restore` · `Updates`
 
 </div>
 
@@ -288,7 +307,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 PanGalacticMonkey is free software, released under the [GNU General Public License v3.0](LICENSE). You may use, study, share and change it; if you share a modified version, its source code must be available under the same license.
 
-Libraries it uses keep their own licenses: GeckoView (Mozilla Public License 2.0) and AndroidX (Apache License 2.0).
+Libraries it uses keep their own licenses: GeckoView (Mozilla Public License 2.0), AndroidX (Apache License 2.0) and ZXing (Apache License 2.0).
 
 ---
 
