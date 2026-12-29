@@ -18,6 +18,7 @@ subprojects {
             from 'src/main/assets'
             into out
             filteringCharset = 'UTF-8'
+            inputs.property 'way', 2 // raise this after changing the filter below
             filesMatching(['**/*.js', '**/*.html']) {
                 filter { line ->
                     def t = line.trim()

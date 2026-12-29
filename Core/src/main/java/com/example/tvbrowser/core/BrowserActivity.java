@@ -1174,9 +1174,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                         + ".\n\nThen type on your phone, or send links to this TV. Both have to be on the same Wi-Fi.").rows(rows -> {
             rows.add(new Panel.Row("Done", null));
             rows.add(new Panel.Row("Make a new code", () -> {
-                stopPhone();
                 store.phoneCode = Phone.newCode();
                 store.saveSettings();
+                if (phone != null) phone.code = store.phoneCode;
                 phone();
             }).subtitle("Phones that used the old one can't connect any more"));
             rows.add(new Panel.Row("Turn off", () -> {

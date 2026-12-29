@@ -1,5 +1,12 @@
+import com.android.apksig.ApkSignerEngine;
+import com.android.apksig.DefaultApkSignerEngine;
+import com.android.apksig.util.DataSources;
+
 import java.io.*;
-import java.nio.file.*;
+import java.nio.ByteBuffer;
+import java.security.KeyStore;
+import java.security.PrivateKey;
+import java.security.cert.X509Certificate;
 import java.util.*;
 import java.util.zip.*;
 
@@ -8,7 +15,10 @@ import java.util.zip.*;
  * Ordinary tools stop at a good match for each repeated piece of text; this looks for the cheapest way through the
  * whole file, over and over, the way Google's Zopfli does. Every file is unpacked and compared before it is written.
  *
- * Usage: java tools/Squeeze.java unsigned.apk smaller.apk   (then zipalign and sign it)
+ * It also signs the app, with the library that Google's apksigner is made of. That tool itself would first fill the
+ * app up to a multiple of 4096 bytes.
+ *
+ * Usage: java -cp .../build-tools/36.0.0/lib/apksigner.jar tools/Squeeze.java in.apk out.apk key.keystore
  */
 final class Squeeze {
     static final int[] LEN_BASE = new int[29], LEN_BITS = new int[29], DIST_BASE = new int[30], DIST_BITS = new int[30];
@@ -295,55 +305,110 @@ final class Squeeze {
         return Arrays.copyOf(out, n);
     }
 
-    public static void main(String[] a) throws Exception {
-        long before = 0, after = 0;
-        try (ZipFile in = new ZipFile(a[0]); RandomAccessFile out = new RandomAccessFile(a[1], "rw")) {
-            out.setLength(0);
-            ByteArrayOutputStream index = new ByteArrayOutputStream();
-            int count = 0;
-            for (ZipEntry e : Collections.list(in.entries())) {
-                byte[] d = in.getInputStream(e).readAllBytes(), packed = d;
-                int method = 0;
-                if (e.getMethod() == ZipEntry.DEFLATED && d.length > 0) {
-                    byte[] p = new Squeeze(d).pack(d.length > 1 << 20 ? 15 : 60);
-                    if (!Arrays.equals(unpack(p, d.length), d)) throw new IOException("wrong: " + e.getName());
-                    Deflater z = new Deflater(9, true);
-                    z.setInput(d); z.finish();
-                    byte[] usual = new byte[d.length + 100];
-                    int n = z.deflate(usual);
-                    if (n < p.length) p = Arrays.copyOf(usual, n);
-                    if (p.length < d.length) { packed = p; method = 8; }
-                }
-                before += e.getCompressedSize();
-                after += packed.length;
-                byte[] name = e.getName().getBytes("UTF-8");
-                int at = (int) out.getFilePointer();
-                // The date of all files in an app is 1 January 1981, as the Android tools write it.
-                byte[] same = le(new int[]{20, 2048, method, 0x0821, 0x0221}, (int) e.getCrc(), packed.length, d.length, name.length, 0);
-                out.write(new byte[]{'P', 'K', 3, 4});
-                out.write(same);
-                out.write(name);
-                out.write(packed);
-                index.write(new byte[]{'P', 'K', 1, 2, 20, 0});
-                index.write(same);
-                index.write(new byte[10]);
-                index.write(new byte[]{(byte) at, (byte) (at >> 8), (byte) (at >> 16), (byte) (at >> 24)});
-                index.write(name);
-                count++;
+    /** Every file starts with these. The date is 1 January 1981, as the Android tools write it. */
+    private final static class Zip {
+        final ByteArrayOutputStream body = new ByteArrayOutputStream(), index = new ByteArrayOutputStream();
+        int count;
+
+        void add(String file, byte[] d, boolean pack) throws Exception {
+            byte[] packed = d, name = file.getBytes("UTF-8");
+            if (pack && d.length > 0) {
+                byte[] p = new Squeeze(d).pack(d.length > 1 << 20 ? 15 : 60);
+                if (!Arrays.equals(unpack(p, d.length), d)) throw new IOException("wrong: " + file);
+                Deflater z = new Deflater(9, true);
+                z.setInput(d);
+                z.finish();
+                byte[] usual = new byte[d.length + 100];
+                int n = z.deflate(usual);
+                if (n < p.length) p = Arrays.copyOf(usual, n);
+                if (p.length < d.length) packed = p;
             }
-            int at = (int) out.getFilePointer(), n = index.size();
-            out.write(index.toByteArray());
-            out.write(new byte[]{'P', 'K', 5, 6, 0, 0, 0, 0, (byte) count, (byte) (count >> 8), (byte) count, (byte) (count >> 8),
-                    (byte) n, (byte) (n >> 8), (byte) (n >> 16), (byte) (n >> 24), (byte) at, (byte) (at >> 8), (byte) (at >> 16), (byte) (at >> 24), 0, 0});
+            boolean stored = packed == d;
+            // Android reads unpacked files in place, so they have to start at a multiple of four.
+            int fill = stored ? -(body.size() + 30 + name.length) & 3 : 0, at = body.size();
+            CRC32 crc = new CRC32();
+            crc.update(d);
+            body.write(new byte[]{'P', 'K', 3, 4});
+            body.write(same(stored, crc, packed.length, d.length, name.length, fill));
+            body.write(name);
+            body.write(new byte[fill]);
+            body.write(packed);
+            index.write(new byte[]{'P', 'K', 1, 2, 20, 0});
+            index.write(same(stored, crc, packed.length, d.length, name.length, 0));
+            index.write(new byte[10]);
+            number(index, at, 4);
+            index.write(name);
+            count++;
         }
-        System.out.println("Files packed from " + before + " to " + after + " bytes");
+
+        private static byte[] same(boolean stored, CRC32 crc, int packed, int size, int name, int extra) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            for (int v : new int[]{20, 2048, stored ? 0 : 8, 0x0821, 0x0221}) number(b, v, 2);
+            for (int v : new int[]{(int) crc.getValue(), packed, size}) number(b, v, 4);
+            number(b, name, 2);
+            number(b, extra, 2);
+            return b.toByteArray();
+        }
+
+        byte[] end(int indexAt) {
+            ByteArrayOutputStream b = new ByteArrayOutputStream();
+            b.writeBytes(new byte[]{'P', 'K', 5, 6, 0, 0, 0, 0});
+            number(b, count, 2);
+            number(b, count, 2);
+            number(b, index.size(), 4);
+            number(b, indexAt, 4);
+            number(b, 0, 2);
+            return b.toByteArray();
+        }
+
+        static void number(ByteArrayOutputStream b, int v, int bytes) { for (int i = 0; i < bytes; i++) b.write(v >> 8 * i); }
     }
 
-    static byte[] le(int[] shorts, int crc, int packed, int size, int name, int extra) {
-        ByteArrayOutputStream b = new ByteArrayOutputStream();
-        for (int s : shorts) { b.write(s); b.write(s >> 8); }
-        for (int v : new int[]{crc, packed, size}) for (int i = 0; i < 32; i += 8) b.write(v >> i);
-        for (int v : new int[]{name, extra}) { b.write(v); b.write(v >> 8); }
-        return b.toByteArray();
+    static com.android.apksig.util.DataSource source(byte[] b) { return DataSources.asDataSource(ByteBuffer.wrap(b)); }
+
+    public static void main(String[] a) throws Exception {
+        char[] password = System.getenv().getOrDefault("MONKEY_KEY_PASSWORD", "android").toCharArray();
+        KeyStore keys = KeyStore.getInstance(new File(a[2]), password);
+        String alias = keys.aliases().nextElement();
+        ApkSignerEngine signer = new DefaultApkSignerEngine.Builder(List.of(new DefaultApkSignerEngine.SignerConfig.Builder("CERT",
+                (PrivateKey) keys.getKey(alias, password), List.of((X509Certificate) keys.getCertificate(alias))).build()), 21)
+                .setV1SigningEnabled(true).setV2SigningEnabled(true).setV3SigningEnabled(false).setCreatedBy("Squeeze").build();
+        Zip out = new Zip();
+        long before = new File(a[0]).length();
+        try (ZipFile in = new ZipFile(a[0])) {
+            for (ZipEntry e : Collections.list(in.entries())) {
+                if (e.getName().startsWith("META-INF/")) continue; // the old signature
+                byte[] d = in.getInputStream(e).readAllBytes();
+                out.add(e.getName(), d, e.getMethod() == ZipEntry.DEFLATED);
+                ApkSignerEngine.InspectJarEntryRequest look = signer.outputJarEntry(e.getName());
+                if (look == null) continue;
+                look.getDataSink().consume(d, 0, d.length);
+                look.done();
+            }
+        }
+        // Android before version 7 reads the signature from three files, and newer ones from a block behind the files.
+        ApkSignerEngine.OutputJarSignatureRequest old = signer.outputJarEntries();
+        if (old != null) {
+            for (ApkSignerEngine.OutputJarSignatureRequest.JarEntry e : old.getAdditionalJarEntries()) {
+                out.add(e.getName(), e.getData(), true);
+                ApkSignerEngine.InspectJarEntryRequest look = signer.outputJarEntry(e.getName());
+                if (look == null) continue;
+                look.getDataSink().consume(e.getData(), 0, e.getData().length);
+                look.done();
+            }
+            old.done();
+        }
+        byte[] body = out.body.toByteArray(), index = out.index.toByteArray();
+        ApkSignerEngine.OutputApkSigningBlockRequest request = signer.outputZipSections(source(body), source(index), source(out.end(body.length)));
+        byte[] block = request.getApkSigningBlock();
+        try (OutputStream file = new FileOutputStream(a[1])) {
+            file.write(body);
+            file.write(block);
+            file.write(index);
+            file.write(out.end(body.length + block.length));
+        }
+        request.done();
+        signer.outputDone();
+        System.out.println("From " + before + " to " + new File(a[1]).length() + " bytes");
     }
 }

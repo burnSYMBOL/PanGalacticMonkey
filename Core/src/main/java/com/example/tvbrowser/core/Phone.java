@@ -41,7 +41,9 @@ final class Phone {
         void enter(Tab.Reply answer);
     }
 
-    private final String page, code;
+    private final String page;
+    /** Can change while the server runs. Phones with the old one are turned away from then on. */
+    volatile String code;
     private final Screen screen;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private ServerSocket server;
