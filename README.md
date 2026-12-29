@@ -93,7 +93,7 @@ One of the smallest TV browsers there is, about 15 times smaller than TV Bro.
 | TV Bro 3.2.0, without its Gecko engine | 4.1 MB |
 | mrowser 1.5.0 | 5.1 MB |
 
-<sub>Sizes of the files on each project's GitHub releases page, December 2026. Slim uses the web engine that is already on the TV, and so do the others here. A few very basic browsers are smaller still.</sub>
+<sub>Sizes of the files on each project's GitHub releases page, December 2026. Slim uses the web engine that is already on the TV, and so do the others here. A few little-known TV browsers are smaller still, at about 30 to 130 KB.</sub>
 
 </details>
 
