@@ -29,6 +29,8 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
     private AdBlocker ads;
     private UserScripts scripts;
 
+    static boolean isOnScreen() { return onScreen(); }
+
     @Override
     protected void onCreate(Bundle state) {
         ads = new AdBlocker(this);

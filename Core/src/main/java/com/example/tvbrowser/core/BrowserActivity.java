@@ -150,9 +150,19 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         return true;
     }
 
+    /**
+     * The one on screen. Opened twice in a row, Android can put a new one there before it stops the old one, which
+     * then must not take away what both share: the phone link and, in Slim, the timers of all pages.
+     */
+    private static BrowserActivity current;
+
+    protected static boolean onScreen() { return current != null; }
+
     @Override
     protected void onStart() {
         super.onStart();
+        if (current != null && current != this) current.stopPhone();
+        current = this;
         startPhone();
         if (tab != null) {
             tab.setPaused(false);
@@ -163,6 +173,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     protected void onStop() {
         super.onStop();
+        if (current == this) current = null;
         stopPhone();
         remote.stop();
         if (tab != null) tab.setPaused(true);

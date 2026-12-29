@@ -46,6 +46,7 @@ final class Phone {
     volatile String code;
     private final Screen screen;
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private Thread listener;
     private ServerSocket server;
     private ThreadPoolExecutor workers;
 
@@ -106,7 +107,7 @@ final class Phone {
                 new ThreadPoolExecutor.DiscardPolicy());
         ServerSocket mine = server;
         ThreadPoolExecutor pool = workers;
-        new Thread(() -> {
+        listener = new Thread(() -> {
             while (!mine.isClosed()) {
                 try {
                     Socket s = mine.accept();
@@ -116,14 +117,18 @@ final class Phone {
                     if (!mine.isClosed()) Log.w("Monkey", "phone link", e);
                 }
             }
-        }, "monkey-phone").start();
+        }, "monkey-phone");
+        listener.start();
         return true;
     }
 
     void stop() {
         try {
             if (server != null) server.close();
-        } catch (IOException ignored) { }
+            // The port is only free again once the listener is done, and the next window may want it right away.
+            if (listener != null) listener.join(300);
+        } catch (IOException | InterruptedException ignored) { }
+        listener = null;
         if (workers != null) workers.shutdownNow();
         server = null;
         workers = null;

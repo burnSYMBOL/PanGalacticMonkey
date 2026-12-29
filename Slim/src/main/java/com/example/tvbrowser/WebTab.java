@@ -218,7 +218,7 @@ final class WebTab extends Tab {
         if (gone()) return;
         if (paused) {
             web.onPause();
-            web.pauseTimers();
+            if (!MainActivity.isOnScreen()) web.pauseTimers(); // stops those of every page
             CookieManager.getInstance().flush();
         } else {
             web.resumeTimers();
