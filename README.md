@@ -99,6 +99,8 @@ One of the smallest TV browsers there is, about 15 times smaller than TV Bro.
 
 ## 🦍 Chunky
 
+**The first TV browser we know of that installs Firefox add‑ons, since July 2026.**
+
 Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. Pick the 32‑bit or 64‑bit download for your device; if unsure, try both.
 
 <img src="docs/art/slide-chunky.jpg" width="100%" alt="Chunky: Firefox add-ons, YouTube without ads, fixes blue videos"/>
