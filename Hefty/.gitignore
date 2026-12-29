@@ -1,0 +1,12 @@
+/chromium/
+/dist/
+/cp/
+/cpout/
+*.log
+*.p12
+*.jks
+*.keystore
+failure-kind
+failure-summary.txt
+plan.txt
+stage-info.txt

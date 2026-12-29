@@ -1,0 +1,1111 @@
+Fire TV: home screen entry, moving between links with the remote, and a remote-controlled pointer.
+
+By liRONCO11, from github.com/BareBrowser/bare-browser pull request 336 (BSD 3-Clause), refitted to Bare 2.3.0.
+
+diff --git a/chrome/android/BUILD.gn b/chrome/android/BUILD.gn
+index 561f9e9..8876b5a 100644
+--- a/chrome/android/BUILD.gn
++++ b/chrome/android/BUILD.gn
+@@ -167,6 +167,7 @@ if (_is_default_toolchain) {
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_v5_round.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_dark.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_dark_round.xml",
++      "java/res_chromium_base/drawable/bare_tv_banner.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_taj_mahal.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_taj_mahal_round.xml",
+       "java/res_chromium_base/drawable/bare_icon_taj_mahal_background.xml",
+@@ -2021,6 +2022,7 @@ if (_is_default_toolchain) {
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_v5_round.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_dark.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_dark_round.xml",
++      "java/res_chromium_base/drawable/bare_tv_banner.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_taj_mahal.xml",
+       "java/res_chromium_base/mipmap-anydpi-v26/bare_icon_taj_mahal_round.xml",
+       "java/res_chromium_base/drawable/bare_icon_taj_mahal_background.xml",
+diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
+index 8f62c4c..df70fb4 100644
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -353,6 +353,8 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/bare/BareOpenInAppsMode.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTabSwitcher.java",
+   "java/src/org/chromium/chrome/browser/bare/BareToolbarActionCatalogue.java",
++  "java/src/org/chromium/chrome/browser/bare/BareTvCursor.java",
++  "java/src/org/chromium/chrome/browser/bare/BareTvFocus.java",
+   "java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java",
+   "java/src/org/chromium/chrome/browser/bare/BareBackupUpgradeOverlay.java",
+   "java/src/org/chromium/chrome/browser/bare/BareStartupProgress.java",
+diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/AndroidManifest.xml
+index b87447e..d07bdab 100644
+--- a/chrome/android/java/AndroidManifest.xml
++++ b/chrome/android/java/AndroidManifest.xml
+@@ -212,6 +212,7 @@ by a child template that "extends" this file.
+       all applications and needs to be disabled manually.
+     -->
+     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
++    <uses-feature android:name="android.software.leanback" android:required="false" />
+ 
+     {% block extra_keyset_definitions %}
+     {% endblock %}
+@@ -246,6 +247,7 @@ by a child template that "extends" this file.
+       <application android:name="{% block application_name %}org.chromium.chrome.browser.base.SplitChromeApplication{% endblock %}"
+         android:icon="@mipmap/bare_icon_v5"
+         android:roundIcon="@mipmap/bare_icon_v5_round"
++        android:banner="@drawable/bare_tv_banner"
+         android:label="{% block application_label %}@string/bare_launcher_label{% endblock %}"
+         android:memtagMode="async"
+         android:largeHeap="false"
+@@ -703,6 +705,7 @@ by a child template that "extends" this file.
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.DEFAULT" />
+                 <category android:name="android.intent.category.LAUNCHER" />
++                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+                 <category android:name="android.intent.category.APP_BROWSER" />
+                 {% if channel in ['dev', 'canary', 'default'] %}
+@@ -729,6 +732,7 @@ by a child template that "extends" this file.
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.DEFAULT" />
+                 <category android:name="android.intent.category.LAUNCHER" />
++                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+                 <category android:name="android.intent.category.APP_BROWSER" />
+             </intent-filter>
+@@ -747,6 +751,7 @@ by a child template that "extends" this file.
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.DEFAULT" />
+                 <category android:name="android.intent.category.LAUNCHER" />
++                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+                 <category android:name="android.intent.category.APP_BROWSER" />
+             </intent-filter>
+@@ -768,6 +773,7 @@ by a child template that "extends" this file.
+                 <action android:name="android.intent.action.MAIN" />
+                 <category android:name="android.intent.category.DEFAULT" />
+                 <category android:name="android.intent.category.LAUNCHER" />
++                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+                 <category android:name="android.intent.category.BROWSABLE" />
+                 <category android:name="android.intent.category.APP_BROWSER" />
+             </intent-filter>
+diff --git a/chrome/android/java/res_chromium_base/drawable/bare_tv_banner.xml b/chrome/android/java/res_chromium_base/drawable/bare_tv_banner.xml
+new file mode 100644
+index 0000000..23f7f1a
+--- /dev/null
++++ b/chrome/android/java/res_chromium_base/drawable/bare_tv_banner.xml
+@@ -0,0 +1,21 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2026 The Chromium Authors
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++
++<!-- Bare: the Android TV home screen shows this banner instead of the launcher icon. -->
++<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
++    <item>
++        <shape android:shape="rectangle">
++            <solid android:color="@color/bare_icon_v5_background" />
++            <size android:width="320dp" android:height="180dp" />
++        </shape>
++    </item>
++    <item
++        android:width="180dp"
++        android:height="180dp"
++        android:gravity="center"
++        android:drawable="@mipmap/bare_icon_v5_foreground" />
++</layer-list>
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index 0834cfe..979114b 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -141,6 +141,8 @@ found in the LICENSE file.
+     <string name="bare_welcome_player_demo_caption">What Bare Player looks like in fullscreen</string>
+     <string name="bare_welcome_opt_background_media">Background media playback</string>
+     <string name="bare_welcome_hint_background_media">Keep audio playing when you switch apps or lock the screen</string>
++    <string name="bare_tv_cursor_title">Remote pointer</string>
++    <string name="bare_tv_cursor_summary">Hold the center button on a page to move a pointer. Hold it again to go back to links</string>
+     <string name="bare_welcome_opt_notifications">Allow notifications</string>
+     <string name="bare_welcome_hint_notifications">Download progress, and sites you let notify you. Android asks you to confirm.</string>
+     <string name="bare_welcome_hint_notifications_on">Allowed. To turn them off, use Android\'s settings for Bare.</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 32227fc..caf28b7 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -121,6 +121,8 @@ import org.chromium.chrome.browser.bare.BareClearVeil;
+ import org.chromium.chrome.browser.bare.BareNewTabRise;
+ import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHandler;
+ import org.chromium.chrome.browser.bare.BareTabReturn;
++import org.chromium.chrome.browser.bare.BareTvCursor;
++import org.chromium.chrome.browser.bare.BareTvFocus;
+ import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHandler.MinimizeAppAndCloseTabType;
+ import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
+ import org.chromium.chrome.browser.bare.BareUpdateCheck;
+@@ -639,6 +641,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     private final OneshotSupplierImpl<TabSwitcher> mIncognitoTabSwitcherSupplier =
+             new OneshotSupplierImpl<>();
+     private final OneshotSupplierImpl<HubManager> mHubManagerSupplier = new OneshotSupplierImpl<>();
++    private final BareTvCursor mBareTvCursor = new BareTvCursor(this);
+     private final OneshotSupplierImpl<ModuleRegistry> mModuleRegistrySupplier =
+             new OneshotSupplierImpl<>();
+     private final TransitiveTopInsetProvider mTransitiveTopInsetProvider =
+@@ -6096,6 +6099,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+ 
+     @Override
+     public boolean dispatchKeyEvent(KeyEvent event) {
++        if (mBareTvCursor.dispatchKeyEvent(getActivityTab(), event)) return true;
+         Boolean result =
+                 KeyboardShortcuts.dispatchKeyEvent(
+                         event,
+@@ -6134,6 +6138,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             mHandler.postDelayed(mShowHistoryRunnable, ViewConfiguration.getLongPressTimeout());
+             return super.onKeyDown(keyCode, event);
+         }
++        if (BareTvFocus.onKeyDown(this, getActivityTab(), event)) return true;
+         boolean isCurrentTabVisible =
+                 !isInOverviewMode() && (!isTablet() || getCurrentTabModel().getCount() != 0);
+         boolean keyboardShortcutHandled =
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java b/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java
+index 3f81b20..0d0c2e3 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/app/tab_activity_glue/ActivityTabWebContentsDelegateAndroid.java
+@@ -37,6 +37,7 @@ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.IntentHandler;
+ import org.chromium.chrome.browser.SwipeRefreshHandler;
+ import org.chromium.chrome.browser.app.tabwindow.TabWindowManagerSingleton;
++import org.chromium.chrome.browser.bare.BareTvFocus;
+ import org.chromium.chrome.browser.browser_controls.BrowserControlsStateProvider;
+ import org.chromium.chrome.browser.compositor.CompositorViewHolder;
+ import org.chromium.chrome.browser.customtabs.PopupCreatorFactory;
+@@ -514,6 +515,7 @@ public class ActivityTabWebContentsDelegateAndroid extends TabWebContentsDelegat
+     @Override
+     public void handleKeyboardEvent(KeyEvent event) {
+         if (event.getAction() == KeyEvent.ACTION_DOWN && mActivity != null) {
++            if (BareTvFocus.onKeyDown(mActivity, mTab, event)) return;
+             if (!ChromeFeatureList.isEnabled(ChromeFeatureList.UNIVERSAL_KEYBOARD_HANDLING)) {
+                 if (mActivity.onKeyDown(event.getKeyCode(), event)) return;
+             }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareBackupUpgradeOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareBackupUpgradeOverlay.java
+index ebcf224..157c7f0 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareBackupUpgradeOverlay.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareBackupUpgradeOverlay.java
+@@ -94,5 +94,6 @@ final class BareBackupUpgradeOverlay {
+                     view.post(() -> view.setPadding(bars.left, bars.top, bars.right, bars.bottom));
+                 });
+         root.addView(overlay);
++        BareTvFocus.keepFocusIn(overlay);
+     }
+ }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+new file mode 100644
+index 0000000..da94908
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+@@ -0,0 +1,439 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.content.Context;
++import android.graphics.Canvas;
++import android.graphics.Color;
++import android.graphics.Paint;
++import android.graphics.Path;
++import android.os.SystemClock;
++import android.view.Choreographer;
++import android.view.InputDevice;
++import android.view.KeyEvent;
++import android.view.MotionEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewParent;
++import android.view.ViewTreeObserver.OnGlobalFocusChangeListener;
++
++import androidx.activity.ComponentActivity;
++import androidx.activity.OnBackPressedCallback;
++
++import org.chromium.base.DeviceInfo;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++import org.chromium.chrome.browser.tab.Tab;
++
++/**
++ * Bare: a pointer that a TV remote moves over a web page, for pages that are hard to use link by
++ * link. Holding the center key turns it on and off, and Back turns it off.
++ */
++@NullMarked
++public final class BareTvCursor {
++    private static final int HOLD_MS = 500;
++    private static final int FIRST_STEP_DP = 12;
++    private static final int MIN_SPEED_DP_PER_S = 220;
++    private static final int MAX_SPEED_DP_PER_S = 900;
++    private static final int SPEED_UP_MS = 1200;
++    private static final int SCROLL_SPEED_DP_PER_S = 700;
++    private static final int WHEEL_TICK_DP = 64;
++    private static final int TAP_MS = 50;
++    private static final int VISIBLE_DP = 8;
++
++    private final ComponentActivity mActivity;
++    private final Choreographer.FrameCallback mFrame = this::onFrame;
++    private @Nullable CursorView mView;
++    private @Nullable Tab mTab;
++    private @Nullable OnBackPressedCallback mBackCallback;
++    private final OnGlobalFocusChangeListener mFocusListener = this::onFocusChanged;
++    private @Nullable KeyEvent mCenterDown;
++    private boolean mCenterHeld;
++    private boolean mReplaying;
++    private int mHeldKey;
++    private long mHeldSinceMs;
++    private long mLastFrameNanos;
++    private boolean mTopBarAllowed;
++    private boolean mBottomBarAllowed;
++    private float mX;
++    private float mY;
++
++    public BareTvCursor(ComponentActivity activity) {
++        mActivity = activity;
++    }
++
++    /** Whether the user lets the center key turn the pointer on. */
++    public static boolean isEnabled() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.BARE_TV_CURSOR, true);
++    }
++
++    public static void setEnabled(boolean enabled) {
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.BARE_TV_CURSOR, enabled);
++    }
++
++    /** Takes the remote's keys while a web page has focus. */
++    public boolean dispatchKeyEvent(@Nullable Tab tab, KeyEvent event) {
++        if (!DeviceInfo.isTV() || mReplaying) return false;
++        mTab = tab;
++        View page = focusedPage(tab);
++        if (page == null || !isEnabled()) {
++            mCenterDown = null;
++            hide();
++            return false;
++        }
++        int key = event.getKeyCode();
++        if (key == KeyEvent.KEYCODE_DPAD_CENTER) return onCenter(page, event);
++        if (mView == null || !isDirection(key)) return false;
++        if (event.getAction() == KeyEvent.ACTION_UP) {
++            if (key == mHeldKey) stop();
++        } else if (event.getRepeatCount() == 0) {
++            start(page, key);
++        }
++        return true;
++    }
++
++    private boolean onCenter(View page, KeyEvent event) {
++        if (event.getAction() == KeyEvent.ACTION_DOWN) {
++            if (event.getRepeatCount() == 0) {
++                mCenterDown = event;
++                mCenterHeld = false;
++            } else if (mCenterDown != null
++                    && !mCenterHeld
++                    && (event.isLongPress()
++                            || event.getEventTime() - mCenterDown.getEventTime() >= HOLD_MS)) {
++                mCenterHeld = true;
++                if (mView == null) show(page);
++                else hide();
++            }
++            return true;
++        }
++        KeyEvent down = mCenterDown;
++        mCenterDown = null;
++        if (down == null || mCenterHeld) return true;
++        if (mView != null) {
++            tap();
++            // A button in a bar leads away from the page.
++            if (isInBar(page)) hide();
++            return true;
++        }
++        // A short press is the page's own key. Its down was held back until now.
++        mReplaying = true;
++        mActivity.dispatchKeyEvent(down);
++        mActivity.dispatchKeyEvent(event);
++        mReplaying = false;
++        return true;
++    }
++
++    private void onFocusChanged(@Nullable View was, @Nullable View now) {
++        View page = mActivity.findViewById(R.id.compositor_view_holder);
++        if (now != null && page != null && !contains(page, now)) hide();
++    }
++
++    private void show(View page) {
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        if (content == null) return;
++        int[] at = positionIn(content, page);
++        if (mX == 0 && mY == 0) {
++            mX = at[0] + page.getWidth() / 2f;
++            mY = at[1] + page.getHeight() / 2f;
++        }
++        CursorView view = new CursorView(mActivity);
++        content.addView(view, new ViewGroup.LayoutParams(view.sizePx(), view.sizePx()));
++        mView = view;
++        place(page);
++        OnBackPressedCallback back =
++                new OnBackPressedCallback(true) {
++                    @Override
++                    public void handleOnBackPressed() {
++                        hide();
++                    }
++                };
++        mActivity.getOnBackPressedDispatcher().addCallback(back);
++        content.getViewTreeObserver().addOnGlobalFocusChangeListener(mFocusListener);
++        mBackCallback = back;
++    }
++
++    private void hide() {
++        stop();
++        if (mView != null && mView.getParent() instanceof ViewGroup parent) {
++            parent.getViewTreeObserver().removeOnGlobalFocusChangeListener(mFocusListener);
++            parent.removeView(mView);
++        }
++        mView = null;
++        if (mBackCallback != null) mBackCallback.remove();
++        mBackCallback = null;
++    }
++
++    private void start(View page, int key) {
++        boolean moving = mHeldKey != 0;
++        mHeldKey = key;
++        mHeldSinceMs = SystemClock.uptimeMillis();
++        // A new press at the edge leaves the page for the bar there, so a hold only scrolls.
++        allowBars(page, key);
++        move(page, FIRST_STEP_DP * density());
++        if (moving) return;
++        mLastFrameNanos = 0;
++        Choreographer.getInstance().postFrameCallback(mFrame);
++    }
++
++    private void stop() {
++        mHeldKey = 0;
++        Choreographer.getInstance().removeFrameCallback(mFrame);
++    }
++
++    private void onFrame(long nanos) {
++        View page = mView == null ? null : mActivity.findViewById(R.id.compositor_view_holder);
++        if (page == null || mHeldKey == 0) return;
++        float seconds = mLastFrameNanos == 0 ? 0 : (nanos - mLastFrameNanos) / 1e9f;
++        mLastFrameNanos = nanos;
++        float held = SystemClock.uptimeMillis() - mHeldSinceMs;
++        float ramp = Math.min(1f, held / SPEED_UP_MS);
++        float speed = MIN_SPEED_DP_PER_S + (MAX_SPEED_DP_PER_S - MIN_SPEED_DP_PER_S) * ramp;
++        if (held > HOLD_MS / 2f) {
++            boolean allowed =
++                    mHeldKey == KeyEvent.KEYCODE_DPAD_UP ? mTopBarAllowed : mBottomBarAllowed;
++            if (isAtEdge(page, mHeldKey) && !allowed) {
++                scroll(SCROLL_SPEED_DP_PER_S * seconds / WHEEL_TICK_DP);
++            } else {
++                move(page, speed * density() * seconds);
++            }
++        }
++        Choreographer.getInstance().postFrameCallback(mFrame);
++    }
++
++    private void move(View page, float distance) {
++        if (mHeldKey == KeyEvent.KEYCODE_DPAD_LEFT) mX -= distance;
++        if (mHeldKey == KeyEvent.KEYCODE_DPAD_RIGHT) mX += distance;
++        if (mHeldKey == KeyEvent.KEYCODE_DPAD_UP) mY -= distance;
++        if (mHeldKey == KeyEvent.KEYCODE_DPAD_DOWN) mY += distance;
++        place(page);
++    }
++
++    /** Keeps the pointer on the page, or on the window when it may reach the bars. */
++    private void place(View page) {
++        CursorView view = mView;
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        if (view == null || content == null) return;
++        float top = mTopBarAllowed ? 0 : pageTop(content, page);
++        float bottom =
++                mBottomBarAllowed
++                        ? content.getHeight() - VISIBLE_DP * density()
++                        : pageBottom(content, page);
++        float visible = VISIBLE_DP * density();
++        mX = Math.max(0, Math.min(mX, content.getWidth() - visible));
++        mY = Math.max(top, Math.min(mY, bottom));
++        view.setTranslationX(mX);
++        view.setTranslationY(mY);
++        send(MotionEvent.ACTION_HOVER_MOVE, 0);
++    }
++
++    private boolean isInBar(View page) {
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        return content != null && (mY < pageTop(content, page) || mY > pageBottom(content, page));
++    }
++
++    private void allowBars(View page, int key) {
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        if (content == null) return;
++        float top = pageTop(content, page);
++        float bottom = pageBottom(content, page);
++        mTopBarAllowed = mY < top || (key == KeyEvent.KEYCODE_DPAD_UP && mY <= top);
++        mBottomBarAllowed = mY > bottom || (key == KeyEvent.KEYCODE_DPAD_DOWN && mY >= bottom);
++    }
++
++    private boolean isAtEdge(View page, int key) {
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        if (content == null) return false;
++        if (key == KeyEvent.KEYCODE_DPAD_UP) return mY <= pageTop(content, page);
++        if (key == KeyEvent.KEYCODE_DPAD_DOWN) return mY >= pageBottom(content, page);
++        return false;
++    }
++
++    private float pageTop(ViewGroup content, View page) {
++        View bar = mActivity.findViewById(R.id.control_container);
++        int top = positionIn(content, page)[1];
++        return bar != null && bar.isShown()
++                ? Math.max(top, positionIn(content, bar)[1] + bar.getHeight())
++                : top;
++    }
++
++    private float pageBottom(ViewGroup content, View page) {
++        View bar = mActivity.findViewById(R.id.bottom_app_bar_container);
++        int bottom = positionIn(content, page)[1] + page.getHeight() - 1;
++        return bar != null && bar.isShown() && bar.getHeight() > 0
++                ? Math.min(bottom, positionIn(content, bar)[1] - 1)
++                : bottom;
++    }
++
++    private void scroll(float ticks) {
++        boolean up = mHeldKey == KeyEvent.KEYCODE_DPAD_UP;
++        send(MotionEvent.ACTION_SCROLL, up ? ticks : -ticks);
++    }
++
++    /**
++     * Sends a mouse event at the pointer to the page. Hover goes through the views above the page,
++     * which also tells it how far the toolbar moves it. A scroll goes straight to the page, because
++     * those views drop it on the right of a wide window.
++     */
++    private void send(int action, float ticks) {
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        View holder = mActivity.findViewById(R.id.compositor_view_holder);
++        View page = mTab == null ? null : mTab.getContentView();
++        if (content == null || holder == null || page == null) return;
++        boolean scroll = action == MotionEvent.ACTION_SCROLL;
++        int[] at = positionIn(content, scroll ? page : holder);
++        MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
++        coords.x = mX - at[0];
++        coords.y = mY - at[1];
++        coords.setAxisValue(MotionEvent.AXIS_VSCROLL, ticks);
++        MotionEvent event =
++                obtain(
++                        SystemClock.uptimeMillis(),
++                        action,
++                        coords,
++                        MotionEvent.TOOL_TYPE_MOUSE,
++                        InputDevice.SOURCE_MOUSE);
++        if (scroll) page.onGenericMotionEvent(event);
++        else holder.dispatchGenericMotionEvent(event);
++        event.recycle();
++    }
++
++    private void tap() {
++        View root = mActivity.getWindow().getDecorView();
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        if (content == null) return;
++        int[] at = new int[2];
++        content.getLocationInWindow(at);
++        MotionEvent.PointerCoords coords = new MotionEvent.PointerCoords();
++        coords.x = mX + at[0];
++        coords.y = mY + at[1];
++        coords.pressure = 1;
++        coords.size = 1;
++        long down = SystemClock.uptimeMillis();
++        touch(down, MotionEvent.ACTION_DOWN, coords);
++        root.postDelayed(() -> touch(down, MotionEvent.ACTION_UP, coords), TAP_MS);
++    }
++
++    private void touch(long downTime, int action, MotionEvent.PointerCoords coords) {
++        MotionEvent event =
++                obtain(
++                        downTime,
++                        action,
++                        coords,
++                        MotionEvent.TOOL_TYPE_FINGER,
++                        InputDevice.SOURCE_TOUCHSCREEN);
++        mActivity.dispatchTouchEvent(event);
++        event.recycle();
++    }
++
++    private static MotionEvent obtain(
++            long downTime,
++            int action,
++            MotionEvent.PointerCoords coords,
++            int toolType,
++            int source) {
++        MotionEvent.PointerProperties properties = new MotionEvent.PointerProperties();
++        properties.id = 0;
++        properties.toolType = toolType;
++        return MotionEvent.obtain(
++                downTime,
++                SystemClock.uptimeMillis(),
++                action,
++                1,
++                new MotionEvent.PointerProperties[] {properties},
++                new MotionEvent.PointerCoords[] {coords},
++                0,
++                0,
++                1,
++                1,
++                0,
++                0,
++                source,
++                0);
++    }
++
++    /** The page's container when a web page, and nothing above it, has focus. */
++    private @Nullable View focusedPage(@Nullable Tab tab) {
++        View page = mActivity.findViewById(R.id.compositor_view_holder);
++        View focused = mActivity.getCurrentFocus();
++        View tabs = mActivity.findViewById(R.id.hub_pane_host);
++        if (tab == null || tab.isNativePage() || tab.getWebContents() == null) return null;
++        if (page == null || focused == null || (tabs != null && tabs.isShown())) return null;
++        return contains(page, focused) ? page : null;
++    }
++
++    private static boolean contains(View ancestor, View view) {
++        if (ancestor == view) return true;
++        for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
++            if (parent == ancestor) return true;
++        }
++        return false;
++    }
++
++    private static boolean isDirection(int key) {
++        return key == KeyEvent.KEYCODE_DPAD_UP
++                || key == KeyEvent.KEYCODE_DPAD_DOWN
++                || key == KeyEvent.KEYCODE_DPAD_LEFT
++                || key == KeyEvent.KEYCODE_DPAD_RIGHT;
++    }
++
++    private float density() {
++        return mActivity.getResources().getDisplayMetrics().density;
++    }
++
++    private static int[] positionIn(View ancestor, View view) {
++        int[] from = new int[2];
++        int[] to = new int[2];
++        ancestor.getLocationInWindow(from);
++        view.getLocationInWindow(to);
++        return new int[] {to[0] - from[0], to[1] - from[1]};
++    }
++
++    /** An arrow whose tip is its top left corner. */
++    private static final class CursorView extends View {
++        private static final int SIZE_DP = 28;
++
++        private final Path mArrow = new Path();
++        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
++        private final float mDensity;
++
++        CursorView(Context context) {
++            super(context);
++            mDensity = context.getResources().getDisplayMetrics().density;
++            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
++            setElevation(64 * mDensity);
++            setOutlineProvider(null);
++            float unit = mDensity * SIZE_DP / 24f;
++            float[][] points = {
++                {1, 1}, {1, 19}, {5.5f, 15}, {8.5f, 22}, {11.5f, 20.7f}, {8.5f, 14}, {14.5f, 14}
++            };
++            mArrow.moveTo(points[0][0] * unit, points[0][1] * unit);
++            for (int i = 1; i < points.length; i++) {
++                mArrow.lineTo(points[i][0] * unit, points[i][1] * unit);
++            }
++            mArrow.close();
++        }
++
++        int sizePx() {
++            return Math.round(SIZE_DP * mDensity);
++        }
++
++        @Override
++        protected void onDraw(Canvas canvas) {
++            mPaint.setStyle(Paint.Style.FILL);
++            mPaint.setColor(Color.WHITE);
++            canvas.drawPath(mArrow, mPaint);
++            mPaint.setStyle(Paint.Style.STROKE);
++            mPaint.setStrokeWidth(1.5f * mDensity);
++            mPaint.setColor(Color.BLACK);
++            canvas.drawPath(mArrow, mPaint);
++        }
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvFocus.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvFocus.java
+new file mode 100644
+index 0000000..59846ae
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvFocus.java
+@@ -0,0 +1,243 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.graphics.drawable.Drawable;
++import android.graphics.drawable.GradientDrawable;
++import android.graphics.drawable.InsetDrawable;
++import android.view.FocusFinder;
++import android.view.KeyEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.view.ViewParent;
++import android.view.ViewTreeObserver.OnGlobalFocusChangeListener;
++
++import org.chromium.base.DeviceInfo;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.components.browser_ui.styles.SemanticColorUtils;
++import org.chromium.components.browser_ui.widget.MenuOrKeyboardActionController;
++
++/** Bare: D-pad focus for Android TV, where a remote is the only input. */
++@NullMarked
++public final class BareTvFocus {
++    private static final int RING_WIDTH_DP = 3;
++    private static final int RING_RADIUS_DP = 28;
++    private static final int ADDRESS_BAR_INSET_DP = 7;
++
++    private BareTvFocus() {}
++
++    /**
++     * Moves focus between the page and the bars around it. The page lies under both bars, so
++     * Android's own search finds nothing above or below it.
++     */
++    public static boolean onKeyDown(Activity activity, @Nullable Tab tab, KeyEvent event) {
++        if (!DeviceInfo.isTV() || !event.hasNoModifiers()) return false;
++        View focused = activity.getCurrentFocus();
++        if (focused == null) return false;
++        int key = event.getKeyCode();
++        if (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT) {
++            return moveInsideTabCard(activity, focused, key)
++                    || moveInsideToolbar(activity, focused, key);
++        }
++        boolean up = key == KeyEvent.KEYCODE_DPAD_UP;
++        if (!up && key != KeyEvent.KEYCODE_DPAD_DOWN) return false;
++
++        View next = focused.focusSearch(up ? View.FOCUS_UP : View.FOCUS_DOWN);
++        if (next == focused) next = null;
++        View page = activity.findViewById(R.id.compositor_view_holder);
++        View topBar = activity.findViewById(R.id.control_container);
++        View bottomBar = activity.findViewById(R.id.bottom_app_bar_container);
++
++        if (contains(page, focused)) {
++            if (contains(page, next)) return false;
++            View tabs = activity.findViewById(R.id.hub_pane_host);
++            if (tabs != null && tabs.isShown()) return tabs.requestFocus();
++            View bar = up ? topBar : bottomBar;
++            if (bar == null || !bar.isShown()) return false;
++            if (up) {
++                View addressBar = setUpAddressBar(activity);
++                if (addressBar != null && addressBar.requestFocus()) return true;
++            }
++            return bar.requestFocus();
++        }
++
++        View bar = up ? bottomBar : topBar;
++        if (!contains(bar, focused) || contains(bar, next)) return false;
++        View content = tab == null ? null : tab.getView();
++        return content != null && content.isShown() && content.requestFocus();
++    }
++
++    /** A tab card spans its close button, so Android finds nothing beside it. */
++    private static boolean moveInsideTabCard(Activity activity, View focused, int key) {
++        View tabs = activity.findViewById(R.id.hub_pane_host);
++        if (focused == tabs || !contains(tabs, focused)) return false;
++        boolean rtl = focused.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
++        if ((key == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl) {
++            for (View button : focused.getFocusables(View.FOCUS_DOWN)) {
++                if (button != focused && button.isClickable()) return button.requestFocus();
++            }
++            return false;
++        }
++        for (ViewParent parent = focused.getParent();
++                parent instanceof View card && card != tabs;
++                parent = parent.getParent()) {
++            if (card.isFocusable() && card.isClickable()) return card.requestFocus();
++        }
++        return false;
++    }
++
++    /** The address bar spans the toolbar buttons, so Android finds nothing beside it. */
++    private static boolean moveInsideToolbar(Activity activity, View focused, int key) {
++        View topBar = activity.findViewById(R.id.control_container);
++        View buttons = activity.findViewById(R.id.toolbar_buttons);
++        if (buttons == null || !contains(topBar, focused)) return false;
++        View addressBar = setUpAddressBar(activity);
++        if (addressBar == null) return false;
++        boolean rtl = buttons.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
++        boolean toButtons = (key == KeyEvent.KEYCODE_DPAD_RIGHT) != rtl;
++        if (focused == addressBar && toButtons) return buttons.requestFocus(View.FOCUS_DOWN);
++        View next =
++                focused.focusSearch(
++                        key == KeyEvent.KEYCODE_DPAD_RIGHT ? View.FOCUS_RIGHT : View.FOCUS_LEFT);
++        if (contains(buttons, focused)) {
++            if (toButtons || (next != focused && contains(buttons, next))) return false;
++            return addressBar.requestFocus();
++        }
++        // The button on the other side finds a view inside the address bar, not the bar itself.
++        return !contains(addressBar, focused)
++                && contains(addressBar, next)
++                && addressBar.requestFocus();
++    }
++
++    /**
++     * Makes the address bar focusable, rings it, and opens it on the center key. Its pill is
++     * shorter than its view. Without a bottom toolbar it is not focusable.
++     */
++    private static @Nullable View setUpAddressBar(Activity activity) {
++        View addressBar = activity.findViewById(R.id.location_bar);
++        if (addressBar == null || !addressBar.isShown()) return null;
++        addressBar.setFocusable(true);
++        float density = addressBar.getResources().getDisplayMetrics().density;
++        int inset = Math.round(ADDRESS_BAR_INSET_DP * density);
++        addressBar.setOnFocusChangeListener(
++                (view, hasFocus) ->
++                        view.setForeground(
++                                hasFocus
++                                        ? new InsetDrawable(ringFor(view), 0, inset, 0, inset)
++                                        : null));
++        if (!(activity instanceof MenuOrKeyboardActionController controller)) return addressBar;
++        addressBar.setOnKeyListener(
++                (view, code, event) -> {
++                    if (code != KeyEvent.KEYCODE_DPAD_CENTER && code != KeyEvent.KEYCODE_ENTER) {
++                        return false;
++                    }
++                    if (event.getAction() == KeyEvent.ACTION_UP) {
++                        controller.onMenuOrKeyboardAction(R.id.focus_url_bar, false);
++                    }
++                    return true;
++                });
++        return addressBar;
++    }
++
++    /** Focuses the first control in {@code page}, or {@code fallback} when it has none. */
++    public static void focusFirstControl(View page, View fallback) {
++        if (!DeviceInfo.isTV()) return;
++        for (View view : page.getFocusables(View.FOCUS_DOWN)) {
++            if (view.isClickable() && view.requestFocus()) return;
++        }
++        fallback.requestFocus();
++    }
++
++    /**
++     * Keeps focus inside {@code overlay} while it covers the browser, and rings its focused
++     * control.
++     */
++    public static void keepFocusIn(View overlay) {
++        if (!DeviceInfo.isTV()) return;
++        overlay.addOnUnhandledKeyEventListener((view, event) -> moveInside(overlay, event));
++        OnGlobalFocusChangeListener listener =
++                new OnGlobalFocusChangeListener() {
++                    private @Nullable View mRinged;
++                    private @Nullable Drawable mForegroundWas;
++
++                    @Override
++                    public void onGlobalFocusChanged(@Nullable View was, @Nullable View now) {
++                        if (mRinged != null) mRinged.setForeground(mForegroundWas);
++                        boolean inside = contains(overlay, now);
++                        mRinged = inside && now != null && now.isClickable() ? now : null;
++                        if (mRinged != null) {
++                            mForegroundWas = mRinged.getForeground();
++                            mRinged.setForeground(ringFor(mRinged));
++                        }
++                        if (now != null && !inside) overlay.post(() -> bringBack(overlay, was));
++                    }
++                };
++        overlay.addOnAttachStateChangeListener(
++                new View.OnAttachStateChangeListener() {
++                    @Override
++                    public void onViewAttachedToWindow(View view) {}
++
++                    @Override
++                    public void onViewDetachedFromWindow(View view) {
++                        view.getViewTreeObserver().removeOnGlobalFocusChangeListener(listener);
++                    }
++                });
++        overlay.getViewTreeObserver().addOnGlobalFocusChangeListener(listener);
++        overlay.post(() -> bringBack(overlay, null));
++    }
++
++    /** Android's own search would also find the browser's controls behind the overlay. */
++    private static boolean moveInside(View overlay, KeyEvent event) {
++        int direction =
++                switch (event.getKeyCode()) {
++                    case KeyEvent.KEYCODE_DPAD_UP -> View.FOCUS_UP;
++                    case KeyEvent.KEYCODE_DPAD_DOWN -> View.FOCUS_DOWN;
++                    case KeyEvent.KEYCODE_DPAD_LEFT -> View.FOCUS_LEFT;
++                    case KeyEvent.KEYCODE_DPAD_RIGHT -> View.FOCUS_RIGHT;
++                    default -> 0;
++                };
++        View focused = overlay.findFocus();
++        if (direction == 0
++                || focused == null
++                || event.getAction() != KeyEvent.ACTION_DOWN
++                || !(overlay instanceof ViewGroup group)) {
++            return false;
++        }
++        View next = FocusFinder.getInstance().findNextFocus(group, focused, direction);
++        if (next != null) next.requestFocus(direction);
++        return true;
++    }
++
++    private static void bringBack(View overlay, @Nullable View was) {
++        if (!overlay.isShown() || overlay.hasFocus()) return;
++        if (was != null && contains(overlay, was) && was.isShown() && was.requestFocus()) return;
++        focusFirstControl(overlay, overlay);
++    }
++
++    private static Drawable ringFor(View view) {
++        float density = view.getResources().getDisplayMetrics().density;
++        float half = view.getHeight() / 2f;
++        boolean round = view.getWidth() == view.getHeight();
++        GradientDrawable ring = new GradientDrawable();
++        ring.setCornerRadius(round ? half : Math.min(half, RING_RADIUS_DP * density));
++        ring.setStroke(
++                Math.round(RING_WIDTH_DP * density),
++                SemanticColorUtils.getDefaultIconColor(view.getContext()));
++        return ring;
++    }
++
++    private static boolean contains(@Nullable View ancestor, @Nullable View view) {
++        if (ancestor == null || view == null) return false;
++        if (ancestor == view) return true;
++        for (ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
++            if (parent == ancestor) return true;
++        }
++        return false;
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpgradePagesOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpgradePagesOverlay.java
+index 1d2d3c7..1a49b48 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpgradePagesOverlay.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpgradePagesOverlay.java
+@@ -151,6 +151,7 @@ final class BareUpgradePagesOverlay {
+                     view.post(() -> view.setPadding(bars.left, bars.top, bars.right, bars.bottom));
+                 });
+         mRoot.addView(mOverlay);
++        BareTvFocus.keepFocusIn(mOverlay);
+ 
+         // When What's new was seen at an earlier start, this is the first screen, and the system
+         // splash would otherwise fade out over it.
+@@ -170,6 +171,9 @@ final class BareUpgradePagesOverlay {
+         View view = page == PAGE_CANVAS ? buildCanvasPage() : buildMenuPage();
+         @Nullable View old = mStage.getChildCount() > 0 ? mStage.getChildAt(0) : null;
+         mStage.addView(view);
++        // Bare: a TV remote has only a D-pad, so the page starts on its first control.
++        BareTvFocus.focusFirstControl(
++                view, mOverlay.findViewById(R.id.bare_upgrade_pages_continue));
+         if (old != null) {
+             if (!ValueAnimator.areAnimatorsEnabled()) {
+                 mStage.removeView(old);
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareVerticalTabsDrawer.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareVerticalTabsDrawer.java
+index f85fffe..fb4c40f 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareVerticalTabsDrawer.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareVerticalTabsDrawer.java
+@@ -60,6 +60,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
+ import androidx.recyclerview.widget.RecyclerView;
+ 
+ import org.chromium.base.Callback;
++import org.chromium.base.DeviceInfo;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+@@ -253,6 +254,7 @@ public final class BareVerticalTabsDrawer {
+         animateTo(1f, null);
+         Panel panel = mPanel;
+         if (panel != null) {
++            BareTvFocus.focusFirstControl(panel, panel);
+             panel.announceForAccessibility(
+                     mActivity.getString(org.chromium.chrome.R.string.bare_vtabs_title));
+         }
+@@ -505,6 +507,7 @@ public final class BareVerticalTabsDrawer {
+                 new FrameLayout.LayoutParams(
+                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+         mGlass = false;
++        BareTvFocus.keepFocusIn(root);
+ 
+         if (mActivity instanceof ComponentActivity componentActivity) {
+             mBackCallback =
+@@ -699,6 +702,8 @@ public final class BareVerticalTabsDrawer {
+      * Android 12 or newer, and the system allows blurring what is behind a window.
+      */
+     private boolean glassWanted() {
++        // Bare: the glass window cannot take focus, and a TV remote needs it.
++        if (DeviceInfo.isTV()) return false;
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false;
+         if (!ChromeSharedPreferences.getInstance()
+                 .readBoolean(ChromePreferenceKeys.BARE_GLASS, true)) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
+index 9496d3a..e6e2eee 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
+@@ -68,6 +68,7 @@ import com.google.android.material.materialswitch.MaterialSwitch;
+ 
+ import org.chromium.base.Callback;
+ import org.chromium.base.ContextUtils;
++import org.chromium.base.DeviceInfo;
+ import org.chromium.base.shared_preferences.SharedPreferencesManager;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+@@ -568,6 +569,7 @@ public class BareWelcomeOverlay {
+                     });
+ 
+             mRoot.addView(mOverlay);
++            BareTvFocus.keepFocusIn(mOverlay);
+             // The browser keeps adding views behind the welcome while it starts, so this runs on
+             // every layout until the welcome is gone rather than once.
+             hideBrowserBehind();
+@@ -861,6 +863,8 @@ public class BareWelcomeOverlay {
+             if (mPage == PAGE_ADAPTIVE) {
+                 BareAdaptiveIntro.setBarOnTop(page, mChoices.addressBarOnTop);
+             }
++            // Bare: a TV remote has only a D-pad, so each page starts on its first control.
++            BareTvFocus.focusFirstControl(page, mNext);
+         }
+ 
+         private void buildProgress() {
+@@ -1410,6 +1414,30 @@ public class BareWelcomeOverlay {
+             notifications.setOnClickListener(view -> askForNotifications());
+             mNotificationsRow = notifications;
+             refreshNotifications();
++            if (DeviceInfo.isTV()) addTvCursorRow((ViewGroup) notifications.getParent());
++        }
++
++        /** Not kept for Start: it is a remote's own setting, not a part of the choices. */
++        private void addTvCursorRow(ViewGroup group) {
++            View divider = new View(mActivity);
++            divider.setBackgroundColor(mActivity.getColor(R.color.bare_welcome_divider));
++            float density = mActivity.getResources().getDisplayMetrics().density;
++            LinearLayout.LayoutParams params =
++                    new LinearLayout.LayoutParams(
++                            ViewGroup.LayoutParams.MATCH_PARENT, Math.round(density));
++            params.setMarginStart(Math.round(56 * density));
++            group.addView(divider, params);
++            View row =
++                    mActivity
++                            .getLayoutInflater()
++                            .inflate(R.layout.bare_welcome_option_row, group, false);
++            setUpRow(
++                    row,
++                    R.drawable.bare_menu_tap,
++                    R.string.bare_tv_cursor_title,
++                    R.string.bare_tv_cursor_summary);
++            switchRow(row, BareTvCursor.isEnabled(), BareTvCursor::setEnabled);
++            group.addView(row);
+         }
+ 
+         /**
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
+index 2392265..d8293a6 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
+@@ -110,6 +110,7 @@ final class BareWhatsNewOverlay {
+                     view.post(() -> view.setPadding(bars.left, bars.top, bars.right, bars.bottom));
+                 });
+         root.addView(overlay);
++        BareTvFocus.keepFocusIn(overlay);
+ 
+         // The system splash would otherwise fade out over the screen; drop it at once.
+         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
+index 781ac43..5569d3e 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
+@@ -306,6 +306,10 @@ public class ProcessInitializationHandler {
+         DeviceUtils.updateDeviceSpecificUserAgentSwitch(ContextUtils.getApplicationContext());
+         UserAgentPresets.appendSwitches();
+         BareScrollThumb.hideNativeScrollbars();
++        // Bare: a TV remote has only a D-pad, so let it move focus between links and fields.
++        if (DeviceInfo.isTV()) {
++            CommandLine.getInstance().appendSwitch("enable-spatial-navigation");
++        }
+         // Web push subscriptions go through the distributor app the user chose, or through
+         // Google Play services if there is none.
+         InstanceIDWithSubtype.setTokenBroker(new BarePushSubscriber());
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+index 2342291..8b273a7 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+@@ -7,12 +7,14 @@ package org.chromium.chrome.browser.media.settings;
+ import android.content.Context;
+ import android.os.Bundle;
+ 
++import org.chromium.base.DeviceInfo;
+ import org.chromium.base.supplier.MonotonicObservableSupplier;
+ import org.chromium.base.supplier.ObservableSuppliers;
+ import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
++import org.chromium.chrome.browser.bare.BareTvCursor;
+ import org.chromium.chrome.browser.bare.player.BarePlayerSettings;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+@@ -35,6 +37,23 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+     private final SettableMonotonicObservableSupplier<String> mPageTitle =
+             ObservableSuppliers.createMonotonic();
+ 
++    // Added here, not in the XML, so that phones and the settings search never show it.
++    private void addTvCursorSwitch() {
++        ChromeSwitchPreference cursor = new ChromeSwitchPreference(getContext(), null);
++        cursor.setKey("bare_tv_cursor");
++        cursor.setPersistent(false);
++        cursor.setOrder(-1);
++        cursor.setTitle(R.string.bare_tv_cursor_title);
++        cursor.setSummary(R.string.bare_tv_cursor_summary);
++        cursor.setChecked(BareTvCursor.isEnabled());
++        cursor.setOnPreferenceChangeListener(
++                (preference, newValue) -> {
++                    BareTvCursor.setEnabled((boolean) newValue);
++                    return true;
++                });
++        getPreferenceScreen().addPreference(cursor);
++    }
++
+     @Override
+     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
+         mPageTitle.set(getTitle(getContext()));
+@@ -63,6 +82,8 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+                     return true;
+                 });
+ 
++        if (DeviceInfo.isTV()) addTvCursorSwitch();
++
+         ChromeSwitchPreference haptics = (ChromeSwitchPreference) findPreference(PREF_HAPTICS);
+         assert haptics != null;
+         haptics.setChecked(
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index 3ce36b0..7bc943f 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -572,6 +572,9 @@ public final class ChromePreferenceKeys {
+     /** Whether pressing a toolbar button ticks. On unless the user turned it off. */
+     public static final String BARE_HAPTICS = "Bare.Haptics";
+ 
++    /** Whether holding the center key of a TV remote shows a pointer. On unless turned off. */
++    public static final String BARE_TV_CURSOR = "Bare.Tv.Cursor";
++
+     /** Whether panels are frosted glass where the system allows it. On unless turned off. */
+     public static final String BARE_GLASS = "Bare.Glass";
+ 
+@@ -1572,6 +1575,7 @@ public final class ChromePreferenceKeys {
+                 BARE_INCOGNITO_FAILED_ATTEMPTS,
+                 BARE_INCOGNITO_QUIET_ENTRY,
+                 BARE_HAPTICS,
++                BARE_TV_CURSOR,
+                 BARE_GLASS,
+                 BARE_STARTUP_PROGRESS,
+                 BARE_SCROLL_HANDLE,
