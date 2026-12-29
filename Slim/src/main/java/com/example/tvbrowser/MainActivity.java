@@ -7,10 +7,6 @@ import android.webkit.CookieManager;
 import android.webkit.WebStorage;
 import android.webkit.WebViewDatabase;
 
-import androidx.webkit.Profile;
-import androidx.webkit.ProfileStore;
-import androidx.webkit.WebViewFeature;
-
 import com.example.tvbrowser.core.BrowserActivity;
 import com.example.tvbrowser.core.Downloads;
 import com.example.tvbrowser.core.Http;
@@ -49,7 +45,7 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
         return new WebTab(this, this, this, isPrivate);
     }
 
-    @Override protected int editionIcon() { return com.example.tvbrowser.core.R.drawable.ic_code; }
+    @Override protected String editionIcon() { return com.example.tvbrowser.core.Icon.CODE; }
     @Override protected String editionLabel() { return "Userscripts"; }
     @Override public void edition() { showScripts(); }
     @Override protected Downloads.Fetcher fetcher() { return null; }
@@ -75,17 +71,13 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
 
     /** Newer WebViews keep private tabs in a separate profile. Older ones just go without cookies. */
     private static boolean profiles() {
-        return WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE);
+        return Glue.hasProfiles();
     }
 
     @Override
     protected void onPrivateModeEnded() {
         CookieManager.getInstance().setAcceptCookie(true);
-        if (!profiles()) return;
-        Profile p = ProfileStore.getInstance().getProfile(WebTab.PRIVATE_PROFILE);
-        if (p == null) return;
-        p.getCookieManager().removeAllCookies(null);
-        p.getWebStorage().deleteAllData();
+        if (profiles()) Glue.clearProfile(WebTab.PRIVATE_PROFILE);
     }
 
     // ---- menu ----

@@ -22,9 +22,6 @@ import android.util.Base64;
 import android.util.Log;
 import android.webkit.MimeTypeMap;
 
-import androidx.core.content.ContextCompat;
-import androidx.core.content.FileProvider;
-
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -75,8 +72,9 @@ public final class Downloads {
         this.fetcher = fetcher;
         system = (DownloadManager) a.getSystemService(Context.DOWNLOAD_SERVICE);
         // The download service is another app, so the receiver has to be exported.
-        ContextCompat.registerReceiver(a, finished,
-                new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE), ContextCompat.RECEIVER_EXPORTED);
+        IntentFilter done = new IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE);
+        if (Build.VERSION.SDK_INT >= 33) a.registerReceiver(finished, done, Context.RECEIVER_EXPORTED);
+        else a.registerReceiver(finished, done);
     }
 
     void close() {
@@ -402,7 +400,7 @@ public final class Downloads {
                         Uri.parse("package:" + activity.getPackageName())));
                 return;
             }
-            Uri uri = FileProvider.getUriForFile(activity, activity.getPackageName() + ".fileprovider", f);
+            Uri uri = FileShare.address(activity, f);
             activity.startActivity(new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, mimeOf(d.name, null))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));

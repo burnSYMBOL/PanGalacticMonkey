@@ -30,12 +30,6 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
-import androidx.webkit.ScriptHandler;
-import androidx.webkit.UserAgentMetadata;
-import androidx.webkit.WebSettingsCompat;
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
-
 import com.example.tvbrowser.core.Http;
 import com.example.tvbrowser.core.Links;
 import com.example.tvbrowser.core.Panel;
@@ -71,7 +65,7 @@ final class WebTab extends Tab {
     private final Activity activity;
     private final Slim slim;
     private final float wheelStep;
-    final List<ScriptHandler> scriptHandlers = new ArrayList<>();
+    final List<Glue.Script> scriptHandlers = new ArrayList<>();
 
     private WebView web;
     private Bundle saved;
@@ -100,8 +94,8 @@ final class WebTab extends Tab {
     @SuppressLint("SetJavaScriptEnabled")
     private WebView createWebView() {
         WebView w = new Page();
-        if (isPrivate && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            WebViewCompat.setProfile(w, PRIVATE_PROFILE);
+        if (isPrivate && Glue.hasProfiles()) {
+            Glue.setProfile(w, PRIVATE_PROFILE);
         }
         w.setBackgroundColor(Color.WHITE);
         w.setVisibility(View.GONE);
@@ -159,7 +153,7 @@ final class WebTab extends Tab {
         }
     }
 
-    private ScriptHandler youtube, colors;
+    private Glue.Script youtube, colors;
     private float lastX, lastY;
     private long crashedAt;
     private boolean keepsCrashing;
@@ -253,8 +247,8 @@ final class WebTab extends Tab {
     @Override
     public String cookies(String address) {
         if (!isPrivate) return CookieManager.getInstance().getCookie(address);
-        return !gone() && WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
-                ? WebViewCompat.getProfile(web).getCookieManager().getCookie(address) : null;
+        return !gone() && Glue.hasProfiles()
+                ? Glue.cookies(web).getCookie(address) : null;
     }
 
     private void revive(boolean loadPage) {
@@ -305,39 +299,27 @@ final class WebTab extends Tab {
 
     /** What an app's WebView says when nobody changes it. */
     private void describeWebView() {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return;
+        if (!Glue.describes()) return;
         String full = UserAgents.chromeVersion(activity), major = full.substring(0, full.indexOf('.'));
-        List<UserAgentMetadata.BrandVersion> brands = new ArrayList<>();
-        brands.add(brand("Not:A-Brand", "99", "99.0.0.0"));
-        brands.add(brand("Chromium", major, full));
-        brands.add(brand("Android WebView", major, full));
-        WebSettingsCompat.setUserAgentMetadata(web.getSettings(), new UserAgentMetadata.Builder()
-                .setBrandVersionList(brands).setFullVersion(full).setPlatform("Android").setMobile(true).build());
+        Glue.describe(web.getSettings(), brands(major, full, "Android WebView", full), full, "Android", true);
     }
 
     /** Newer sites ask for the browser's name separately, so that answer has to match. */
     private void describeBrowser(Store.Look s, String chosen) {
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)) return;
+        if (!Glue.describes()) return;
         boolean silk = s.agent.equals(UserAgents.SILK), windows = s.agent.equals("chrome");
         if (chosen != null && !silk && !windows && !s.agent.equals("android")) {
-            WebSettingsCompat.setUserAgentMetadata(web.getSettings(), new UserAgentMetadata.Builder().build());
+            Glue.describe(web.getSettings(), null, null, null, true);
             return;
         }
         String full = UserAgents.chromeVersion(activity), major = full.substring(0, full.indexOf('.'));
-        List<UserAgentMetadata.BrandVersion> brands = new ArrayList<>();
-        brands.add(brand("Not:A-Brand", "99", "99.0.0.0"));
-        brands.add(brand("Chromium", major, full));
-        brands.add(silk ? brand("Amazon Silk", major, major + ".1.1") : brand("Google Chrome", major, full));
+        String[][] brands = silk ? brands(major, full, "Amazon Silk", major + ".1.1") : brands(major, full, "Google Chrome", full);
         boolean computer = windows || s.desktop && !s.agent.equals("android");
-        WebSettingsCompat.setUserAgentMetadata(web.getSettings(), new UserAgentMetadata.Builder()
-                .setBrandVersionList(brands).setFullVersion(full)
-                .setPlatform(windows ? "Windows" : computer ? "Linux" : "Android")
-                .setMobile(!silk && !computer).build());
+        Glue.describe(web.getSettings(), brands, full, windows ? "Windows" : computer ? "Linux" : "Android", !silk && !computer);
     }
 
-    private static UserAgentMetadata.BrandVersion brand(String name, String major, String full) {
-        return new UserAgentMetadata.BrandVersion.Builder()
-                .setBrand(name).setMajorVersion(major).setFullVersion(full).build();
+    private static String[][] brands(String major, String full, String name, String nameVersion) {
+        return new String[][]{{"Not:A-Brand", "99", "99.0.0.0"}, {"Chromium", major, full}, {name, major, nameVersion}};
     }
 
     /** The real engine version, without the marks that make sites refuse an embedded browser. */
@@ -399,8 +381,8 @@ final class WebTab extends Tab {
     /** WebView's own videos are right on the Fire TVs known so far, so here only the person turns this on. */
     private void attachColors(WebView w) {
         if (colors != null) colors.remove();
-        colors = slim.fixesVideoColors() && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-                ? WebViewCompat.addDocumentStartJavaScript(w, asset("colors/colors.js"), Collections.singleton("*")) : null;
+        colors = slim.fixesVideoColors() && Glue.startsScripts()
+                ? Glue.addScript(w, asset("colors/colors.js"), Collections.singleton("*")) : null;
     }
 
     private String asset(String name) {

@@ -1,0 +1,349 @@
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.*;
+
+/**
+ * Packs the files in an app again, as small as the usual zip format allows, and changes nothing in them.
+ * Ordinary tools stop at a good match for each repeated piece of text; this looks for the cheapest way through the
+ * whole file, over and over, the way Google's Zopfli does. Every file is unpacked and compared before it is written.
+ *
+ * Usage: java tools/Squeeze.java unsigned.apk smaller.apk   (then zipalign and sign it)
+ */
+final class Squeeze {
+    static final int[] LEN_BASE = new int[29], LEN_BITS = new int[29], DIST_BASE = new int[30], DIST_BITS = new int[30];
+    static final int[] LEN_SYM = new int[259], DIST_SYM = new int[32769];
+    static final int[] ORDER = {16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15};
+
+    static {
+        for (int i = 0, b = 3; i < 28; i++) { LEN_BITS[i] = i < 8 ? 0 : i / 4 - 1; LEN_BASE[i] = b; b += 1 << LEN_BITS[i]; }
+        LEN_BASE[28] = 258;
+        for (int i = 0, b = 1; i < 30; i++) { DIST_BITS[i] = i < 4 ? 0 : i / 2 - 1; DIST_BASE[i] = b; b += 1 << DIST_BITS[i]; }
+        for (int i = 0; i < 29; i++) for (int l = LEN_BASE[i]; l < 259; l++) LEN_SYM[l] = i;
+        for (int i = 0; i < 30; i++) for (int d = DIST_BASE[i]; d <= 32768; d++) DIST_SYM[d] = i;
+    }
+
+    // ---- writing bits ----
+
+    static final class Bits {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream();
+        long hold; int n;
+        void put(int v, int bits) {
+            hold |= (long) v << n;
+            for (n += bits; n >= 8; n -= 8) { out.write((int) hold); hold >>>= 8; }
+        }
+        void code(int code, int bits) { put(Integer.reverse(code) >>> 32 - bits, bits); }
+        byte[] done() { if (n > 0) out.write((int) hold); return out.toByteArray(); }
+    }
+
+    /** The best lengths of codes that stay within a limit (the package-merge method). */
+    static int[] lengths(int[] freq, int limit) {
+        int[] len = new int[freq.length];
+        List<Integer> syms = new ArrayList<>();
+        for (int i = 0; i < freq.length; i++) if (freq[i] > 0) syms.add(i);
+        if (syms.isEmpty()) return len;
+        if (syms.size() == 1) { len[syms.get(0)] = 1; return len; }
+        syms.sort(Comparator.comparingInt(i -> freq[i]));
+        class Pack { long w; int sym = -1; Pack a, b; }
+        List<Pack> last = new ArrayList<>();
+        for (int level = 0; level < limit; level++) {
+            List<Pack> now = new ArrayList<>();
+            for (int s : syms) { Pack p = new Pack(); p.w = freq[s]; p.sym = s; now.add(p); }
+            for (int i = 0; i + 1 < last.size(); i += 2) { Pack p = new Pack(); p.a = last.get(i); p.b = last.get(i + 1); p.w = p.a.w + p.b.w; now.add(p); }
+            now.sort(Comparator.comparingLong(p -> p.w));
+            last = now;
+        }
+        Deque<Pack> todo = new ArrayDeque<>(last.subList(0, 2 * syms.size() - 2));
+        while (!todo.isEmpty()) { Pack p = todo.pop(); if (p.sym >= 0) len[p.sym]++; else { todo.push(p.a); todo.push(p.b); } }
+        return len;
+    }
+
+    static int[] codes(int[] len) {
+        int[] code = new int[len.length];
+        for (int l = 1, c = 0; l < 16; l++, c <<= 1) for (int i = 0; i < len.length; i++) if (len[i] == l) code[i] = c++;
+        return code;
+    }
+
+    /** The table of code lengths at the start of a block. Returns its size; writes it when there is somewhere to. */
+    static int table(int[] ll, int[] dl, Bits to) {
+        int best = Integer.MAX_VALUE, bestWay = 0;
+        for (int way = 0; way < 8; way++) { int s = table(ll, dl, null, way); if (s < best) { best = s; bestWay = way; } }
+        if (to != null) table(ll, dl, to, bestWay);
+        return best;
+    }
+
+    static int table(int[] ll, int[] dl, Bits to, int way) {
+        int nl = 286, nd = 30;
+        while (nl > 257 && ll[nl - 1] == 0) nl--;
+        while (nd > 1 && dl[nd - 1] == 0) nd--;
+        int[] all = new int[nl + nd];
+        System.arraycopy(ll, 0, all, 0, nl);
+        System.arraycopy(dl, 0, all, nl, nd);
+        List<int[]> runs = new ArrayList<>();
+        for (int i = 0; i < all.length; ) {
+            int v = all[i], n = 1;
+            while (i + n < all.length && all[i + n] == v) n++;
+            i += n;
+            if (v == 0) {
+                while (n >= 11 && (way & 1) == 0) { int k = Math.min(n, 138); runs.add(new int[]{18, k - 11, 7}); n -= k; }
+                while (n >= 3 && (way & 2) == 0) { int k = Math.min(n, 10); runs.add(new int[]{17, k - 3, 3}); n -= k; }
+            } else if (n >= 4 && (way & 4) == 0) {
+                runs.add(new int[]{v, 0, 0});
+                n--;
+                while (n >= 3) { int k = Math.min(n, 6); if (n - k > 0 && n - k < 3 && n >= 6) k = Math.max(3, n - 3); runs.add(new int[]{16, k - 3, 2}); n -= k; }
+            }
+            while (n-- > 0) runs.add(new int[]{v, 0, 0});
+        }
+        int[] f = new int[19];
+        for (int[] r : runs) f[r[0]]++;
+        int[] cl = lengths(f, 7), cc = codes(cl);
+        int nc = 19;
+        while (nc > 4 && cl[ORDER[nc - 1]] == 0) nc--;
+        int size = 14 + 3 * nc;
+        for (int[] r : runs) size += cl[r[0]] + r[2];
+        if (to != null) {
+            to.put(nl - 257, 5); to.put(nd - 1, 5); to.put(nc - 4, 4);
+            for (int i = 0; i < nc; i++) to.put(cl[ORDER[i]], 3);
+            for (int[] r : runs) { to.code(cc[r[0]], cl[r[0]]); if (r[2] > 0) to.put(r[1], r[2]); }
+        }
+        return size;
+    }
+
+    // ---- choosing what to repeat ----
+
+    final byte[] d;
+    /** For every place, pairs of length and distance: the nearest match for each length worth knowing. */
+    final int[][] found;
+
+    Squeeze(byte[] data) {
+        d = data;
+        found = new int[d.length][];
+        int[] head = new int[1 << 16], prev = new int[d.length];
+        Arrays.fill(head, -1);
+        int[] buf = new int[600];
+        for (int i = 0; i < d.length; i++) {
+            int n = 0;
+            if (i + 2 < d.length) {
+                int h = ((d[i] & 255) << 8 ^ (d[i + 1] & 255) << 4 ^ (d[i + 2] & 255) * 0x9E5) & 0xFFFF, best = 2;
+                int max = Math.min(258, d.length - i);
+                for (int j = head[h]; j >= 0 && i - j <= 32768 && best < max; j = prev[j]) {
+                    if (d[j + best] != d[i + best]) continue;
+                    int l = 0;
+                    while (l < max && d[j + l] == d[i + l]) l++;
+                    if (l > best) { best = l; buf[n++] = l; buf[n++] = i - j; }
+                }
+                prev[i] = head[h];
+                head[h] = i;
+            }
+            found[i] = Arrays.copyOf(buf, n);
+        }
+    }
+
+    /** The cheapest way from one place to another, by these prices. Gives lengths (1 for a plain byte) and distances. */
+    int[][] path(int from, int to, double[] lp, double[] dp) {
+        int n = to - from;
+        double[] cost = new double[n + 1];
+        int[] len = new int[n + 1], dist = new int[n + 1];
+        Arrays.fill(cost, 1e30);
+        cost[0] = 0;
+        double[] lc = new double[259];
+        for (int l = 3; l < 259; l++) lc[l] = lp[257 + LEN_SYM[l]] + LEN_BITS[LEN_SYM[l]];
+        for (int i = 0; i < n; i++) {
+            double c = cost[i] + lp[d[from + i] & 255];
+            if (c < cost[i + 1]) { cost[i + 1] = c; len[i + 1] = 1; dist[i + 1] = 0; }
+            int l = 3;
+            int[] m = found[from + i];
+            for (int k = 0; k < m.length; k += 2) {
+                int q = m[k + 1], s = DIST_SYM[q];
+                double base = cost[i] + dp[s] + DIST_BITS[s];
+                for (int top = Math.min(m[k], n - i); l <= top; l++) {
+                    double e = base + lc[l];
+                    if (e < cost[i + l]) { cost[i + l] = e; len[i + l] = l; dist[i + l] = q; }
+                }
+            }
+        }
+        int count = 0;
+        for (int i = n; i > 0; i -= len[i]) count++;
+        int[][] steps = new int[2][count];
+        for (int i = n; i > 0; i -= len[i]) { steps[0][--count] = len[i]; steps[1][count] = dist[i]; }
+        return steps;
+    }
+
+    static final class Block { int from, to; int[][] steps; int[] ll, dl; long size; }
+
+    int[][] count(int from, int[][] steps) {
+        int[] lf = new int[286], df = new int[30];
+        lf[256] = 1;
+        for (int i = 0, p = from; i < steps[0].length; p += steps[0][i++]) {
+            if (steps[1][i] == 0) lf[d[p] & 255]++;
+            else { lf[257 + LEN_SYM[steps[0][i]]]++; df[DIST_SYM[steps[1][i]]]++; }
+        }
+        return new int[][]{lf, df};
+    }
+
+    Block measure(int from, int to, int[][] steps) {
+        Block b = new Block();
+        b.from = from; b.to = to; b.steps = steps;
+        int[][] f = count(from, steps);
+        b.ll = lengths(f[0], 15); b.dl = lengths(f[1], 15);
+        // Some old unpackers want at least two distances.
+        int used = 0;
+        for (int l : b.dl) if (l > 0) used++;
+        for (int i = 0; used < 2; i++) if (b.dl[i] == 0) { b.dl[i] = 1; used++; }
+        b.size = 3 + table(b.ll, b.dl, null);
+        for (int i = 0; i < 286; i++) b.size += (long) f[0][i] * (b.ll[i] + (i > 256 ? LEN_BITS[i - 257] : 0));
+        for (int i = 0; i < 30; i++) b.size += (long) f[1][i] * (b.dl[i] + DIST_BITS[i]);
+        return b;
+    }
+
+    static double[] prices(int[] f, Random r) {
+        double sum = 0;
+        double[] p = new double[f.length];
+        int[] g = f.clone();
+        if (r != null) for (int i = 0; i < g.length; i++) if (r.nextInt(3) == 0) g[i] = f[r.nextInt(f.length)];
+        for (int x : g) sum += x;
+        for (int i = 0; i < p.length; i++) p[i] = Math.log((sum + 1) / Math.max(g[i], .6)) / Math.log(2);
+        return p;
+    }
+
+    /** Finds a way, sees what the codes for it cost, and looks again with those prices until it stops getting better. */
+    Block optimise(int from, int to, int rounds) {
+        double[] lp = new double[286], dp = new double[30];
+        Arrays.fill(lp, 8.5);
+        for (int i = 257; i < 286; i++) lp[i] = 7;
+        Arrays.fill(dp, 5);
+        Block best = null;
+        Random r = new Random(1);
+        long before = 0;
+        double[] lastL = null, lastD = null;
+        boolean shaken = false;
+        for (int i = 0; i < rounds; i++) {
+            Block b = measure(from, to, path(from, to, lp, dp));
+            if (best == null || b.size < best.size) best = b;
+            int[][] f = count(from, b.steps);
+            boolean stuck = b.size == before;
+            if (stuck) { f = count(from, best.steps); shaken = true; }
+            lp = prices(f[0], stuck ? r : null);
+            dp = prices(f[1], stuck ? r : null);
+            if (shaken && !stuck && lastL != null) {
+                for (int k = 0; k < 286; k++) lp[k] = (lp[k] + lastL[k]) / 2;
+                for (int k = 0; k < 30; k++) dp[k] = (dp[k] + lastD[k]) / 2;
+            }
+            lastL = lp; lastD = dp;
+            before = b.size;
+        }
+        return best;
+    }
+
+    byte[] pack(int rounds) {
+        // Cut into many pieces, then join neighbours for as long as that saves room.
+        int piece = Math.max(1024, d.length / 48);
+        List<Block> blocks = new ArrayList<>();
+        for (int i = 0; i < d.length; i += piece) blocks.add(optimise(i, Math.min(d.length, i + piece), 4));
+        while (blocks.size() > 1) {
+            Block[] joined = new Block[blocks.size() - 1];
+            java.util.stream.IntStream.range(0, joined.length).parallel().forEach(i -> joined[i] = join(blocks.get(i), blocks.get(i + 1)));
+            int at = -1;
+            long most = 0;
+            for (int i = 0; i < joined.length; i++) {
+                long saved = blocks.get(i).size + blocks.get(i + 1).size - joined[i].size;
+                if (saved > most) { most = saved; at = i; }
+            }
+            if (at < 0) break;
+            blocks.set(at, joined[at]);
+            blocks.remove(at + 1);
+        }
+        Block[] done = blocks.parallelStream().map(b -> { Block x = optimise(b.from, b.to, rounds); return x.size < b.size ? x : b; }).toArray(Block[]::new);
+        Bits out = new Bits();
+        for (int i = 0; i < done.length; i++) {
+            Block b = done[i];
+            out.put(i == done.length - 1 ? 1 : 0, 1);
+            out.put(2, 2);
+            table(b.ll, b.dl, out);
+            int[] lc = codes(b.ll), dc = codes(b.dl);
+            for (int k = 0, p = b.from; k < b.steps[0].length; p += b.steps[0][k++]) {
+                int l = b.steps[0][k], q = b.steps[1][k];
+                if (q == 0) { out.code(lc[d[p] & 255], b.ll[d[p] & 255]); continue; }
+                int s = LEN_SYM[l], t = DIST_SYM[q];
+                out.code(lc[257 + s], b.ll[257 + s]);
+                if (LEN_BITS[s] > 0) out.put(l - LEN_BASE[s], LEN_BITS[s]);
+                out.code(dc[t], b.dl[t]);
+                if (DIST_BITS[t] > 0) out.put(q - DIST_BASE[t], DIST_BITS[t]);
+            }
+            out.code(lc[256], b.ll[256]);
+        }
+        return out.done();
+    }
+
+    Block join(Block a, Block b) {
+        int[][] s = new int[2][];
+        for (int i = 0; i < 2; i++) {
+            s[i] = Arrays.copyOf(a.steps[i], a.steps[i].length + b.steps[i].length);
+            System.arraycopy(b.steps[i], 0, s[i], a.steps[i].length, b.steps[i].length);
+        }
+        return measure(a.from, b.to, s);
+    }
+
+    static byte[] unpack(byte[] packed, int size) throws Exception {
+        Inflater i = new Inflater(true);
+        i.setInput(packed);
+        byte[] out = new byte[size + 1];
+        int n = 0, k;
+        while ((k = i.inflate(out, n, out.length - n)) > 0) n += k;
+        if (!i.finished()) throw new IOException("not complete");
+        i.end();
+        return Arrays.copyOf(out, n);
+    }
+
+    public static void main(String[] a) throws Exception {
+        long before = 0, after = 0;
+        try (ZipFile in = new ZipFile(a[0]); RandomAccessFile out = new RandomAccessFile(a[1], "rw")) {
+            out.setLength(0);
+            ByteArrayOutputStream index = new ByteArrayOutputStream();
+            int count = 0;
+            for (ZipEntry e : Collections.list(in.entries())) {
+                byte[] d = in.getInputStream(e).readAllBytes(), packed = d;
+                int method = 0;
+                if (e.getMethod() == ZipEntry.DEFLATED && d.length > 0) {
+                    byte[] p = new Squeeze(d).pack(d.length > 1 << 20 ? 15 : 60);
+                    if (!Arrays.equals(unpack(p, d.length), d)) throw new IOException("wrong: " + e.getName());
+                    Deflater z = new Deflater(9, true);
+                    z.setInput(d); z.finish();
+                    byte[] usual = new byte[d.length + 100];
+                    int n = z.deflate(usual);
+                    if (n < p.length) p = Arrays.copyOf(usual, n);
+                    if (p.length < d.length) { packed = p; method = 8; }
+                }
+                before += e.getCompressedSize();
+                after += packed.length;
+                byte[] name = e.getName().getBytes("UTF-8");
+                int at = (int) out.getFilePointer();
+                // The date of all files in an app is 1 January 1981, as the Android tools write it.
+                byte[] same = le(new int[]{20, 2048, method, 0x0821, 0x0221}, (int) e.getCrc(), packed.length, d.length, name.length, 0);
+                out.write(new byte[]{'P', 'K', 3, 4});
+                out.write(same);
+                out.write(name);
+                out.write(packed);
+                index.write(new byte[]{'P', 'K', 1, 2, 20, 0});
+                index.write(same);
+                index.write(new byte[10]);
+                index.write(new byte[]{(byte) at, (byte) (at >> 8), (byte) (at >> 16), (byte) (at >> 24)});
+                index.write(name);
+                count++;
+            }
+            int at = (int) out.getFilePointer(), n = index.size();
+            out.write(index.toByteArray());
+            out.write(new byte[]{'P', 'K', 5, 6, 0, 0, 0, 0, (byte) count, (byte) (count >> 8), (byte) count, (byte) (count >> 8),
+                    (byte) n, (byte) (n >> 8), (byte) (n >> 16), (byte) (n >> 24), (byte) at, (byte) (at >> 8), (byte) (at >> 16), (byte) (at >> 24), 0, 0});
+        }
+        System.out.println("Files packed from " + before + " to " + after + " bytes");
+    }
+
+    static byte[] le(int[] shorts, int crc, int packed, int size, int name, int extra) {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        for (int s : shorts) { b.write(s); b.write(s >> 8); }
+        for (int v : new int[]{crc, packed, size}) for (int i = 0; i < 32; i += 8) b.write(v >> i);
+        for (int v : new int[]{name, extra}) { b.write(v); b.write(v >> 8); }
+        return b.toByteArray();
+    }
+}

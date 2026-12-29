@@ -9,3 +9,23 @@ ext {
     // -PmonkeyVersion=2.0.0 makes a test build that sees the newest release as an update.
     monkeyVersionName = findProperty('monkeyVersion') ?: '2.3.0'
 }
+
+// The page scripts lose their comments and indentation on the way into the apps. Nothing else in them changes.
+subprojects {
+    plugins.withType(com.android.build.gradle.api.AndroidBasePlugin).configureEach {
+        def out = layout.buildDirectory.dir('assets')
+        def slimmer = tasks.register('slimAssets', Sync) {
+            from 'src/main/assets'
+            into out
+            filteringCharset = 'UTF-8'
+            filesMatching(['**/*.js', '**/*.html']) {
+                filter { line ->
+                    def t = line.trim()
+                    t.isEmpty() || t.startsWith('//') || t.startsWith('/*') && t.endsWith('*/') ? null : t
+                }
+            }
+        }
+        android.sourceSets.main.assets.srcDirs = [out]
+        tasks.named('preBuild') { dependsOn slimmer }
+    }
+}

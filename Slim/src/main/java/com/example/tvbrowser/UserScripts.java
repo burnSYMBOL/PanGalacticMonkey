@@ -13,10 +13,6 @@ import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
 
-import androidx.webkit.ScriptHandler;
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
-
 import com.example.tvbrowser.core.Http;
 import com.example.tvbrowser.core.Ui;
 
@@ -208,22 +204,18 @@ final class UserScripts {
 
     // ---- running ----
 
-    private static boolean atStartSupported() {
-        return WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT);
-    }
-
     /** Called for every new page view, and again after the list of scripts changed. */
     @SuppressLint({"JavascriptInterface", "AddJavascriptInterface"})
-    void attach(WebView w, List<ScriptHandler> handlers) {
-        for (ScriptHandler h : handlers) h.remove();
+    void attach(WebView w, List<Glue.Script> handlers) {
+        for (Glue.Script h : handlers) h.remove();
         handlers.clear();
         w.removeJavascriptInterface(BRIDGE);
         boolean any = false;
         for (Script s : scripts) {
             if (!s.enabled) continue;
             any = true;
-            if (atStartSupported()) {
-                handlers.add(WebViewCompat.addDocumentStartJavaScript(w, wrap(s), Collections.singleton("*")));
+            if (Glue.startsScripts()) {
+                handlers.add(Glue.addScript(w, wrap(s), Collections.singleton("*")));
             }
         }
         if (any) w.addJavascriptInterface(new Bridge(w), BRIDGE);
@@ -231,11 +223,11 @@ final class UserScripts {
 
     /** Older WebViews can't run scripts at the start of a page, so they get them as early as possible. */
     void pageStarted(WebView w) {
-        if (!atStartSupported()) for (Script s : scripts) if (s.enabled && s.atStart) w.evaluateJavascript(wrap(s), null);
+        if (!Glue.startsScripts()) for (Script s : scripts) if (s.enabled && s.atStart) w.evaluateJavascript(wrap(s), null);
     }
 
     void pageFinished(WebView w, String url) {
-        if (!atStartSupported()) for (Script s : scripts) if (s.enabled && !s.atStart) w.evaluateJavascript(wrap(s), null);
+        if (!Glue.startsScripts()) for (Script s : scripts) if (s.enabled && !s.atStart) w.evaluateJavascript(wrap(s), null);
     }
 
     private String wrap(Script s) {

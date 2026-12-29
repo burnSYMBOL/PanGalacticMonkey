@@ -5,12 +5,6 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
-import com.google.zxing.BarcodeFormat;
-import com.google.zxing.EncodeHintType;
-import com.google.zxing.WriterException;
-import com.google.zxing.common.BitMatrix;
-import com.google.zxing.qrcode.QRCodeWriter;
-
 import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -84,16 +78,16 @@ final class Phone {
     }
 
     static Bitmap picture(String text, int size) {
-        try {
-            BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, size, size,
-                    Collections.singletonMap(EncodeHintType.MARGIN, 2));
-            int w = m.getWidth(), h = m.getHeight();
-            int[] dots = new int[w * h];
-            for (int i = 0; i < dots.length; i++) dots[i] = m.get(i % w, i / w) ? 0xFF000000 : 0xFFFFFFFF;
-            return Bitmap.createBitmap(dots, w, h, Bitmap.Config.RGB_565);
-        } catch (WriterException e) {
-            throw new IllegalArgumentException(e);
+        boolean[][] code = Qr.encode(text);
+        int border = 2, all = code.length + 2 * border, dot = Math.max(1, size / all), left = Math.max(0, (size - code.length * dot) / 2);
+        int side = Math.max(size, all);
+        int[] dots = new int[side * side];
+        for (int i = 0; i < dots.length; i++) {
+            int r = (i / side - left) / dot, c = (i % side - left) / dot;
+            boolean in = i / side >= left && i % side >= left && r < code.length && c < code.length;
+            dots[i] = in && code[r][c] ? 0xFF000000 : 0xFFFFFFFF;
         }
+        return Bitmap.createBitmap(dots, side, side, Bitmap.Config.RGB_565);
     }
 
     boolean start() {

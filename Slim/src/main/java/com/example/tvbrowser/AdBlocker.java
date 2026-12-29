@@ -10,10 +10,6 @@ import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 
-import androidx.webkit.ScriptHandler;
-import androidx.webkit.WebViewCompat;
-import androidx.webkit.WebViewFeature;
-
 import com.example.tvbrowser.core.Http;
 import com.example.tvbrowser.core.Urls;
 
@@ -239,17 +235,17 @@ final class AdBlocker {
             "www.youtube-nocookie.com", "www.youtubekids.com"};
 
     /** Puts youtube.js into YouTube's pages, unless adverts are allowed there. */
-    ScriptHandler attach(WebView w, ScriptHandler old) {
+    Glue.Script attach(WebView w, Glue.Script old) {
         if (old != null) old.remove();
-        if (!WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return null;
+        if (!Glue.startsScripts()) return null;
         Set<String> pages = new HashSet<>();
         for (String host : YOUTUBE) if (cleansYoutube(host)) pages.add("https://" + host);
-        return pages.isEmpty() ? null : WebViewCompat.addDocumentStartJavaScript(w, youtube(), pages);
+        return pages.isEmpty() ? null : Glue.addScript(w, youtube(), pages);
     }
 
     /** Older WebViews can't run scripts at the start of a page, so they get it as early as possible. */
     void pageStarted(WebView w, String host) {
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) return;
+        if (Glue.startsScripts()) return;
         for (String h : YOUTUBE) if (h.equals(host) && cleansYoutube(h)) w.evaluateJavascript(youtube(), null);
     }
 

@@ -20,26 +20,26 @@ final class TopBar extends LinearLayout {
         void edition(); void cursorMode(); void tabs(); void menu();
     }
 
-    TopBar(Context c, Actions a, int editionIcon, String editionLabel) {
+    TopBar(Context c, Actions a, String editionIcon, String editionLabel) {
         super(c);
         setGravity(Gravity.CENTER_VERTICAL);
         int p = Ui.dp(c, 6);
         setPadding(p, p, p, p);
-        icon(R.drawable.ic_home, "Home", a::home);
+        icon(Icon.HOME, "Home", a::home);
         address = text("", a::address);
         address.setGravity(Gravity.CENTER_VERTICAL);
         address.setHint("Search or enter address");
         address.setEllipsize(TextUtils.TruncateAt.END);
         ((LayoutParams) address.getLayoutParams()).width = 0;
         ((LayoutParams) address.getLayoutParams()).weight = 1;
-        star = icon(R.drawable.ic_star_outline, "Bookmark this page", a::star);
-        icon(R.drawable.ic_back, "Back", a::back);
-        icon(R.drawable.ic_forward, "Forward", a::forward);
-        reload = icon(R.drawable.ic_reload, "Reload", a::reload);
+        star = icon(Icon.STAR_OUTLINE, "Bookmark this page", a::star);
+        icon(Icon.BACK, "Back", a::back);
+        icon(Icon.FORWARD, "Forward", a::forward);
+        reload = icon(Icon.RELOAD, "Reload", a::reload);
         icon(editionIcon, editionLabel, a::edition);
         cursor = text("Cursor: ON", a::cursorMode);
         tabs = text("Tabs (1)", a::tabs);
-        icon(R.drawable.ic_menu, "Menu", a::menu);
+        icon(Icon.MENU, "Menu", a::menu);
         paint();
     }
 
@@ -58,9 +58,9 @@ final class TopBar extends LinearLayout {
         address.setHintTextColor(Ui.faint);
     }
 
-    private ImageButton icon(int res, String label, Runnable r) {
+    private ImageButton icon(String outline, String label, Runnable r) {
         ImageButton b = new ImageButton(getContext());
-        b.setImageResource(res);
+        b.setImageDrawable(Icon.of(getContext(), outline));
         b.setContentDescription(label);
         b.setPadding(0, 0, 0, 0);
         add(b, Ui.dp(getContext(), 44), r);

@@ -124,7 +124,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     // ---- extensions ----
 
-    @Override protected int editionIcon() { return com.example.tvbrowser.core.R.drawable.ic_extension; }
+    @Override protected String editionIcon() { return com.example.tvbrowser.core.Icon.EXTENSION; }
     @Override protected String editionLabel() { return "Extensions"; }
     @Override public void edition() { extensions.show(); }
 

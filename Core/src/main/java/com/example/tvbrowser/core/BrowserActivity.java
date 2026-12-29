@@ -21,12 +21,6 @@ import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.FrameLayout;
 
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-import androidx.core.view.WindowInsetsControllerCompat;
-
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -72,7 +66,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     // ---- what each edition provides ----
 
     protected abstract Tab createTab(boolean isPrivate);
-    protected abstract int editionIcon();
+    protected abstract String editionIcon();
     protected abstract String editionLabel();
     protected abstract void addEditionMenu(List<Panel.Row> rows);
     protected abstract Downloads.Fetcher fetcher();
@@ -122,18 +116,12 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         remote = new Remote(cursor, this, store);
         setContentView(root);
 
-        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
-            Insets i = in.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
-            v.setPadding(i.left, i.top, i.right, i.bottom);
-            boolean up = in.isVisible(WindowInsetsCompat.Type.ime());
-            if (up != keyboardUp) {
-                keyboardUp = up;
-                remote.stop();
-                if (up) remote.hide();
-                else remote.wake();
-            }
-            return WindowInsetsCompat.CONSUMED;
+        Edges.fit(getWindow(), root, up -> {
+            if (up == keyboardUp) return;
+            keyboardUp = up;
+            remote.stop();
+            if (up) remote.hide();
+            else remote.wake();
         });
         stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> remote.setBounds(r - l, b - t));
         showCursorMode();
@@ -359,7 +347,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (t != tab) return;
         String shown = t.atStart ? "" : t.url;
         bar.address.setText(t.isPrivate ? "[Private] " + shown : shown);
-        bar.star.setImageResource(!t.atStart && store.bookmark(t.url) != null ? R.drawable.ic_star : R.drawable.ic_star_outline);
+        bar.star.setImageDrawable(Icon.of(this, !t.atStart && store.bookmark(t.url) != null ? Icon.STAR : Icon.STAR_OUTLINE));
     }
 
     @Override
@@ -371,7 +359,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         progress.setScaleX(Math.max(5, percent) / 100f);
         if (loading != (bar.reload.getTag() != null)) {
             bar.reload.setTag(loading ? "loading" : null);
-            bar.reload.setImageResource(loading ? R.drawable.ic_stop : R.drawable.ic_reload);
+            bar.reload.setImageDrawable(Icon.of(this, loading ? Icon.STOP : Icon.RELOAD));
         }
     }
 
@@ -394,14 +382,11 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     public void onFullscreen(Tab t, boolean on) {
         fullscreen = on;
         remote.stop();
-        WindowInsetsControllerCompat c = WindowCompat.getInsetsController(getWindow(), root);
-        c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        Edges.hideBars(getWindow(), on);
         if (on) {
-            c.hide(WindowInsetsCompat.Type.systemBars());
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             remote.hide();
         } else {
-            c.show(WindowInsetsCompat.Type.systemBars());
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             remote.wake();
         }

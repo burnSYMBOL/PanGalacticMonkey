@@ -34,13 +34,9 @@
         android:usesCleartextTraffic="true">
 
         <provider
-            android:name="androidx.core.content.FileProvider"
+            android:name="com.example.tvbrowser.core.FileShare"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
+            android:grantUriPermissions="true" />
     </application>
 </manifest>

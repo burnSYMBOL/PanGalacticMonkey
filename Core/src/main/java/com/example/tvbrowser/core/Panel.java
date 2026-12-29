@@ -24,11 +24,6 @@ import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.TextView;
 
-import androidx.core.graphics.Insets;
-import androidx.core.view.ViewCompat;
-import androidx.core.view.WindowCompat;
-import androidx.core.view.WindowInsetsCompat;
-
 import java.util.ArrayList;
 import java.util.List;
 
@@ -211,12 +206,7 @@ public final class Panel extends Dialog {
 
         Window w = getWindow();
         w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
-        WindowCompat.setDecorFitsSystemWindows(w, false);
-        ViewCompat.setOnApplyWindowInsetsListener(root, (v, in) -> {
-            Insets i = in.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
-            v.setPadding(i.left, i.top, i.right, i.bottom);
-            return WindowInsetsCompat.CONSUMED;
-        });
+        Edges.fit(w, root, null);
         refresh();
         if (input != null) {
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
