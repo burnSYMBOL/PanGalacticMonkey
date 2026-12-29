@@ -10,13 +10,13 @@
 
 <div align="center">
 
-# 🥇 The first TV browser with Firefox add‑ons
+# 🧩 Firefox add‑ons on your TV
 
-**In Chunky since July 2026, months before any other we could find.**
+**uBlock Origin, Tampermonkey, Dark Reader and more, in Chunky.**
 
-### 🚧 Next: Chrome extensions, with Hefty
+### 🚧 Next, with Hefty: the first TV browser family with Firefox add‑ons and Chrome extensions
 
-**No TV browser we know of installs them today. Hefty is being built to.**
+**We know of no other that has both. Hefty is still being built.**
 
 </div>
 
@@ -110,8 +110,6 @@ Both editions were rewritten from scratch.
 </details>
 
 ## 🦍 Chunky
-
-**🥇 The first TV browser we know of that installs Firefox add‑ons.**
 
 Firefox's engine and add‑ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. Pick the 32‑bit or 64‑bit download for your device; if unsure, try both.
 
