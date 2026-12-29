@@ -14,7 +14,6 @@ import com.example.tvbrowser.core.VideoColors;
 
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
-import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.GeckoWebExecutor;
 import org.mozilla.geckoview.StorageController;
 import org.mozilla.geckoview.WebRequest;
@@ -26,7 +25,7 @@ import java.util.List;
 /** Chunky: Firefox's Gecko engine, with real Firefox extensions. */
 public final class MainActivity extends BrowserActivity implements GeckoTab.Chunky {
     private GeckoRuntime runtime;
-    private GeckoView view;
+    private PageView view;
     private Prompts prompts;
     private Extensions extensions;
 
@@ -35,7 +34,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void onCreate(Bundle state) {
         runtime = Engine.get(this);
-        view = new GeckoView(this) {
+        view = new PageView(this) {
             @Override
             public InputConnection onCreateInputConnection(EditorInfo info) {
                 InputConnection c = super.onCreateInputConnection(info);

@@ -7,8 +7,6 @@ import android.view.TextureView;
 
 import com.example.tvbrowser.core.VideoColors;
 
-import org.mozilla.geckoview.GeckoView;
-
 /**
  * Puts the colors of a full-screen video right while Android draws Gecko's finished picture, so Gecko can show the
  * video without a filter of its own. Everything in the picture changes, so the colored parts of a player's buttons
@@ -18,14 +16,11 @@ final class Recolor {
     private Recolor() {}
 
     /** True when the picture is now being recolored. */
-    static boolean start(GeckoView view) {
-        if (find(view) != null) return true;
-        view.setViewBackend(GeckoView.BACKEND_TEXTURE_VIEW);
-        TextureView t = find(view);
-        if (t == null) {
-            view.setViewBackend(GeckoView.BACKEND_SURFACE_VIEW);
-            return false;
-        }
+    static boolean start(PageView view) {
+        if (view.texture() != null) return true;
+        view.useTexture();
+        TextureView t = view.texture();
+        if (t == null) return false;
         t.setSurfaceTextureListener(new Quiet(t.getSurfaceTextureListener()));
         Paint p = new Paint();
         p.setColorFilter(new ColorMatrixColorFilter(VideoColors.matrix()));
@@ -33,16 +28,7 @@ final class Recolor {
         return true;
     }
 
-    static void stop(GeckoView view) {
-        if (find(view) != null) view.setViewBackend(GeckoView.BACKEND_SURFACE_VIEW);
-    }
-
-    private static TextureView find(GeckoView view) {
-        for (int i = 0; i < view.getChildCount(); i++) {
-            if (view.getChildAt(i) instanceof TextureView) return (TextureView) view.getChildAt(i);
-        }
-        return null;
-    }
+    static void stop(PageView view) { view.useSurface(); }
 
     /** GeckoView's own listener gives Gecko a new surface, and stops it to do so, after every single frame. */
     private static final class Quiet implements TextureView.SurfaceTextureListener {

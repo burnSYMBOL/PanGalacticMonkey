@@ -28,7 +28,6 @@ import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoSessionSettings;
-import org.mozilla.geckoview.GeckoView;
 import org.mozilla.geckoview.MediaSession;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebRequestError;
@@ -52,7 +51,7 @@ final class GeckoTab extends Tab {
     private final Activity activity;
     private final Chunky chunky;
     private final GeckoRuntime runtime;
-    private final GeckoView view;
+    private final PageView view;
     private final Handler handler = new Handler(Looper.getMainLooper());
     final GeckoSession session;
     /** The tab underneath a pop-up stays the one extensions talk about. */
@@ -72,7 +71,7 @@ final class GeckoTab extends Tab {
     private final Map<Integer, Reply> replies = new HashMap<>();
     private int nextReply;
 
-    GeckoTab(Activity a, Host host, Chunky chunky, GeckoRuntime runtime, GeckoView view,
+    GeckoTab(Activity a, Host host, Chunky chunky, GeckoRuntime runtime, PageView view,
              GeckoSession.PromptDelegate prompts, boolean isPrivate) {
         super(host, isPrivate);
         activity = a;
@@ -82,7 +81,12 @@ final class GeckoTab extends Tab {
         session = new GeckoSession(new GeckoSessionSettings.Builder()
                 .usePrivateMode(isPrivate)
                 .suspendMediaWhenInactive(true)
-                .build());
+                .build()) {
+            @Override
+            public void setActive(boolean on) {
+                if (on || !view.isSwapping()) super.setActive(on);
+            }
+        };
         session.setContentDelegate(new Content());
         session.setNavigationDelegate(new Navigation());
         session.setProgressDelegate(new Progress());
