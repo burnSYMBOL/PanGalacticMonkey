@@ -58,6 +58,11 @@ Changelog: https://github.com/burnSYMBOL/PanGalacticMonkey/releases
 Name: $(cat "$ROOT/metadata/$e/en-US/title.txt")
 CurrentVersionCode: $(ls "$ROOT/metadata/$e/en-US/changelogs" | sed 's/\.txt//' | sort -n | tail -1)
 M
+  # Only so that F-Droid's tool attaches each version's change notes. Nothing is built from this.
+  echo "Builds:" >> "metadata/$id.yml"
+  for n in $(ls "$ROOT/metadata/$e/en-US/changelogs" | sed 's/\.txt//' | sort -n); do
+    printf '  - versionName: "%s"\n    versionCode: %s\n    commit: "%s"\n' "$n" "$n" "$n" >> "metadata/$id.yml"
+  done
 done
 fdroid update --use-date-from-apk 2>&1 | grep -v "^20.*INFO" || true
 test -s repo/entry.jar && test -s repo/index-v1.jar

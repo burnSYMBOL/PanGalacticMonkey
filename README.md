@@ -51,6 +51,8 @@
 | **Best for** | Any Fire TV | Add-on fans | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
 
+**Use F-Droid?** [Add our catalog](https://burnsymbol.github.io/PanGalacticMonkey/) once, and it installs and updates all three.
+
 **We know of no other browser today, on TV or anywhere else, that comes in all three.**
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
@@ -417,6 +419,9 @@ Yes. In Slim and Chunky a pointer moves with the arrow buttons, or you can jump 
 
 ### How do I install it on a Fire TV Stick or Android TV?
 Download the APK for your device from [Releases](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) and open it on the TV. Your TV asks you to allow apps from unknown sources the first time.
+
+### Is it on F-Droid?
+You can install and update Slim, Chunky and Hefty with the F-Droid app through our own catalog. [Open its page](https://burnsymbol.github.io/PanGalacticMonkey/) and scan the code, or add this address under Settings → Repositories: `https://burnsymbol.github.io/PanGalacticMonkey/fdroid/repo`. It holds the same files as the releases here. They are not in F-Droid's main catalog.
 
 ### Slim, Chunky or Hefty: which one should I pick?
 Start with Slim: it runs on almost any Fire TV or Android TV. Pick Chunky for Firefox add-ons, or Hefty for Chrome extensions on a newer device with 2 GB of memory.

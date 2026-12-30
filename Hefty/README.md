@@ -34,6 +34,8 @@ Then, on the Mac: `./sign.sh Hefty-arm-unsigned.apk`. The signing key never leav
 
 Tag Hefty's releases `Hefty-v0.1.0` and never mark them as the latest release: Slim and Chunky look there for their own updates, and Hefty looks for its own tag. Add Hefty's files to the latest release as well, so people find all three in one place.
 
+Then run `tools/catalog.sh` from the top folder and push what it changes, so that the F-Droid catalog offers the new version too.
+
 ## Files
 
 - `patches/bare` Bare's changes, untouched. `patches/hefty` Hefty's own.
