@@ -39,6 +39,7 @@ if [ "$(cat .hefty-state 2>/dev/null)" != "$WANT" ]; then
 fi
 mkdir -p "$OUT"
 "$ROOT/ci/make-args.sh" "$ARCH" $SMALL > "$OUT/args.gn"
+"$ROOT/ci/get-profiles.sh" "$SRC" "$ARCH"
 cd "$SRC"
 gn gen "$OUT"
 autoninja -C "$OUT" chrome_public_apk

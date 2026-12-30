@@ -291,6 +291,7 @@ fi
 # Ninja decides what to rebuild from mtimes. Restored objects stay valid if the
 # freshly-checked-out sources look older than them; files touched by the patch
 # series are made newer so ninja rebuilds exactly those (and their dependents).
+bash "$ROOT/ci/get-profiles.sh" "$SRC" "$ARCH" || fail fetch "speed profiles"
 HAD_OBJ=0
 [ -d "$OUT/obj" ] && HAD_OBJ=1
 CKPT_PATCHES="$(cat "$BUILD/.ckpt-patches" 2>/dev/null || true)"

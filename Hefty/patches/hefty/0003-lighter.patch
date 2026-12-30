@@ -1,0 +1,322 @@
+diff --git a/base/system/sys_info.cc b/base/system/sys_info.cc
+index 02daeaf..0f4ccb2 100644
+--- a/base/system/sys_info.cc
++++ b/base/system/sys_info.cc
+@@ -146,6 +146,11 @@ bool IsPartialLowEndModeOnMidRangeDevicesEnabled() {
+ }
+ 
+ bool IsPartialLowEndModeOn3GbDevicesEnabled() {
++  // Hefty: Fire TV sticks have 2 GB, which Chromium takes for neither a small
++  // device nor a mid-range one, so they got the settings of a desktop computer.
++  if (GetCachedSystemRamBucketizedSize() == BucketizedSize::k2GbOrLess) {
++    return true;
++  }
+   return SysInfo::Is3GbDevice() &&
+          base::FeatureList::IsEnabled(features::kPartialLowEndModeOn3GbDevices);
+ }
+diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
+index df70fb4..24eb906 100644
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -355,6 +355,7 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/bare/BareToolbarActionCatalogue.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvCursor.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvFocus.java",
++  "java/src/org/chromium/chrome/browser/bare/BareTvVideo.java",
+   "java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java",
+   "java/src/org/chromium/chrome/browser/bare/BareBackupUpgradeOverlay.java",
+   "java/src/org/chromium/chrome/browser/bare/BareStartupProgress.java",
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index 979114b..58d6c4d 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -143,6 +143,8 @@ found in the LICENSE file.
+     <string name="bare_welcome_hint_background_media">Keep audio playing when you switch apps or lock the screen</string>
+     <string name="bare_tv_cursor_title">Remote pointer</string>
+     <string name="bare_tv_cursor_summary">Hold the center button on a page to move a pointer. Hold it again to go back to links</string>
++    <string name="bare_tv_smooth_video_title">Smoother video</string>
++    <string name="bare_tv_smooth_video_summary">Skips 4K, 60 fps and AV1. Takes effect after a restart</string>
+     <string name="bare_welcome_opt_notifications">Allow notifications</string>
+     <string name="bare_welcome_hint_notifications">Download progress, and sites you let notify you. Android asks you to confirm.</string>
+     <string name="bare_welcome_hint_notifications_on">Allowed. To turn them off, use Android\'s settings for Bare.</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java
+index d4e9fd5..cfacace 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java
+@@ -20,6 +20,7 @@ import android.view.ViewGroup;
+ import android.view.WindowManager;
+ import android.widget.ImageView;
+ 
++import org.chromium.base.DeviceInfo;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+@@ -47,6 +48,8 @@ public final class BareFrostBackdrop {
+ 
+     /** Whether the setting is on and the system can blur. */
+     private static boolean wanted(Activity activity) {
++        // Hefty: blurring the whole page costs a TV stick too much.
++        if (DeviceInfo.isTV()) return false;
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false;
+         if (!ChromeSharedPreferences.getInstance()
+                 .readBoolean(ChromePreferenceKeys.BARE_GLASS, true)) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvVideo.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvVideo.java
+new file mode 100644
+index 0000000..6f8f527
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvVideo.java
+@@ -0,0 +1,39 @@
++// Copyright 2026 The Chromium Authors
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import org.chromium.base.CommandLine;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++
++/** Hefty: whether video players are told to choose videos that a TV stick keeps up with. */
++@NullMarked
++public final class BareTvVideo {
++    private static final String ENABLE_FEATURES = "enable-features";
++    private static final String FEATURE = "HeftySmoothVideo";
++
++    private BareTvVideo() {}
++
++    public static boolean isSmooth() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.BARE_TV_SMOOTH_VIDEO, true);
++    }
++
++    public static void setSmooth(boolean smooth) {
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.BARE_TV_SMOOTH_VIDEO, smooth);
++    }
++
++    /** Must run before the native side starts, which reads its features only once. */
++    public static void appendSwitches() {
++        if (!isSmooth()) return;
++        CommandLine commandLine = CommandLine.getInstance();
++        String others = commandLine.getSwitchValue(ENABLE_FEATURES);
++        commandLine.appendSwitchWithValue(
++                ENABLE_FEATURES,
++                others == null || others.isEmpty() ? FEATURE : others + "," + FEATURE);
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
+index 5569d3e..0090ce9 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
+@@ -42,6 +42,7 @@ import org.chromium.build.annotations.MonotonicNonNull;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.bare.BareTabReturn;
++import org.chromium.chrome.browser.bare.BareTvVideo;
+ import org.chromium.chrome.browser.bare.BareScrollThumb;
+ import org.chromium.chrome.browser.AppHooks;
+ import org.chromium.chrome.browser.BrowserExitReasonTracker;
+@@ -309,6 +310,7 @@ public class ProcessInitializationHandler {
+         // Bare: a TV remote has only a D-pad, so let it move focus between links and fields.
+         if (DeviceInfo.isTV()) {
+             CommandLine.getInstance().appendSwitch("enable-spatial-navigation");
++            BareTvVideo.appendSwitches();
+         }
+         // Web push subscriptions go through the distributor app the user chose, or through
+         // Google Play services if there is none.
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+index 8b273a7..cfcbd85 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+@@ -15,6 +15,7 @@ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.bare.BareTvCursor;
++import org.chromium.chrome.browser.bare.BareTvVideo;
+ import org.chromium.chrome.browser.bare.player.BarePlayerSettings;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+@@ -54,6 +55,22 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+         getPreferenceScreen().addPreference(cursor);
+     }
+ 
++    private void addTvVideoSwitch() {
++        ChromeSwitchPreference smooth = new ChromeSwitchPreference(getContext(), null);
++        smooth.setKey("bare_tv_smooth_video");
++        smooth.setPersistent(false);
++        smooth.setOrder(-1);
++        smooth.setTitle(R.string.bare_tv_smooth_video_title);
++        smooth.setSummary(R.string.bare_tv_smooth_video_summary);
++        smooth.setChecked(BareTvVideo.isSmooth());
++        smooth.setOnPreferenceChangeListener(
++                (preference, newValue) -> {
++                    BareTvVideo.setSmooth((boolean) newValue);
++                    return true;
++                });
++        getPreferenceScreen().addPreference(smooth);
++    }
++
+     @Override
+     public void onCreatePreferences(@Nullable Bundle savedInstanceState, @Nullable String rootKey) {
+         mPageTitle.set(getTitle(getContext()));
+@@ -82,7 +99,10 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+                     return true;
+                 });
+ 
+-        if (DeviceInfo.isTV()) addTvCursorSwitch();
++        if (DeviceInfo.isTV()) {
++            addTvCursorSwitch();
++            addTvVideoSwitch();
++        }
+ 
+         ChromeSwitchPreference haptics = (ChromeSwitchPreference) findPreference(PREF_HAPTICS);
+         assert haptics != null;
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index 7bc943f..265afce 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -575,6 +575,9 @@ public final class ChromePreferenceKeys {
+     /** Whether holding the center key of a TV remote shows a pointer. On unless turned off. */
+     public static final String BARE_TV_CURSOR = "Bare.Tv.Cursor";
+ 
++    /** Whether players on a TV are kept to 1080p, 30 frames a second and no AV1. On unless turned off. */
++    public static final String BARE_TV_SMOOTH_VIDEO = "Bare.Tv.SmoothVideo";
++
+     /** Whether panels are frosted glass where the system allows it. On unless turned off. */
+     public static final String BARE_GLASS = "Bare.Glass";
+ 
+@@ -1576,6 +1579,7 @@ public final class ChromePreferenceKeys {
+                 BARE_INCOGNITO_QUIET_ENTRY,
+                 BARE_HAPTICS,
+                 BARE_TV_CURSOR,
++                BARE_TV_SMOOTH_VIDEO,
+                 BARE_GLASS,
+                 BARE_STARTUP_PROGRESS,
+                 BARE_SCROLL_HANDLE,
+diff --git a/media/base/media_switches.cc b/media/base/media_switches.cc
+index 3a2ad4d..3c5b8bb 100644
+--- a/media/base/media_switches.cc
++++ b/media/base/media_switches.cc
+@@ -368,6 +368,11 @@ const char kHardwareVideoDevicePath[] = "hardware-video-device-path";
+ 
+ namespace media {
+ 
++// Hefty: tells video players that AV1, more than 1080p and more than 30 frames
++// a second can't be played, so that they choose a video a TV stick keeps up
++// with. Turned on from Java, on TVs.
++BASE_FEATURE(kHeftySmoothVideo, base::FEATURE_DISABLED_BY_DEFAULT);
++
+ // Whether we should allow color space changes to flush AcceleratedVideoDecoder.
+ BASE_FEATURE(kAVDColorSpaceChanges, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+diff --git a/media/base/media_switches.h b/media/base/media_switches.h
+index 655f9da..2bb3920 100644
+--- a/media/base/media_switches.h
++++ b/media/base/media_switches.h
+@@ -353,6 +353,8 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kIamfAudioDecoding);
+ MEDIA_EXPORT BASE_DECLARE_FEATURE(kOpenH264SoftwareEncoder);
+ #endif  // BUILDFLAG(ENABLE_OPENH264)
+ 
++MEDIA_EXPORT BASE_DECLARE_FEATURE(kHeftySmoothVideo);
++
+ #if BUILDFLAG(ENABLE_PLATFORM_ENCRYPTED_DOLBY_VISION)
+ MEDIA_EXPORT BASE_DECLARE_FEATURE(
+     kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled);
+diff --git a/third_party/blink/renderer/core/html/media/html_media_element.cc b/third_party/blink/renderer/core/html/media/html_media_element.cc
+index 6fa4866..145d43d 100644
+--- a/third_party/blink/renderer/core/html/media/html_media_element.cc
++++ b/third_party/blink/renderer/core/html/media/html_media_element.cc
+@@ -1108,6 +1108,10 @@ V8CanPlayTypeResult HTMLMediaElement::canPlayType(
+     const String& mime_type) const {
+   MIMETypeRegistry::SupportsType support =
+       GetSupportsType(ContentType(mime_type));
++  if (base::FeatureList::IsEnabled(media::kHeftySmoothVideo) &&
++      ContentType(mime_type).IsHeavyVideo()) {
++    support = MIMETypeRegistry::kNotSupported;
++  }
+ 
+   V8CanPlayTypeResult can_play =
+       V8CanPlayTypeResult(V8CanPlayTypeResult::Enum::k);
+diff --git a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+index 20f4e5a..e1c92b0 100644
+--- a/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
++++ b/third_party/blink/renderer/modules/media_capabilities/media_capabilities.cc
+@@ -1009,6 +1009,14 @@ ScriptPromise<MediaCapabilitiesDecodingInfo> MediaCapabilities::decodingInfo(
+   // Validation errors should return above.
+   DCHECK(message.empty());
+ 
++  if (config->hasVideo() &&
++      base::FeatureList::IsEnabled(media::kHeftySmoothVideo) &&
++      (video_codec == media::VideoCodec::kAV1 ||
++       config->video()->height() > 1088 ||
++       config->video()->framerate() > 31)) {
++    return CreateResolvedPromiseToDecodingInfoWith(false, script_state, config);
++  }
++
+   // Fill in values for range, matrix since `VideoConfiguration` doesn't have
+   // such concepts; these aren't used, but ensure VideoColorSpace.IsSpecified()
+   // works as expected downstream.
+diff --git a/third_party/blink/renderer/modules/mediasource/media_source.cc b/third_party/blink/renderer/modules/mediasource/media_source.cc
+index d7a96e5..833e56e 100644
+--- a/third_party/blink/renderer/modules/mediasource/media_source.cc
++++ b/third_party/blink/renderer/modules/mediasource/media_source.cc
+@@ -520,6 +520,10 @@ bool MediaSource::IsUpdating() const {
+ // static
+ bool MediaSource::isTypeSupported(ExecutionContext* context,
+                                   const String& type) {
++  if (base::FeatureList::IsEnabled(media::kHeftySmoothVideo) &&
++      ContentType(type).IsHeavyVideo()) {
++    return false;
++  }
+   bool result = IsTypeSupportedInternal(
+       context, type, true /* Require fully specified mime and codecs */);
+   DVLOG(2) << __func__ << "(" << type << ") -> " << base::ToString(result);
+diff --git a/third_party/blink/renderer/platform/network/mime/content_type.cc b/third_party/blink/renderer/platform/network/mime/content_type.cc
+index 2b2e8c8..22e2a20 100644
+--- a/third_party/blink/renderer/platform/network/mime/content_type.cc
++++ b/third_party/blink/renderer/platform/network/mime/content_type.cc
+@@ -28,6 +28,8 @@
+ 
+ #include "third_party/blink/renderer/platform/network/mime/content_type.h"
+ 
++#include "base/strings/string_number_conversions.h"
++
+ namespace blink {
+ 
+ ContentType::ContentType(const String& content_type)
+@@ -67,6 +69,19 @@ String ContentType::GetType() const {
+   return type_;
+ }
+ 
++bool ContentType::IsHeavyVideo() const {
++  if (Parameter("codecs").contains("av01")) {
++    return true;
++  }
++  int height = 0;
++  if (base::StringToInt(Parameter("height").Utf8(), &height) && height > 1088) {
++    return true;
++  }
++  double framerate = 0;
++  return base::StringToDouble(Parameter("framerate").Utf8(), &framerate) &&
++         framerate > 31;
++}
++
+ Vector<StringView> ContentType::ParseParameters() const {
+   Vector<StringView> result;
+   unsigned cur_pos = 0;
+diff --git a/third_party/blink/renderer/platform/network/mime/content_type.h b/third_party/blink/renderer/platform/network/mime/content_type.h
+index f98c86e..cb75b84 100644
+--- a/third_party/blink/renderer/platform/network/mime/content_type.h
++++ b/third_party/blink/renderer/platform/network/mime/content_type.h
+@@ -42,6 +42,10 @@ class PLATFORM_EXPORT ContentType {
+   String Parameter(StringView parameter_name) const;
+   String GetType() const;
+ 
++  // Hefty: whether this asks for AV1, more than 1080p, or more than 30 frames
++  // a second, going by the parameters video players add.
++  bool IsHeavyVideo() const;
++
+  private:
+   // Returns a list of StringViews on `type_`.
+   Vector<StringView> ParseParameters() const;

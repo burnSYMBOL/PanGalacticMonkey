@@ -116,6 +116,7 @@ for path, old, new in [
     (J + "feedback/HelpAndFeedbackLauncherImpl.java", '"https://github.com/BareBrowser/bare-browser"', '"%s"' % REPO),
     (J + "bare/backup/BareAutoBackup.java", '"Bare backup.bare"', '"Hefty backup.bare"'),
     (J + "bare/backup/BareAutoBackup.java", '"Bare backup.bare.tmp"', '"Hefty backup.bare.tmp"'),
+    ("chrome/browser/ui/android/extensions/extension_install_dialog_view_android.cc", 'u"Bare can\'t check', 'u"Hefty can\'t check'),
     (J + "bare/passwords/BarePasswordsClipboard.java", '"Bare Passwords"', '"Hefty Passwords"'),
     (J + "bare/passwords/BarePasswordsImportExportFragment.java", '"Bare passwords.csv"', '"Hefty passwords.csv"'),
 ]:
