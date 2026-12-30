@@ -258,4 +258,37 @@
     }
   }
   ['loadedmetadata', 'playing', 'timeupdate'].forEach(function (name) { document.addEventListener(name, watch, true); });
+
+  // ---- videos inside other sites ----
+
+  // YouTube's servers sometimes give a player in another site only the first minute, and then nothing but a
+  // black picture. Its own page plays on, so this offers to go there, at the same second.
+  if (/^\/embed\//.test(location.pathname)) {
+    var reached = 0, check = 0, offer = null;
+    var stuck = function (since) {
+      var p = document.getElementById('movie_player'), state = p && p.getPlayerState ? p.getPlayerState() : 0;
+      if (offer || !reached || !(state === -1 || state === 3)) return;
+      if (Date.now() - since < (state === 3 ? 15000 : 1500)) return void (check = setTimeout(stuck, 500, since));
+      var id = p.getVideoData && p.getVideoData().video_id;
+      if (!id) return;
+      offer = document.createElement('a');
+      offer.href = 'https://www.youtube.com/watch?v=' + id + '&t=' + Math.floor(reached) + 's';
+      offer.target = '_blank';
+      offer.textContent = '\u25B6 Keep watching on YouTube';
+      offer.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 22px;'
+          + 'border:60px solid transparent;border-radius:99px;background:#fff padding-box;color:#000;font:600 18px sans-serif;text-decoration:none;white-space:nowrap';
+      document.body.appendChild(offer);
+    };
+    document.addEventListener('timeupdate', function (e) {
+      if (!(e.target.currentTime > 0)) return;
+      reached = e.target.currentTime;
+      if (offer) offer = offer.remove();
+    }, true);
+    ['waiting', 'emptied', 'error'].forEach(function (name) {
+      document.addEventListener(name, function () {
+        clearTimeout(check);
+        check = setTimeout(stuck, 500, Date.now());
+      }, true);
+    });
+  }
 })();

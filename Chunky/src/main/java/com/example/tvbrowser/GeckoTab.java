@@ -30,6 +30,7 @@ import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.MediaSession;
+import org.mozilla.geckoview.SessionFinder;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebRequestError;
 import org.mozilla.geckoview.WebResponse;
@@ -328,6 +329,22 @@ final class GeckoTab extends Tab {
 
     @Override
     public void exitFullscreen() { session.exitFullScreen(); }
+
+    /** A video fills the screen and runs. */
+    boolean isWatching() { return fullscreen && playing; }
+
+    @Override
+    public void find(String text, int step, Reply result) {
+        if (!session.isOpen()) return;
+        SessionFinder f = session.getFinder();
+        if (text == null) {
+            f.clear();
+            return;
+        }
+        f.setDisplayFlags(GeckoSession.FINDER_DISPLAY_HIGHLIGHT_ALL);
+        f.find(text, step < 0 ? GeckoSession.FINDER_FIND_BACKWARDS : 0).accept(r ->
+                result.on(r == null || !r.found ? "" : r.current + " of " + r.total), e -> result.on(""));
+    }
 
     // ---- page.js ----
 

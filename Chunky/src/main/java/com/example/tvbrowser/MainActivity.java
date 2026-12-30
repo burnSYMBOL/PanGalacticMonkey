@@ -61,7 +61,12 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         super.onDestroy();
     }
 
-    @Override protected void pageDone() { passwords.pageDone(); }
+    @Override
+    protected void pageDone() {
+        if (reading == tab) reading = null;
+        passwords.pageDone();
+    }
+
     @Override protected void pressed() { passwords.pressed(); }
     @Override protected void keyboardChanged(boolean up) { passwords.keyboard(up); }
     @Override protected void passwordsPicked(android.net.Uri file) { passwords.read(file); }
@@ -114,6 +119,57 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         com.example.tvbrowser.core.Ui.toast(this, "Close the browser and open it again to finish");
     }
 
+    /** Sends a page one of the scripts that only few pages ever need. */
+    private void add(Tab t, String script, Runnable then) {
+        try {
+            String js = new String(com.example.tvbrowser.core.Http.bytes(getAssets().open("bridge/" + script + ".js")), "UTF-8");
+            t.page("add('" + android.net.Uri.encode(js).replace("'", "%27") + "')", ok -> { if ("ok".equals(ok)) then.run(); });
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // ---- reader view ----
+
+    private Tab reading;
+
+    private void reader() { reader(false); }
+
+    private void reader(boolean again) {
+        Tab t = tab;
+        t.page("reader(" + store.light() + ",'" + highlight() + "'," + Kind.TOUCH + ")", r -> {
+            if (r == null && !again) { // reader.js isn't in this page yet
+                add(t, "reader", () -> reader(true));
+                return;
+            }
+            reading = "on".equals(r) ? t : null;
+            if (r == null || r.equals("none")) com.example.tvbrowser.core.Ui.toast(this, "There is no article on this page");
+        });
+    }
+
+    @Override
+    protected boolean wentBack() {
+        if (reading == null || reading != tab) return false;
+        reader();
+        return true;
+    }
+
+    // ---- a small window over other apps ----
+
+    private boolean canShrink() { return getPackageManager().hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE); }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (!store.smallWindow() || !(tab instanceof GeckoTab) || !((GeckoTab) tab).isWatching() || !canShrink()) return;
+        add(tab, "small", () -> { });
+        try {
+            enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder().setAspectRatio(new android.util.Rational(16, 9)).build());
+        } catch (IllegalStateException e) { // turned off for this app in Android's settings
+            android.util.Log.w("Monkey", "small window", e);
+        }
+    }
+
     // ---- files ----
 
     /** Downloads go through Gecko, so they carry the page's own cookies. */
@@ -153,7 +209,8 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void addEditionMenu(List<Panel.Row> rows) {
-        rows.add(new Panel.Row("Passwords\u2026", passwords::list).value(PasswordKeeper.count()));
+        if (!tab.url.isEmpty()) rows.add(new Panel.Row("Reader view", this::reader).subtitle("Only the article, in large type").value(reading == tab ? "ON" : null));
+        rows.add(new Panel.Row("Passwords and addresses\u2026", passwords::list).value(PasswordKeeper.count()));
         rows.add(new Panel.Row("Block YouTube ads", () ->
                 Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));
         if (!Kind.TOUCH) rows.add(new Panel.Row("Fix blue videos", () -> {
@@ -173,6 +230,13 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
             store.setMatchRate(on);
             Engine.turnHelper(Engine.MATCH, on, this::reloadPage);
         }).subtitle("Full screen uses a fitting refresh rate. The TV may go black for a second").value(onOff(Engine.isOn(Engine.MATCH))));
+        rows.add(new Panel.Row("Skip sponsors on YouTube", () -> {
+            boolean on = !Engine.isOn(Engine.SPONSOR);
+            store.setSkipSponsors(on);
+            Engine.turnHelper(Engine.SPONSOR, on, this::reloadPage);
+        }).subtitle("Asks SponsorBlock (sponsor.ajay.app) where they are").value(onOff(Engine.isOn(Engine.SPONSOR))));
+        if (canShrink()) rows.add(new Panel.Row("Small window", () -> store.setSmallWindow(!store.smallWindow()))
+                .subtitle("Home shrinks a full-screen video instead of stopping it").value(onOff(store.smallWindow())).stay());
         rows.add(new Panel.Row("Frame counter", () -> {
             boolean on = !Engine.isOn(Engine.COUNTER);
             store.setFrameCounter(on);

@@ -140,8 +140,13 @@
       current.focus(); current.click();
       return 'done';
     },
-    canUp: function (fx, fy) {
+    canUp: function (fx, fy, finger) {
       var v = view(), el = document.elementFromPoint(v.x + fx * v.w, v.y + fy * v.h);
+      // Maps, games and sites with their own answer to a finger that pulls down.
+      for (var n = finger && el; n; n = n.parentElement) {
+        var s = getComputedStyle(n);
+        if (n.tagName === 'CANVAS' || /none|pan-x/.test(s.touchAction) || s.overscrollBehaviorY !== 'auto') return 'yes';
+      }
       if (scroller(el, false)) return 'yes';
       return el && el.tagName === 'IFRAME' ? 'frame' : 'no';
     },

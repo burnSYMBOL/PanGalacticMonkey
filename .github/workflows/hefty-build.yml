@@ -169,3 +169,25 @@ jobs:
       save_slot: 'b'
       jobs: ${{ inputs.jobs }}
 
+  # For the builds that "New engines" starts. Whichever of the two finishes last has the release drafted.
+  report:
+    needs: [s01, s02, s03, s04, s05, s06, s07, s08, s09, s10, s11, s12]
+    if: ${{ !cancelled() && startsWith(github.ref_name, 'engine/') }}
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: write, issues: write }
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DONE: ${{ contains(needs.*.outputs.finished, 'true') }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          if [ "$DONE" != true ]; then
+            bash tools/tell.sh "Hefty (${{ inputs.arch }}) didn't build from $BRANCH" "The published Hefty is fine and keeps its engine. [This run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) has the logs."
+            exit 0
+          fi
+          for arch in arm arm64; do
+            n=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=apk-$arch&per_page=50" | jq --arg b "$BRANCH" '[.artifacts[] | select(.workflow_run.head_branch == $b)] | length')
+            [ "$n" -gt 0 ] || { echo "Waiting for $arch."; exit 0; }
+          done
+          gh workflow run release.yml --ref main -f hefty_branch="$BRANCH" -f note="Hefty has the newest Chrome engine, Chromium $(cat Hefty/chromium.pin), with its security fixes."

@@ -46,6 +46,8 @@ final class Passwords {
     private final Context context;
     private final AtomicFile file;
     final List<Entry> entries = new ArrayList<>();
+    /** Postal addresses, under the main PIN. {@code user} is what the person calls it. */
+    final List<Entry> addresses = new ArrayList<>();
     private JSONObject locks = new JSONObject();
     /** Sites the person never wants to be asked about. */
     private final List<String> never = new ArrayList<>();
@@ -98,6 +100,13 @@ final class Passwords {
             e.sealed = bytes(x.getString("password"));
             entries.add(e);
         }
+        JSONArray more = o.optJSONArray("addresses");
+        for (int i = 0; more != null && i < more.length(); i++) {
+            Entry e = new Entry();
+            e.user = more.getJSONObject(i).getString("name");
+            e.sealed = bytes(more.getJSONObject(i).getString("address"));
+            addresses.add(e);
+        }
         for (int i = 0; i < n.length(); i++) never.add(n.getString(i));
         offer = o.optBoolean("offer", true);
         wrong = o.optInt("wrong");
@@ -112,7 +121,9 @@ final class Passwords {
             JSONArray a = new JSONArray();
             for (Entry e : entries) a.put(new JSONObject().put("site", e.site).put("user", e.user).put("lock", e.lock)
                     .put("password", text(e.sealed)));
-            byte[] all = Vault.seal(deviceKey(), new JSONObject().put("locks", locks).put("entries", a)
+            JSONArray more = new JSONArray();
+            for (Entry e : addresses) more.put(new JSONObject().put("name", e.user).put("address", text(e.sealed)));
+            byte[] all = Vault.seal(deviceKey(), new JSONObject().put("locks", locks).put("entries", a).put("addresses", more)
                     .put("never", new JSONArray(never)).put("offer", offer).put("wrong", wrong).put("boot", boot)
                     .put("until", until).toString().getBytes(UTF8));
             out = file.startWrite();
@@ -224,6 +235,20 @@ final class Passwords {
         save();
     }
 
+    /** @param e the one to change, or null for a new one */
+    void putAddress(Entry e, String name, String address, Key key) throws GeneralSecurityException, IOException {
+        byte[] sealed = Vault.seal(key, address.getBytes(UTF8));
+        if (e == null) addresses.add(e = new Entry());
+        e.user = name;
+        e.sealed = sealed;
+        save();
+    }
+
+    void removeAddress(Entry e) throws GeneralSecurityException, IOException {
+        addresses.remove(e);
+        save();
+    }
+
     private void dropUnusedLocks() {
         List<String> gone = new ArrayList<>();
         for (java.util.Iterator<String> i = locks.keys(); i.hasNext(); ) {
@@ -245,6 +270,7 @@ final class Passwords {
     /** Everything, the PINs included. */
     void clear() {
         entries.clear();
+        addresses.clear();
         never.clear();
         locks = new JSONObject();
         wrong = 0;

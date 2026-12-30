@@ -97,6 +97,7 @@ public final class PasswordKeeper {
                 if (!password.isEmpty()) typed(t, site, user.isEmpty() && nameSite.equals(site) ? name : user, password);
                 else if (!form && typedIn == t) offerToSave();
                 if (form && whenForm != null) whenForm.run();
+                else if (whenForm != null && o.optBoolean("address")) offerAddress(t, site);
             } catch (JSONException ignored) { }
         });
     }
@@ -186,6 +187,67 @@ public final class PasswordKeeper {
                 else Ui.toast(activity, "There is no password box here to fill in");
             });
         });
+    }
+
+    // ---- addresses ----
+
+    private static final String[][] PARTS = {{"name", "Full name"}, {"street", "Street and number"},
+            {"more", "Apartment or floor"}, {"city", "City"}, {"state", "State or region"}, {"zip", "ZIP or postal code"},
+            {"country", "Country"}, {"phone", "Phone"}, {"email", "E-mail"}};
+
+    private String addressOfferedFor = "";
+
+    private void offerAddress(Tab t, String site) {
+        if (store.addresses.isEmpty() || t.url.equals(addressOfferedFor) || !isFree()) return;
+        addressOfferedFor = t.url;
+        fillAddress(site);
+    }
+
+    private void fillAddress(String site) {
+        new Panel(activity, "Fill in an address?").message(site).rows(rows -> {
+            for (Passwords.Entry e : store.addresses) rows.add(new Panel.Row(e.user, () -> withKey(Passwords.MAIN, key ->
+                    activity.tab.page("address('" + site.replace("'", "") + "','" + code(store.password(e, key)) + "')", r -> {
+                        if (!"ok".equals(r)) Ui.toast(activity, "There is no address form here to fill in");
+                    }))));
+            rows.add(new Panel.Row("Not now", null));
+        }).show();
+    }
+
+    private void addresses(String site) {
+        new Panel(activity, "Addresses").message("For checkouts. Encrypted on this device and opened only by PIN.").rows(rows -> {
+            if (!site.isEmpty() && !store.addresses.isEmpty()) rows.add(new Panel.Row("Fill in on this page", () -> fillAddress(site)).subtitle(site));
+            for (Passwords.Entry e : store.addresses) rows.add(new Panel.Row(e.user, () -> withKey(Passwords.MAIN, key ->
+                    address(e, e.user, new JSONObject(store.password(e, key)), key))));
+            rows.add(new Panel.Row("+ Add an address\u2026", () -> new Panel(activity, "What do you call it?")
+                    .input("Home", "Home", false, name -> address(null, name, new JSONObject(), null)).show()));
+        }).show();
+    }
+
+    private void address(Passwords.Entry e, String name, JSONObject a, Key key) {
+        Panel p = new Panel(activity, name);
+        p.rows(rows -> {
+            for (String[] part : PARTS) rows.add(new Panel.Row(part[1], () -> new Panel(activity, part[1])
+                    .input(part[1], a.optString(part[0]), part[0].equals("email"), text -> {
+                        try {
+                            a.put(part[0], text);
+                        } catch (JSONException ignored) { }
+                        p.refresh();
+                    }).allowEmpty().show()).subtitle(a.optString(part[0]).isEmpty() ? "\u2013" : a.optString(part[0])).stay());
+            WithKey save = k -> {
+                store.putAddress(e, name, a.toString(), k);
+                Ui.toast(activity, "Address saved");
+            };
+            rows.add(new Panel.Row("Save", () -> {
+                if (key != null) run(save, key);
+                else withKey(Passwords.MAIN, save);
+            }));
+            if (e != null) rows.add(new Panel.Row("Remove", () -> attempt(() -> {
+                store.removeAddress(e);
+                return true;
+            }, null)));
+            rows.add(new Panel.Row("Cancel", null));
+        });
+        p.show();
     }
 
     /** Percent-encoded, so nothing in the text can be taken for a script. */
@@ -286,7 +348,7 @@ public final class PasswordKeeper {
         }
         if (store == null) {
             Panel.ask(activity, "Save passwords?", "The browser can then remember what you sign in with and fill it in after your PIN."
-                    + " Passwords are encrypted on this device and never shown.\n\nYou can turn it off again here.", "Turn on", () -> {
+                    + " It can do the same with your address at checkouts. Everything is encrypted on this device, and passwords are never shown.\n\nYou can turn it off again here.", "Turn on", () -> {
                 turn(true);
                 list();
             });
@@ -302,6 +364,7 @@ public final class PasswordKeeper {
         new Panel(activity, "Passwords")
                 .message("Encrypted on this device and opened only by PIN. Not part of backups.").rows(rows -> {
             if (!store.at(site).isEmpty()) rows.add(new Panel.Row("Fill in on this page", () -> fill(site)).subtitle(site));
+            rows.add(new Panel.Row("Addresses\u2026", () -> addresses(site)).value(store.addresses.isEmpty() ? null : "" + store.addresses.size()));
             if (!site.isEmpty()) rows.add(new Panel.Row("+ Add one for this site\u2026", () -> add(site)).subtitle(site));
             for (Passwords.Entry e : store.entries) {
                 rows.add(new Panel.Row(e.user.isEmpty() ? "No name" : e.user, () -> edit(e)).subtitle(e.site)
@@ -318,7 +381,7 @@ public final class PasswordKeeper {
                 rows.add(new Panel.Row("Change the PIN\u2026", () -> askPin(Passwords.MAIN, key ->
                         newPin("New PIN", null, pin -> attempt(() -> store.setPin(Passwords.MAIN, pin, key), k -> Ui.toast(activity, "PIN changed"))))));
                 rows.add(new Panel.Row("Forgot the PIN\u2026", () -> Panel.ask(activity, "Delete all saved passwords?",
-                        "A PIN can't be recovered. This deletes every saved password and every PIN, so that you can start again.",
+                        "A PIN can't be recovered. This deletes every saved password, every address and every PIN, so that you can start again.",
                         "Delete all", store::clear)));
             }
         }).show();

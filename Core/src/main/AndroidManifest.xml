@@ -18,6 +18,9 @@
         <package android:name="com.android.webview" />
         <package android:name="com.android.chrome" />
         <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
             <action android:name="android.intent.action.VIEW" />
             <data android:mimeType="*/*" android:scheme="content" />
         </intent>

@@ -17,11 +17,38 @@ final class TopBar extends LinearLayout {
 
     interface Actions {
         void home(); void address(); void star(); void back(); void forward(); void reload();
-        void edition(); void cursorMode(); void tabs(); void menu();
+        void edition(); void cursorMode(); void tabs(); void menu(); void nextTab(int by);
+    }
+
+    private final Actions actions;
+    private float downX, downY;
+
+    /** A finger that goes sideways over the bar changes the tab. */
+    @Override
+    public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+        if (!Kind.TOUCH) return false;
+        if (e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) {
+            downX = e.getX();
+            downY = e.getY();
+        }
+        return isSwipe(e);
+    }
+
+    private boolean isSwipe(android.view.MotionEvent e) {
+        float x = Math.abs(e.getX() - downX);
+        return x > Ui.dp(getContext(), 32) && x > 2 * Math.abs(e.getY() - downY);
+    }
+
+    @Override
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    public boolean onTouchEvent(android.view.MotionEvent e) {
+        if (Kind.TOUCH && e.getActionMasked() == android.view.MotionEvent.ACTION_UP && isSwipe(e)) actions.nextTab(e.getX() < downX ? 1 : -1);
+        return Kind.TOUCH || super.onTouchEvent(e);
     }
 
     TopBar(Context c, Actions a, String editionIcon, String editionLabel) {
         super(c);
+        actions = a;
         setGravity(Gravity.CENTER_VERTICAL);
         int p = Ui.dp(c, 6);
         setPadding(p, p, p, p);

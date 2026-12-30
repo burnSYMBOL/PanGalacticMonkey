@@ -37,7 +37,7 @@ final class Engine {
     private static final String COLORS_ID = "colors@tvbrowser";
 
     /** Built-in helpers for video, each with its own switch in the menu. The names are those of their folders. */
-    static final String SMOOTH = "smooth", COUNTER = "counter", MATCH = "match";
+    static final String SMOOTH = "smooth", COUNTER = "counter", MATCH = "match", SPONSOR = "sponsor";
     private static final Map<String, WebExtension> helpers = new HashMap<>();
 
     private static WebExtension bridge, youtube, colors;
@@ -77,7 +77,9 @@ final class Engine {
                 builtIn("colors", COLORS_ID).then(e -> filterIfNeeded(c, e, fixesVideoColors(store))),
                 helper(SMOOTH, store.smootherVideos()),
                 helper(MATCH, store.matchRate()),
-                helper(COUNTER, store.frameCounter())
+                helper(COUNTER, store.frameCounter()),
+                // Not even looked at until someone turns it on.
+                store.skipSponsors() ? helper(SPONSOR, true) : keep(null)
         ).accept(all -> setReady(), error -> setReady());
         // Pages still open if the helper never arrives.
         new Handler(Looper.getMainLooper()).postDelayed(Engine::setReady, BRIDGE_WAIT_MS);
@@ -135,7 +137,7 @@ final class Engine {
     static WebExtension colors() { return colors; }
 
     /** Part of the app rather than something the user installed. */
-    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id) || helpers.containsKey(e.id.replace("@tvbrowser", "")); }
+    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id) || (SPONSOR + "@tvbrowser").equals(e.id) || helpers.containsKey(e.id.replace("@tvbrowser", "")); }
 
     static boolean blocksYoutubeAds() { return youtube != null && youtube.metaData.enabled; }
 
@@ -193,8 +195,7 @@ final class Engine {
 
     static void turnHelper(String name, boolean on, Runnable done) {
         WebExtension e = helpers.get(name);
-        if (e == null) return;
-        turn(e, on).accept(now -> {
+        (e == null ? helper(name, on) : turn(e, on)).accept(now -> {
             helpers.put(name, now);
             done.run();
         }, error -> Log.e("Monkey", name, error));

@@ -1,7 +1,8 @@
 name: New engines
 
 # Looks every day for a newer GeckoView (Chunky) and a newer stable Chromium (Hefty). Each one it finds gets a branch
-# of its own with the new version in it, and a build. Nothing is merged or published: a person tests it first.
+# of its own with the new version in it, and a build. "Make a release" then drafts a release with it and tells the owner,
+# who tries it and presses Publish. When something doesn't fit, the owner is told that too.
 # Slim needs none of this. Its engine is the WebView of the device, which the device keeps up to date.
 on:
   schedule:
@@ -11,6 +12,7 @@ on:
 permissions:
   contents: write
   actions: write
+  issues: write
 
 concurrency:
   group: engines
@@ -40,6 +42,15 @@ jobs:
       - uses: actions/setup-java@v4
         if: steps.look.outputs.new
         with: { distribution: temurin, java-version: 21 }
+      # Chunky puts blue videos right inside the engine, at places that differ in every version. Without them it still
+      # does, with the slower filter, so this may fail.
+      - name: Find the places for the color fix
+        if: steps.look.outputs.new
+        continue-on-error: true
+        run: |
+          v=${{ steps.look.outputs.new }}
+          curl -fsS --retry 3 -o "$RUNNER_TEMP/geckoview-$v.aar" "https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/$v/geckoview-$v.aar"
+          python3 tools/engine-colors.py "$RUNNER_TEMP/geckoview-$v.aar" || { git checkout Chunky/src/main/assets/engine-colors.txt; exit 1; }
       - name: Build and run the tests
         if: steps.look.outputs.new
         run: |
@@ -50,17 +61,12 @@ jobs:
         run: |
           git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git switch -c "${{ steps.look.outputs.branch }}"
-          git commit -qm "Chunky: GeckoView ${{ steps.look.outputs.new }}" Chunky/build.gradle
+          git commit -qm "Chunky: GeckoView ${{ steps.look.outputs.new }}" Chunky/build.gradle Chunky/src/main/assets/engine-colors.txt
           git push -q origin HEAD
+          gh workflow run release.yml --ref "${{ steps.look.outputs.branch }}" -f note="Chunky has the newest Firefox engine, GeckoView ${{ steps.look.outputs.new }}, with its security fixes."
           echo "It builds and passes the tests. Branch: ${{ steps.look.outputs.branch }}" >> "$GITHUB_STEP_SUMMARY"
-      # These are signed with a throwaway key, so they are for looking at and can't replace an installed Chunky.
-      - uses: actions/upload-artifact@v4
-        if: steps.look.outputs.new
-        with:
-          name: chunky-new-engine
-          path: Chunky/build/outputs/apk/*/release/*.apk
-          compression-level: 0
-          retention-days: 14
+      - if: failure()
+        run: bash tools/tell.sh "Chunky doesn't build with GeckoView ${{ steps.look.outputs.new || 'newest' }}" "The published Chunky is fine and keeps its engine. [This run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) says what doesn't fit."
 
   chromium:
     runs-on: ubuntu-latest
@@ -96,3 +102,5 @@ jobs:
           git push -q origin HEAD
           for arch in arm arm64; do gh workflow run hefty-build.yml --ref "${{ steps.look.outputs.branch }}" -f arch=$arch; done
           echo "Our changes fit. Both builds have started from ${{ steps.look.outputs.branch }}." >> "$GITHUB_STEP_SUMMARY"
+      - if: failure()
+        run: bash tools/tell.sh "Hefty's changes don't fit Chromium ${{ steps.look.outputs.new || 'newest' }}" "The published Hefty is fine and keeps its engine. [This run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) names the patch that has to change."

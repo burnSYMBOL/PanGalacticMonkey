@@ -74,6 +74,7 @@ public final class Panel extends Dialog {
     private String message;
     private android.graphics.Bitmap picture;
     private View top;
+    private boolean low;
     private static Panel current; // the one in front
     private Builder builder;
     private String inputHint, inputText;
@@ -98,6 +99,9 @@ public final class Panel extends Dialog {
 
     /** A picture under the title, such as a code to scan. */
     Panel picture(android.graphics.Bitmap b) { picture = b; return this; }
+
+    /** A small one in the corner, so that the page can be seen. */
+    Panel low() { low = true; return this; }
 
     /** Buttons under the title. */
     Panel top(View v) { top = v; return this; }
@@ -208,11 +212,11 @@ public final class Panel extends Dialog {
         list.setAdapter(adapter);
         // A real mouse or a touch screen works too.
         list.setOnItemClickListener((p, v, i, id) -> { selected = i; onExtra = false; activate(); });
-        box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        box.addView(list, low ? new LinearLayout.LayoutParams(-1, -2) : new LinearLayout.LayoutParams(-1, 0, 1));
 
         FrameLayout root = new FrameLayout(c);
         root.addView(box, new FrameLayout.LayoutParams(Ui.dp(c, Kind.TOUCH
-                ? Math.min(440, c.getResources().getConfiguration().screenWidthDp - 48) : 440), -1, Gravity.END));
+                ? Math.min(440, c.getResources().getConfiguration().screenWidthDp - 48) : low ? 300 : 440), low ? -2 : -1, Gravity.END | Gravity.BOTTOM));
         root.setOnClickListener(v -> cancel());
         // The box needs a focus target that is not the text box, or typing would never end.
         box.setFocusable(true);
@@ -220,6 +224,7 @@ public final class Panel extends Dialog {
         setContentView(root);
 
         Window w = getWindow();
+        if (low) w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
         w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT);
         Edges.fit(w, root, null);
         refresh();

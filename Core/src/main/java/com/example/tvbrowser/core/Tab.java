@@ -79,6 +79,11 @@ public abstract class Tab {
     /** Re-reads the user agent, JavaScript and desktop site settings, normal and per site. */
     public abstract void applySettings(Store s);
     public abstract void exitFullscreen();
+    /**
+     * Finds words on the page and marks them. {@code step} is 1 for the next place, -1 for the one before and 0 for a
+     * new search. The answer is like "3 of 12", or empty. Null as text takes the marks away.
+     */
+    public abstract void find(String text, int step, Reply result);
 
     /**
      * Calls a function of page.js, for example {@code move("down")}. The callback gets the

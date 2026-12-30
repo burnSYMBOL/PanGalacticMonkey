@@ -13,6 +13,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.speech.RecognizerIntent;
 import android.util.Log;
 import android.view.InputDevice;
 import android.view.KeyEvent;
@@ -79,6 +80,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected void pressed() { }
     protected void keyboardChanged(boolean up) { }
     protected void passwordsPicked(Uri file) { }
+    /** True when Back was for something the edition shows. */
+    protected boolean wentBack() { return false; }
 
     // ---- lifecycle ----
 
@@ -93,16 +96,14 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         pictures = new Pictures(this);
         Ui.theme(store.light, store.accent);
         buildScreen();
-        if (Kind.TOUCH) reopenTabs(state != null
-                || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
-        else if (!openIntent(getIntent())) openTab(store.home, null, true);
+        reopenTabs(state != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
         handler.postDelayed(this::lookForUpdate, 8000);
     }
 
-    /** Phones close apps they need the memory of. The tabs that were open then come back, and load when looked at. */
+    /** Phones close apps they need the memory of, so there the tabs come back. On a TV they do if someone wants it. */
     private void reopenTabs(boolean oldIntent) {
         Tab last = null;
-        for (Store.Link l : store.openTabs()) {
+        if (store.keepTabs()) for (Store.Link l : store.openTabs()) {
             boolean here = l.url.startsWith("*");
             Tab t = createTab(false);
             t.applySettings(store);
@@ -136,7 +137,6 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         barHeight = Ui.dp(this, Kind.TOUCH ? 52 : 48);
         root = new FrameLayout(this);
         stage = new FrameLayout(this);
-        stage.setTranslationY(barHeight);
         root.addView(stage);
         start = new StartPage(this, store, pictures, new StartActions());
         start.setVisibility(View.GONE);
@@ -146,7 +146,6 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         progress = new View(this);
         progress.setBackgroundColor(Ui.accentText);
         progress.setPivotX(0);
-        progress.setTranslationY(barHeight);
         progress.setVisibility(View.INVISIBLE);
         root.addView(progress, new FrameLayout.LayoutParams(-1, Ui.dp(this, 3)));
         cursor = new CursorView(this);
@@ -163,8 +162,102 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             keyboardChanged(up);
         });
         stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> remote.setBounds(r - l, root.getHeight() - root.getPaddingTop() - root.getPaddingBottom()));
+        placeBar();
         fitStage();
         showCursorMode();
+    }
+
+    // ---- fingers ----
+
+    /** The bar of a phone can be at the bottom, where a thumb reaches it. */
+    private boolean isBelow() { return Kind.TOUCH && store.barBelow(); }
+
+    private void placeBar() {
+        int side = isBelow() ? android.view.Gravity.BOTTOM : android.view.Gravity.TOP;
+        ((FrameLayout.LayoutParams) bar.getLayoutParams()).gravity = side;
+        ((FrameLayout.LayoutParams) progress.getLayoutParams()).gravity = side;
+        root.requestLayout();
+        slide(0);
+    }
+
+    private void slide(int ms) {
+        int down = isBelow() ? -barHeight : barHeight;
+        bar.animate().translationY(barVisible ? 0 : -down).setDuration(ms);
+        stage.animate().translationY(barVisible && !isBelow() ? barHeight : 0).setDuration(ms);
+        progress.animate().translationY(barVisible ? down : 0).setDuration(ms);
+    }
+
+    @Override
+    public void nextTab(int by) {
+        int i = tabs.indexOf(tab) + by;
+        if (i >= 0 && i < tabs.size()) switchTo(tabs.get(i));
+    }
+
+    private void share(String title, String url) {
+        startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_SUBJECT, title).putExtra(Intent.EXTRA_TEXT, url), null));
+    }
+
+    /** A finger that pulls down a page which is at its top. The page is only asked once it looks like that. */
+    private boolean pulling, pullAsked, pullFits;
+    private float pullX, pullY;
+    private android.widget.ImageView pullMark;
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (Kind.TOUCH) watchPull(e);
+        return super.dispatchTouchEvent(e);
+    }
+
+    private void watchPull(MotionEvent e) {
+        int far = Ui.dp(this, 150);
+        float down = e.getY() - pullY;
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pullX = e.getX();
+                pullY = e.getY();
+                pullAsked = pullFits = false;
+                float y = pullY - root.getPaddingTop() - stage.getTranslationY();
+                pulling = store.pullReloads() && !fullscreen && !keyboardUp && !tab.atStart && !tab.canScrollUp()
+                        && y > 0 && (!barVisible || y < root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() - barHeight);
+                return;
+            case MotionEvent.ACTION_MOVE:
+                if (!pulling) return;
+                if (!pullAsked && Math.abs(down) + Math.abs(e.getX() - pullX) > far / 6f) {
+                    if (down < Math.abs(e.getX() - pullX) * 2) {
+                        pulling = false;
+                        return;
+                    }
+                    pullAsked = true;
+                    tab.page("canUp(" + pullX / root.getWidth() + "," + (pullY - root.getPaddingTop() - stage.getTranslationY()) / stage.getHeight() + ",1)",
+                            r -> pullFits = "no".equals(r));
+                }
+                if (pullFits) showPull(down / far);
+                return;
+            case MotionEvent.ACTION_UP:
+                if (pulling && pullFits && down > far) tab.reload();
+                // fall through
+            default: // another finger, or taken over by the system
+                pulling = false;
+                if (pullMark != null) pullMark.setVisibility(View.GONE);
+        }
+    }
+
+    private void showPull(float part) {
+        int size = Ui.dp(this, 44);
+        if (pullMark == null) {
+            pullMark = new android.widget.ImageView(this);
+            pullMark.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+            root.addView(pullMark, new FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER_HORIZONTAL));
+        }
+        boolean ready = part > 1;
+        pullMark.setImageDrawable(Icon.of(this, Icon.RELOAD));
+        pullMark.setImageTintList(android.content.res.ColorStateList.valueOf(ready ? Ui.onAccent : Ui.ink));
+        pullMark.setBackground(Ui.round(this, ready ? Ui.accent : Ui.panel, 22));
+        pullMark.setVisibility(part > 0 ? View.VISIBLE : View.GONE);
+        pullMark.setTranslationY(stage.getTranslationY() + Math.min(part, 1.3f) * size - size / 2f);
+        pullMark.setAlpha(Math.max(0, Math.min(1, part)));
+        pullMark.setRotation(part * 270);
     }
 
     /** Turned, folded or resized. */
@@ -196,6 +289,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             if (q != null) url = Urls.fromInput(q, store.search);
         }
         if (url == null || !url.toLowerCase(Locale.ROOT).startsWith("http")) return false;
+        if (Panel.showing() != null) Panel.showing().dismiss();
         openTab(url, null, true);
         return true;
     }
@@ -224,7 +318,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected void onStop() {
         super.onStop();
         if (current == this) current = null;
-        if (Kind.TOUCH) rememberTabs();
+        if (store.keepTabs()) rememberTabs();
         stopPhone();
         remote.stop();
         if (tab != null) tab.setPaused(true);
@@ -304,6 +398,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     private final List<Tab> order = new ArrayList<>();
+    /** For opening again, the last one first. Never on disk. */
+    private final List<Store.Link> closed = new ArrayList<>();
 
     private void freeTabs(int keep) {
         int live = 0;
@@ -318,6 +414,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (i < 0) return;
         tabs.remove(i);
         order.remove(t);
+        if (!t.isPrivate && t.url.startsWith("http")) closed.add(new Store.Link(t.title, t.url));
+        if (closed.size() > 10) closed.remove(0);
         for (Tab other : tabs) if (other.opener == t) other.opener = null;
         if (t == tab) {
             if (fullscreen) t.exitFullscreen();
@@ -505,6 +603,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                     Ui.toast(this, "Opened in a new tab");
                 }));
                 rows.add(new Panel.Row("Copy link", () -> copy(target.link)));
+                if (Kind.TOUCH) rows.add(new Panel.Row("Share link\u2026", () -> share(target.text, target.link)));
             }
             if (target.media != null) {
                 rows.add(new Panel.Row("Save image or video", () -> save(target.media))
@@ -797,9 +896,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             bar.hover(null);
             if (bar.hasFocus()) focusPage();
         }
-        bar.animate().translationY(show ? 0 : -barHeight).setDuration(140);
-        stage.animate().translationY(show ? barHeight : 0).setDuration(140);
-        progress.animate().translationY(show ? barHeight : 0).setDuration(140);
+        slide(140);
     }
 
     private void goBackOrLeave() {
@@ -810,6 +907,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             tab.exitFullscreen();
         } else if (bar.hasFocus()) {
             focusPage();
+        } else if (wentBack()) {
+            return;
         } else if (tab.atStart && !tab.url.isEmpty()) {
             leaveStart();
             tab.cameFromStart = false; // or Back would go to and fro between the two
@@ -903,10 +1002,12 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         remote.stop();
         Panel p = new Panel(this, "Go to");
         String here = tab.atStart ? "" : tab.url;
+        boolean canListen = listener().resolveActivity(getPackageManager()) != null;
         p.input("Search or enter address", here, true, t -> load(Urls.fromInput(t, store.search)));
         p.rows(rows -> {
             rows.add(new Panel.Row("Go", p::submitText).stay());
             if (!Kind.TOUCH && (p.text().isEmpty() || p.text().equals(here))) rows.add(new Panel.Row("\uD83D\uDCF1 Type from your phone\u2026", this::phone));
+            if (canListen) rows.add(new Panel.Row("\uD83C\uDFA4 Say it\u2026", this::speak));
             String typed = p.text().toLowerCase(Locale.ROOT);
             boolean all = typed.isEmpty() || typed.equals(here.toLowerCase(Locale.ROOT));
             List<String> seen = new ArrayList<>();
@@ -915,6 +1016,37 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         });
         p.onTyping(t -> p.refresh());
         p.show();
+    }
+
+    /** Only offered where some app listens, which the TV's own microphone button may keep to itself. */
+    private void speak() { startActivityForResult(listener(), SPOKEN); }
+
+    private static Intent listener() {
+        return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH);
+    }
+
+    // ---- find on the page ----
+
+    private void find() {
+        new Panel(this, "Find on this page").input("Words to find", "", false, this::find).show();
+    }
+
+    private void find(String words) {
+        Tab t = tab;
+        Panel p = new Panel(this, words).low();
+        Tab.Reply found = n -> {
+            p.message(n.isEmpty() ? "Not on this page" : n);
+            if (p.isShowing()) p.refresh();
+        };
+        p.message("\u2026").rows(rows -> {
+            rows.add(new Panel.Row("Next", () -> t.find(words, 1, found)).stay());
+            rows.add(new Panel.Row("Previous", () -> t.find(words, -1, found)).stay());
+            rows.add(new Panel.Row("Done", null));
+        });
+        p.setOnDismissListener(d -> t.find(null, 0, null));
+        p.show();
+        t.find(words, 0, found);
     }
 
     private void suggest(List<Panel.Row> rows, List<Store.Link> from, String typed, List<String> seen) {
@@ -940,6 +1072,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 }).subtitle(t.atStart ? null : t.url).value(t == tab ? "\u25CF" : null).extra("\u2715", () -> closeTab(t)));
             }
             rows.add(new Panel.Row("+ New tab", () -> openTab(store.home, null, true)));
+            if (!closed.isEmpty()) rows.add(new Panel.Row("Reopen closed tab", () -> openTab(closed.remove(closed.size() - 1).url, null, true))
+                    .subtitle(closed.get(closed.size() - 1).title));
+            rows.add(new Panel.Row("Keep tabs for next time", () -> store.keepTabs(!store.keepTabs())).value(onOff(store.keepTabs())).stay());
         });
         p[0].show();
     }
@@ -955,6 +1090,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("History", this::history));
             rows.add(new Panel.Row("Downloads", downloads::show));
             rows.add(new Panel.Row("New tab", () -> openTab(store.home, null, true)));
+            if (Kind.TOUCH && !tab.atStart) rows.add(new Panel.Row("Share this page\u2026", () -> share(tab.title, tab.url)));
+            if (!tab.atStart) rows.add(new Panel.Row("Find on this page\u2026", this::find));
             addEditionMenu(rows);
             rows.add(new Panel.Row("Private browsing", this::togglePrivate).value(onOff(privateMode)));
             if (!Kind.TOUCH) rows.add(new Panel.Row("Phone and Send to TV\u2026", this::phone).value(onOff(store.phone)));
@@ -989,6 +1126,13 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 remote.wake();
             }).value(onOff(store.cursorAutoHide)).stay());
             }
+            if (Kind.TOUCH) {
+                rows.add(new Panel.Row("Address bar at the bottom", () -> {
+                    store.barBelow(!store.barBelow());
+                    placeBar();
+                }).value(onOff(store.barBelow())).stay());
+                rows.add(new Panel.Row("Pull down to reload", () -> store.pullReloads(!store.pullReloads())).value(onOff(store.pullReloads())).stay());
+            }
             rows.add(new Panel.Row("Always show the address bar", () -> {
                 store.keepBar = !store.keepBar;
                 store.saveSettings();
@@ -1017,7 +1161,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     // ---- theme ----
 
     /** The colour of the outline around links, for page.js. */
-    private String highlight() { return Theme.code(Theme.outline(store.accent)); }
+    protected String highlight() { return Theme.code(Theme.outline(store.accent)); }
 
     private void theme() {
         Panel[] p = new Panel[1];
@@ -1200,6 +1344,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (on[0]) {
             store.history.clear();
             store.saveHistory();
+            closed.clear();
         }
         if (on[3]) {
             for (int i = store.downloads.size() - 1; i >= 0; i--) {
@@ -1571,7 +1716,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     // ---- tile pictures ----
 
-    private static final int PICK_PICTURE = 71, PICK_BACKUP = 72;
+    private static final int PICK_PICTURE = 71, PICK_BACKUP = 72, SPOKEN = 74;
     static final int PICK_PASSWORDS = 73;
     private Store.Link pictureFor;
 
@@ -1624,6 +1769,11 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == SPOKEN && result == RESULT_OK && data != null) {
+            List<String> said = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (said != null && !said.isEmpty()) load(Urls.fromInput(said.get(0), store.search));
+            return;
+        }
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri == null) return;
         if (request == PICK_BACKUP) readBackup(uri);

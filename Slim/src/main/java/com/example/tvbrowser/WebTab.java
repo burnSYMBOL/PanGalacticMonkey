@@ -383,6 +383,18 @@ final class WebTab extends Tab {
         });
     }
 
+    @Override
+    public void find(String text, int step, Reply result) {
+        if (gone()) return;
+        if (text == null) {
+            web.clearMatches();
+            return;
+        }
+        web.setFindListener((at, all, done) -> { if (done) result.on(all == 0 ? "" : at + 1 + " of " + all); });
+        if (step == 0) web.findAllAsync(text);
+        else web.findNext(step > 0);
+    }
+
     void videoColorsChanged() {
         if (!gone()) attachColors(web);
     }

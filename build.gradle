@@ -5,9 +5,9 @@ plugins {
 
 // Shared by both editions.
 ext {
-    monkeyVersionCode = 30100
+    monkeyVersionCode = 30200
     // -PmonkeyVersion=2.0.0 makes a test build that sees the newest release as an update.
-    monkeyVersionName = findProperty('monkeyVersion') ?: '3.1.0'
+    monkeyVersionName = findProperty('monkeyVersion') ?: '3.2.0'
 }
 
 // The page scripts lose their comments and indentation on the way into the apps. Nothing else in them changes.

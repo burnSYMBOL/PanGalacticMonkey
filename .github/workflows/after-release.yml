@@ -1,0 +1,33 @@
+name: After a release
+
+# "Make a release" builds from a branch of its own. Once the owner publishes it, that branch becomes part of main.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  merge:
+    if: startsWith(github.event.release.target_commitish, 'release/V')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ github.event.release.target_commitish }}
+      V: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main, fetch-depth: 0 }
+      - name: Bring the code into main
+        run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git merge -q --no-edit "origin/$BRANCH"
+          git push -q origin main
+      - name: Close the reminder
+        run: |
+          n=$(gh issue list --state open --limit 100 --json number,title -q ".[] | select(.title == \"Version ${V#V} is ready to publish\") | .number")
+          [ -z "$n" ] || gh issue close "$n" --comment "Published."
+      - if: failure()
+        run: bash tools/tell.sh "The code of $V isn't in main yet" "The release is out and fine. Its branch \`$BRANCH\` doesn't fit main by itself, so somebody has to merge it by hand."

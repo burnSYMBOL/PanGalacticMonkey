@@ -80,6 +80,7 @@ public final class Store {
     public boolean lowMemory;
     /** Light bars and menus, and the colour of the highlight. */
     boolean light;
+    public boolean light() { return light; }
     int accent;
     /** The phone link, its secret code, and the newest version that was found. */
     boolean phone, updates;
@@ -159,7 +160,12 @@ public final class Store {
                 .apply();
     }
 
-    /** Phones only: what was open when the app was last left. */
+    /** Whether the tabs of last time come back. Only the one on screen loads, the others when looked at. */
+    boolean keepTabs() { return prefs.getBoolean("keep_tabs", Kind.TOUCH); }
+
+    void keepTabs(boolean on) { prefs.edit().putBoolean("keep_tabs", on).remove("open_tabs").apply(); }
+
+    /** What was open when the app was last left. */
     List<Link> openTabs() { return readLinks(prefs.getString("open_tabs", "[]")); }
 
     void openTabs(List<Link> open) { prefs.edit().putString("open_tabs", linksToJson(open).toString()).apply(); }
@@ -184,6 +190,23 @@ public final class Store {
     public boolean frameCounter() { return prefs.getBoolean("frame_counter", false); }
 
     public void setFrameCounter(boolean on) { prefs.edit().putBoolean("frame_counter", on).apply(); }
+
+    public boolean skipSponsors() { return prefs.getBoolean("skip_sponsors", false); }
+
+    public void setSkipSponsors(boolean on) { prefs.edit().putBoolean("skip_sponsors", on).apply(); }
+
+    public boolean smallWindow() { return prefs.getBoolean("small_window", false); }
+
+    public void setSmallWindow(boolean on) { prefs.edit().putBoolean("small_window", on).apply(); }
+
+    /** Phones only. */
+    boolean barBelow() { return prefs.getBoolean("bar_below", false); }
+
+    void barBelow(boolean on) { prefs.edit().putBoolean("bar_below", on).apply(); }
+
+    boolean pullReloads() { return prefs.getBoolean("pull_reloads", true); }
+
+    void pullReloads(boolean on) { prefs.edit().putBoolean("pull_reloads", on).apply(); }
 
     public void setFixVideoColors(boolean on) { prefs.edit().putBoolean("fix_video_colors", on).apply(); }
 
