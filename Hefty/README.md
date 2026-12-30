@@ -4,7 +4,7 @@
 
 A Chromium browser for Fire TV that runs Chrome extensions. The big sibling of PanGalactic Monkey's Slim and Chunky.
 
-**State: 0.1.0 is a [test version](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0). It has not been tried on a real Fire TV yet.**
+**[Download Hefty 0.1.0](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0).** Checked in an Android emulator with the ARM64 file. The ARM32 file and a real remote are still to be tried.
 
 ## What it is
 

@@ -9,6 +9,7 @@ import android.os.Looper;
 import android.util.Log;
 
 import com.example.tvbrowser.core.Store;
+import com.example.tvbrowser.core.VideoColors;
 
 import org.mozilla.geckoview.ContentBlocking;
 import org.mozilla.geckoview.GeckoResult;
@@ -50,7 +51,7 @@ final class Engine {
         GeckoRuntimeSettings.Builder settings = new GeckoRuntimeSettings.Builder();
         configure(c, settings);
         Store store = Store.get(c);
-        EngineColors.want(c, store.fixVideoColors());
+        EngineColors.want(c, fixesVideoColors(store));
         runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
                 .doubleTapZoomingEnabled(false)
@@ -73,7 +74,7 @@ final class Engine {
         GeckoResult.allOf(
                 builtIn("youtube", YOUTUBE_ID).then(e -> keep(youtube = e)),
                 builtIn("bridge", BRIDGE_ID).then(e -> keep(bridge = e)),
-                builtIn("colors", COLORS_ID).then(e -> filterIfNeeded(c, e, store.fixVideoColors())),
+                builtIn("colors", COLORS_ID).then(e -> filterIfNeeded(c, e, fixesVideoColors(store))),
                 helper(SMOOTH, store.smootherVideos()),
                 helper(MATCH, store.matchRate()),
                 helper(COUNTER, store.frameCounter())
@@ -151,6 +152,9 @@ final class Engine {
         GeckoResult<WebExtension> now = !fix ? put(e, false) : EngineColors.works(c).then(works -> put(e, !works));
         return now.then(x -> keep(colors = x));
     }
+
+    /** It costs nothing here, so it is on by itself where it is needed. */
+    static boolean fixesVideoColors(Store store) { return store.fixVideoColors(VideoColors.deviceSwapsThem()); }
 
     static void fixVideoColors(Context c, boolean on, Runnable done) {
         EngineColors.want(c, on);

@@ -102,7 +102,7 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
         rows.add(new Panel.Row("Userscripts", this::showScripts).value("" + scripts.scripts.size()));
     }
 
-    @Override public boolean fixesVideoColors() { return store.fixVideoColors(); }
+    @Override public boolean fixesVideoColors() { return store.fixVideoColors(false); }
 
     private void reloadClean() {
         for (Tab t : tabs) ((WebTab) t).adBlockerChanged();

@@ -81,16 +81,18 @@ def themes(sub='Light or dark, in any color', dots=8, size=30):
     half = f'<span style="width:{size + 26}px;height:{size + 6}px;border-radius:10px;background:linear-gradient(115deg,#fff 50%,#17171a 50.500%);box-shadow:0 2px 8px #0003;margin-right:18px"></span>'
     return f'<div style="display:flex;align-items:center">{half}{row}</div>' + cap('Themes', sub, 19)
 
+def note(text='* As far as we know, December 2026', color='#6e6e73', x='left:24px'): return f'<div style="position:absolute;{x};bottom:13px;font-size:12.500px;font-weight:500;letter-spacing:0;color:{color}">{text}</div>'
+
 def everything():
-    line = 'Firefox add-ons on your TV' if HEFTY_STATE else 'The first TV browser family with<br>Firefox add-ons and Chrome extensions'
-    a = [t(4, 8, 4, 10, WAVE + f'<div class="in" style="display:flex;align-items:center;gap:18px">{face(160)}<div class="h" style="text-align:left;color:#fff;font-size:60px;line-height:.98">PanGalactic<br><span style="font-weight:300">Monkey</span><div style="font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.2;margin-top:14px">{line}</div></div></div>', SUNSET)]
+    line = 'World’s smallest modern TV browser*<br>World’s first with Chrome extensions*'
+    a = [t(4, 8, 4, 10, WAVE + f'<div class="in" style="display:flex;align-items:center;gap:18px">{face(160)}<div class="h" style="text-align:left;color:#fff;font-size:60px;line-height:.98">PanGalactic<br><span style="font-weight:300">Monkey</span><div style="font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.25;margin-top:14px">{line}</div></div></div>' + note(color='#ffffffc0', x='right:24px'), SUNSET)]
     # The three
-    a += [t(8, 8, 5, 3, face(74) + '<div style="font-size:46px;font-weight:200;letter-spacing:-1px;margin-top:10px">Slim</div><div class="sub">Tiny. 0.3 MB.<br>For any Fire TV</div>'),
-          t(8, 11, 5, 4, face(112) + '<div style="font-size:44px;font-weight:900;letter-spacing:-2px;margin-top:10px">Chunky</div><div class="sub" style="color:#1d1d1fcc">Firefox engine<br>and add-ons</div>', SKY),
-          t(8, 15, 5, 3, stars(230, 360, 45) + f'<img class="in" src="{HEFTY}" style="width:128px"><div class="in h" style="font-size:44px;line-height:1.2;{GREEN}">Hefty</div><div class="in" style="font-size:14.500px;font-weight:500;color:#d9d2f3">Chromium edition</div>' + (f'<div class="in pill" style="font-size:13px;margin-top:9px">{HEFTY_STATE}</div>' if HEFTY_STATE else ''), SPACE)]
+    a += [t(8, 8, 5, 3, face(74) + '<div style="font-size:46px;font-weight:200;letter-spacing:-1px;margin-top:10px">Slim</div><div class="sub"><b style="color:#1f9d45">World’s smallest*</b><br>113 KB<br>For any Fire TV</div>'),
+          t(8, 11, 5, 4, face(112) + '<div style="font-size:44px;font-weight:900;letter-spacing:-2px;margin-top:10px">Chunky</div><div class="sub" style="color:#1d1d1fcc"><b>First with Firefox add-ons*</b><br>Lighter blue video fix</div>', SKY),
+          t(8, 15, 5, 3, stars(230, 360, 45) + f'<img class="in" src="{HEFTY}" style="width:128px"><div class="in h" style="font-size:44px;line-height:1.2;{GREEN}">Hefty</div><div class="in" style="font-size:14.500px;font-weight:600;color:#d9d2f3;line-height:1.3">World’s first with<br>Chrome extensions*</div>' + (f'<div class="in pill" style="font-size:13px;margin-top:9px">{HEFTY_STATE}</div>' if HEFTY_STATE else ''), SPACE)]
     # Above the middle
-    a += [t(1, 8, 3, 3, puzzle(66, '#ffbd2e', '#e0357a', 'pa') + cap('Firefox add-ons', 'Chunky', 17), 'background:linear-gradient(160deg,#fff7ec,#ffe3cf)'),
-          t(1, 11, 3, 4, puzzle(66, '#34c759', '#5e5ce6', 'pb') + cap('Chrome extensions', 'Hefty, in the works' if HEFTY_STATE else 'Hefty', 17), 'background:linear-gradient(160deg,#edf5ff,#d6ecff)'),
+    a += [t(1, 8, 3, 3, puzzle(66, '#ffbd2e', '#e0357a', 'pa') + cap('Firefox add-ons', 'Chunky. First on TV*', 17), 'background:linear-gradient(160deg,#fff7ec,#ffe3cf)'),
+          t(1, 11, 3, 4, puzzle(66, '#34c759', '#5e5ce6', 'pb') + cap('Chrome extensions', 'Hefty. First on any TV*', 17), 'background:linear-gradient(160deg,#edf5ff,#d6ecff)'),
           t(1, 15, 3, 3, ic('js', '#c77700', 54, 2) + cap('Userscripts', 'Slim', 17), 'background:linear-gradient(160deg,#fffbe6,#fff0b3)')]
     # Left
     a += [t(1, 1, 3, 4, NOADS), t(1, 5, 3, 3, ic('shield', '#1f9d45', 56) + cap('Ad blocker', 'Slim', 17)),
@@ -112,12 +114,12 @@ def everything():
 
 def slim():
     lime = 'linear-gradient(120deg,#1f9d45,#30d158)'
-    return [t(1, 1, 6, 10, face(150) + '<div style="font-size:104px;font-weight:100;letter-spacing:-4px;line-height:1;margin-top:10px">Slim</div><div class="sub" style="font-size:21px">The tiny one. Runs on almost any Fire TV or Android TV.</div>', 'background:linear-gradient(160deg,#f4fff7,#d9f7e2)'),
-        t(1, 11, 3, 5, number('0.3 MB', 'One of the smallest TV browsers', 'About 15 times smaller than TV Bro', lime)),
-        t(4, 11, 3, 5, number('−50%', 'Start time', 'Version 2.0 against 1.4.3', lime)),
+    return [t(1, 1, 6, 10, face(120) + '<div style="font-size:92px;font-weight:100;letter-spacing:-4px;line-height:1;margin-top:10px">Slim</div><div style="font-size:27px;font-weight:700;letter-spacing:-.8px;line-height:1.15;margin-top:8px">The world’s smallest modern<br>Android TV web browser*</div><div class="sub" style="font-size:18px">Runs on almost any Fire TV or Android TV</div>' + note('* By app size, among current general-purpose TV browsers we know of, December 2026'), 'background:linear-gradient(160deg,#f4fff7,#d9f7e2)'),
+        t(1, 11, 3, 5, number('113 KB', 'World’s smallest*', 'About 36 times smaller than TV Bro', lime)),
+        t(4, 11, 3, 5, number('−60%', 'App size', 'Version 3.0 against 2.3', lime)),
         t(7, 16, 2, 9, themes(size=26)),
         t(1, 16, 6, 9, screen('slim-ads.png', 430, 0) + cap('Ad blocker built in', 'EasyList and more lists, or add your own. Allow ads on sites you like.', 24), '', 'dark'),
-        t(7, 1, 3, 5, NOADS), t(10, 1, 3, 5, ic('js', '#c77700', 58, 2) + cap('Userscripts', 'The smallest TV browser with them', 19), 'background:linear-gradient(160deg,#fffbe6,#fff0b3)'),
+        t(7, 1, 3, 5, NOADS), t(10, 1, 3, 5, ic('js', '#c77700', 58, 2) + cap('Userscripts', 'Your own scripts on any site', 19), 'background:linear-gradient(160deg,#fffbe6,#fff0b3)'),
         t(7, 6, 6, 5, REMOTE.replace('width=112 height=112', 'width=150 height=150', 1) + cap('Made for the remote', 'A pointer or tabbing.<br>Play/Pause switches.', 21)),
         t(7, 11, 3, 5, number('−90%', 'Ad blocker ready sooner', 'Version 2.2 against 2.1', lime)),
         t(10, 11, 3, 5, ic('chip', '#1f9d45', 58) + cap('Low-memory mode', 'On by itself on the smallest sticks', 19)),
@@ -127,11 +129,11 @@ def slim():
 def chunky():
     hot = 'linear-gradient(120deg,#ff9f0a,#ff375f)'
     row = lambda n, c, s='ON': f'<div style="display:flex;align-items:center;gap:14px;background:#2a2a2e;border-radius:13px;padding:12px 16px;margin-top:10px;font-size:18px;font-weight:500"><span style="width:30px;height:30px;border-radius:8px;background:{c}"></span>{n}<span style="margin-left:auto;color:#3dff71;font-size:15px;font-weight:600">{s}</span></div>'
-    return [t(1, 9, 7, 9, '<svg style="position:absolute;inset:0" width="100%" height="100%" viewBox="0 0 600 500" preserveAspectRatio="none"><circle cx="70" cy="30" r="190" fill="#fff" opacity=".16"/><circle cx="560" cy="470" r="230" fill="#fff" opacity=".14"/></svg>' + f'<div class="in">{face(230)}</div><div class="in" style="font-size:112px;font-weight:900;letter-spacing:-6px;line-height:1;margin-top:8px">Chunky</div><div class="in sub" style="font-size:21px;color:#1d1d1fd0">The heavyweight, with Firefox\'s engine</div>', SKY),
+    return [t(1, 9, 7, 9, '<svg style="position:absolute;inset:0" width="100%" height="100%" viewBox="0 0 600 500" preserveAspectRatio="none"><circle cx="70" cy="30" r="190" fill="#fff" opacity=".16"/><circle cx="560" cy="470" r="230" fill="#fff" opacity=".14"/></svg>' + f'<div class="in">{face(230)}</div><div class="in" style="font-size:112px;font-weight:900;letter-spacing:-6px;line-height:1;margin-top:8px">Chunky</div><div class="in sub" style="font-size:27px;font-weight:700;letter-spacing:-.8px;color:#1d1d1f">The world’s first TV browser<br>with Firefox add-ons*</div>' + note(color='#1d1d1fb0'), SKY),
         t(1, 1, 7, 8, f'<div style="width:380px;text-align:left"><div style="display:flex;align-items:center;gap:14px">{puzzle(52, "#ffbd2e", "#e0357a", "pc")}<span style="font-size:27px;font-weight:700;letter-spacing:-.8px">Firefox add-ons</span></div><div style="height:8px"></div>{row("uBlock Origin", "linear-gradient(#ff5a4f,#a3140c)")}{row("Tampermonkey", "linear-gradient(#5c5c66,#222)")}{row("Dark Reader", "linear-gradient(#3b6fd1,#17233f)")}<div class="sub" style="margin-top:14px">Install them from Mozilla\'s own site, with the remote.</div></div>', '', 'dark'),
-        t(1, 18, 4, 4, number('−61%', 'Start time', 'Version 2.0<br>against 1.4.3', hot)), t(1, 22, 4, 3, number('−35%', 'Memory', '2.0 against<br>1.4.3', hot).replace('62px', '50px')),
+        t(1, 18, 4, 4, number('29 fps', 'With the blue fix on', '30 fps video in a page,<br>emulator test', hot).replace('62px', '56px')), t(1, 22, 4, 3, number('2.5×', 'Smoother fix', '3.0 against 2.3,<br>same test', hot).replace('62px', '50px')),
         t(5, 18, 3, 7, f'<div style="display:flex;align-items:center;gap:26px">{NOADS}<div style="text-align:left"><div style="font-size:19px">No ads, and no<br>one-minute stop</div><div class="sub">Built in and on from the start</div></div></div>'),
-        t(8, 1, 5, 4, SPLIT.replace('width=74 height=74', 'width=104 height=104', 1) + cap('Fixes blue<br>videos', 'By itself on known<br>faulty updates', 20)),
+        t(8, 1, 5, 4, SPLIT.replace('width=74 height=74', 'width=104 height=104', 1) + cap('Fixes blue<br>videos', 'With almost no<br>frames lost', 20)),
         t(8, 5, 5, 4, ic('gear', '#ff6a3d', 84) + cap('Add-on settings', 'Scroll and click them<br>with the remote', 20), 'background:linear-gradient(160deg,#fff7ec,#ffe3cf)'),
         t(8, 9, 5, 5, screen('start.png', 276, -4) + cap('Start page', 'Your bookmarks as tiles', 19), '', 'dark'),
         t(8, 14, 5, 4, themes('Light or dark,<br>in any color', 4, 34)),
@@ -144,8 +146,8 @@ def hefty():
     def v(r, c, h, w, body, extra=''): return t(r, c, h, w, body, violet + ';' + extra)
     row = lambda n, c: f'<span style="width:62px;height:62px;border-radius:16px;background:{c};display:flex;align-items:center;justify-content:center">{ic(n, "#fff", 34, 2)}</span>'
     stick = lambda n, y: f'<div style="display:flex;align-items:center;gap:14px;font-size:18px;font-weight:600;margin-top:13px"><span style="width:16px;height:44px;border-radius:5px;background:linear-gradient(90deg,#4a4a52,#111);box-shadow:0 0 0 1px #6a5a9e"></span><span style="text-align:left">{n}<br><span style="font-size:14px;font-weight:500;color:#b9afe0">{y}</span></span></div>'
-    return [t(1, 8, 9, 10, stars(660, 680, 150) + f'<img class="in" src="{HEFTY}" style="width:356px;filter:drop-shadow(0 18px 30px #0009)"><div class="in h" style="font-size:120px;letter-spacing:-5px;line-height:1.12;padding-right:8px;{GREEN}">Hefty</div><div class="in" style="font-size:22px;font-weight:500;color:#d9d2f3">A full Chromium browser for your TV</div>' + (f'<div class="in pill" style="font-size:17px">{HEFTY_STATE}</div>' if HEFTY_STATE else ''), SPACE),
-        v(1, 1, 5, 7, puzzle(112, '#34c759', '#0a84ff', 'pd') + cap('Chrome extensions', '', 28) + sub('Made to install from the Chrome Web Store' if HEFTY_STATE else 'The first TV browser that installs them')),
+    return [t(1, 8, 9, 10, stars(660, 680, 150) + f'<img class="in" src="{HEFTY}" style="width:356px;filter:drop-shadow(0 18px 30px #0009)"><div class="in h" style="font-size:120px;letter-spacing:-5px;line-height:1.12;padding-right:8px;{GREEN}">Hefty</div><div class="in" style="font-size:29px;font-weight:700;letter-spacing:-.8px;line-height:1.15;color:#fff">The world’s first TV browser<br>with Chrome extensions*</div>' + note(color='#b9afe0') + (f'<div class="in pill" style="font-size:17px">{HEFTY_STATE}</div>' if HEFTY_STATE else ''), SPACE),
+        v(1, 1, 5, 7, puzzle(112, '#34c759', '#0a84ff', 'pd') + cap('Chrome extensions', '', 28) + sub('Straight from the Chrome Web Store')),
         v(6, 1, 4, 7, f'<div style="display:flex;gap:16px">{row("shield", "linear-gradient(#ff5a4f,#a3140c)")}{row("eyeoff", "linear-gradient(#0a84ff,#2440a8)")}</div>' + cap('uBlock Origin included', '', 22) + sub('And no Google tracking')),
         v(1, 18, 4, 7, f'<div class="h" style="font-size:96px;letter-spacing:-5px;padding:0 8px 6px 0;{GREEN}">159</div>' + cap('Chromium, up to date', '', 22) + sub('The engine Chrome and Silk are built on')),
         v(5, 18, 5, 7, '<div>' + '<div style="font-size:22px;font-weight:700">For newer sticks</div>' + stick('Fire TV Stick 4K', '2nd generation') + stick('Fire TV Stick 4K Max', '2nd generation') + stick('Fire TV Stick 4K Plus', '2025') + '</div>'),

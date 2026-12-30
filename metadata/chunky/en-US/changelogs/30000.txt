@@ -1,0 +1,2 @@
+- Fix blue videos now costs almost no smoothness, and turns on by itself on the first Fire TV Stick 4K Max with the faulty update
+- Less memory used, and pages start loading sooner

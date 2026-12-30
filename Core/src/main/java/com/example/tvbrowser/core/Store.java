@@ -163,7 +163,8 @@ public final class Store {
     }
 
     /** Off until the person turns it on, on every device: it costs frames. */
-    public boolean fixVideoColors() { return prefs.getBoolean("fix_video_colors", false); }
+    /** Until the person chooses, it is as given. */
+    public boolean fixVideoColors(boolean otherwise) { return prefs.getBoolean("fix_video_colors", otherwise); }
 
     /** On until the person turns it off: no 4K, no 60 frames a second and no AV1. */
     public boolean smootherVideos() { return prefs.getBoolean("smoother_videos", true); }

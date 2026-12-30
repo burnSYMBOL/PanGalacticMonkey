@@ -7,8 +7,8 @@ import java.util.regex.Pattern;
 /**
  * Videos that come out blue, faces most of all. Fire TV updates PS7713/5462 and /5463 (December 2026) make the
  * graphics chip of the first Fire TV Stick 4K Max swap a video's two color channels. It hits apps that draw video
- * themselves, as Gecko does. The setting swaps them back, with colors.js. It costs frames, so it is off until the
- * person turns it on.
+ * themselves, as Gecko does. The setting swaps them back: Chunky inside its engine (EngineColors), at no cost, and Slim
+ * with a filter on the page (colors.js), which costs frames, so there it is off until the person turns it on.
  */
 public final class VideoColors {
     /** Written PS7713/5462 on screen, and PS7713.5462N inside Android's own names. */
