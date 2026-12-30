@@ -2,11 +2,11 @@ A web browser for phones and tablets with Firefox's engine and extensions.
 <ul>
 <li>Firefox extensions such as uBlock Origin and Dark Reader</li>
 <li>YouTube without ads</li>
-<li>Saved passwords, encrypted and filled in after your PIN, with import from Bitwarden, Apple, Chrome, Firefox and others</li>
+<li>Saved passwords, encrypted and filled in after your PIN, with import from Bitwarden, Apple and others</li>
 <li>Bar and menus that fit phones and tablets, upright or sideways</li>
 <li>Start page with search bar, tiles, folders and your own tile pictures</li>
 <li>Tabs that come back after Android closed the app</li>
-<li>Bookmarks with folders, with import from and export to other browsers</li>
+<li>Bookmarks with folders, with import and export</li>
 <li>History, private browsing, downloads, themes and settings for each site</li>
 </ul>
 For TVs there is a separate version that is made for the remote.
