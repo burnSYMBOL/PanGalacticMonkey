@@ -1,0 +1,5 @@
+- The same version as Slim and Chunky from now on
+- Hefty Monkey in Settings, Media: passwords behind a PIN, start page, sponsor skipping, colors
+- One backup file for Slim, Chunky and Hefty
+- Smoother video, Fix blue videos and pointer speed
+- Smaller download

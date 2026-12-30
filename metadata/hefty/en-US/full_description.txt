@@ -3,6 +3,8 @@ A Chromium web browser for Fire TV and Android TV that runs Chrome extensions. u
 <li>Extensions from the Chrome Web Store</li>
 <li>Move from link to link with the D-pad, or hold the center button for a pointer</li>
 <li>Vertical tabs, bookmarks, history, private browsing and downloads</li>
+<li>Passwords behind a PIN, a start page with your bookmarks, and sponsor skipping, all off until you turn them on</li>
+<li>One backup file for Slim, Chunky and Hefty</li>
 <li>No Google tracking</li>
 </ul>
 Needs Android 10 (Fire OS 8) and about 2 GB of memory. The 32-bit file and a real remote have not been checked yet. On an older stick, use Slim or Chunky.

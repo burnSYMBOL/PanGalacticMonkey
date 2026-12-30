@@ -38,7 +38,7 @@
 | **Firefox add-ons on TV** | Chunky: installs them from addons.mozilla.org |
 | **Ad blocking** | All three editions, on YouTube too |
 | **Price** | Free, open source, no account, no data collected by the app |
-| **Latest version** | Slim and Chunky 3.3.0, Hefty 0.1.0 (December 2026) |
+| **Latest version** | 3.3.0 for Slim, Chunky and Hefty |
 
 <img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 118 KB), first TV browser with Chrome extensions (Hefty), as far as we know, and Firefox add-ons (Chunky)"/>
 
@@ -52,7 +52,7 @@
 | **Add-ons** | Userscripts | **Firefox add-ons** | **Chrome extensions** |
 | **Ad blocker** | Built in | uBlock Origin add-on | uBlock Origin included |
 | **Only here** | Smallest, runs on almost anything | Passwords with a PIN, small video window, smooth blue-video fix | Tab groups |
-| **Size** | **0.12 MB (118 KB)** | About 90 MB | About 175 MB |
+| **Size** | **0.12 MB (118 KB)** | About 90 MB | About 140 MB |
 | **Best for** | Any Fire TV with Fire OS | Add-on fans, 2 GB of memory | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
 
@@ -62,27 +62,27 @@
 
 ✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no &nbsp; ❔ not tried yet
 
-| | 🐒 **Slim 3.3** | 🦍 **Chunky 3.3** | 🏋️ **Hefty 0.1** |
+| | 🐒 **Slim 3.3** | 🦍 **Chunky 3.3** | 🏋️ **Hefty 3.3** |
 |:--|:--|:--|:--|
 | **BASICS** | | | |
 | Web engine | Android WebView, kept up to date by the device | Firefox (GeckoView 162) | Chromium 159 |
-| Download | **118 KB** | 91 to 94 MB | 176 MB (32-bit), 304 MB (64-bit) |
+| Download | **118 KB** | 91 to 94 MB | 139 MB (32-bit), 157 MB (64-bit) |
 | Android | 5.0 or newer | 8.0 or newer | 10 or newer, about 2 GB of memory |
 | Fire TV | Every Fire OS model, but not Vega OS | Fire OS 7 or newer, so most sticks | 4K and 4K Max (2nd gen), 4K Plus |
 | Phones and tablets | ✅ Touch version | ✅ Touch version | ✅ Same app |
 | **ADS AND EXTENSIONS** | | | |
 | Ad blocker | ✅ Built in, with your own lists | 🧩 uBlock Origin, a Firefox add-on | ✅ uBlock Origin included |
-| YouTube without ads | ✅ Built in | ✅ Built in | ✅ Through uBlock Origin |
+| YouTube without ads | ✅ Built in | ✅ Built in | ✅ Built in, and through uBlock Origin |
 | Hide cookie pop-ups | ✅ Off at first | 🧩 Suggested add-on | 🧩 With uBlock Origin's lists, not tried yet |
 | Extensions | ❌ | ✅ **Firefox add-ons**, five suggested ones | ✅ **Chrome extensions** |
 | Userscripts | ✅ Built in | 🧩 With Tampermonkey | 🧩 With an extension, not tried yet |
-| Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | 🧩 With an extension, not tried yet |
+| Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | ✅ Off at first |
 | **VIDEO** | | | |
-| Fix blue videos on Fire TV | ✅ Costs smoothness | ✅ Hardly any cost | ❌ In the works |
-| Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ❌ In the works |
+| Fix blue videos on Fire TV | ✅ Costs smoothness | ✅ Hardly any cost | ✅ Off at first |
+| Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ✅ Off at first |
 | Match the TV's refresh rate to the video | ❌ | ✅ On TV, off at first | ❌ |
 | Small window while you use other apps | ❌ | ✅ Off at first, where Android allows it | ❔ Not tried yet |
-| Go on with a stopped YouTube video from another site | ✅ | ✅ | ❌ |
+| Go on with a stopped YouTube video from another site | ✅ | ✅ | ✅ |
 | **READING AND TABS** | | | |
 | Find on the page | ✅ | ✅ | ✅ |
 | Reader view | ✅ | ✅ | ✅ |
@@ -92,14 +92,14 @@
 | Tab groups | ❌ | ❌ | ✅ |
 | Private browsing | ✅ | ✅ | ✅ |
 | **PASSWORDS AND FORMS** | | | |
-| Saved passwords | ❌ | ✅ Encrypted, with a PIN, off at first | ✔️ Beta, off at first, needs a screen lock |
-| Import passwords from other apps | ❌ | ✅ 11 apps and browsers | ✔️ Beta |
+| Saved passwords | ❌ | ✅ Encrypted, with a PIN, off at first | ✅ Encrypted, with a PIN, off at first |
+| Import passwords from other apps | ❌ | ✅ 11 apps and browsers | ✅ The same ones, where the device has a file app |
 | Fill in addresses | ❌ | ✅ With the PIN | ❔ Not tried yet |
 | **REMOTE AND TYPING** | | | |
 | Pointer and link-by-link control | ✅ | ✅ | ✅ On devices that report themselves as a TV |
 | Type from your phone, send pages to the TV | ✅ | ✅ | ❌ |
 | Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ❔ Not tried yet |
-| Pointer and scroll speed | ✅ | ✅ | ❌ |
+| Pointer speed | ✅ | ✅ | ✅ |
 | **ON PHONES AND TABLETS** | | | |
 | Address bar at the bottom | ✅ | ✅ | ✅ |
 | Swipe over the bar to change tabs | ✅ | ✅ | ❔ Not tried yet |
@@ -107,15 +107,15 @@
 | Share pages and links | ✅ | ✅ | ✅ |
 | **MAKE IT YOURS** | | | |
 | Light and dark | ✅ | ✅ | ✅ |
-| Any highlight color | ✅ | ✅ | ❌ |
+| Highlight color | ✅ Any color | ✅ Any color | ✅ A set of colors |
 | User agent switcher | ✅ 6 to pick from, or your own | ✅ 6 to pick from, or your own | ✔️ Desktop or phone site |
 | Settings for single sites | ✅ | ✅ | ✅ |
-| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✔️ Own new tab page |
+| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ Off at first |
 | Low-memory mode | ✅ Off at first | ✅ On at first | ❌ In the works |
 | Drops extras by itself when memory runs out | ❌ | ✅ On at first | ❌ |
 | **YOUR DATA** | | | |
-| Import and export bookmarks | ✅ Files of every common browser | ✅ Files of every common browser | ✔️ HTML files. More in the works |
-| Backup and restore | ✅ | ✅ Also reads Slim's, and the other way round | ✔️ Its own. Sharing in the works |
+| Import and export bookmarks | ✅ Files of every common browser | ✅ Files of every common browser | ✅ Files of every common browser |
+| Backup and restore | ✅ | ✅ Also reads Slim's, and the other way round | ✅ Also reads Slim's and Chunky's, and the other way round |
 | Clear browsing data | ✅ | ✅ | ✅ |
 | Update notices | ✅ Picks the right file | ✅ Picks the right file | ✅ |
 
@@ -133,7 +133,7 @@
 
 ## 🚀 New in 3.3.0
 
-<img src="docs/art/release-3.3.0.svg" width="100%" alt="PanGalactic Monkey 3.3.0: Slim gets a reader view, sponsor skipping and cookie pop-up hiding in a smaller download, Chunky gets suggested add-ons and a low-power mode, and one backup file works in both"/>
+<img src="docs/art/release-3.3.0.svg" width="100%" alt="PanGalactic Monkey 3.3.0: Slim gets a reader view, sponsor skipping and cookie pop-up hiding in a smaller download, Chunky gets suggested add-ons and a low-power mode, Hefty gets passwords, a start page and a smaller download, and one backup file works in all three"/>
 
 **Slim: more in it, and smaller than before**
 - **Reader view:** only the article, in large text  
@@ -147,9 +147,21 @@
 - **Translate on this device** as well, so nothing is sent. Off until you turn it on. Only on 64-bit phones, tablets and TV boxes, not on Fire TV  
 - **Reader view fixed:** links were dark blue on black in the dark theme, and text was too pale with Dark Reader on  
 
-**Both**
+**Hefty: its first big update, now with the same version as Slim and Chunky**
+- **Hefty Monkey**, a new page in Settings → Media, brings what Slim and Chunky have:  
+  - Saved passwords, encrypted behind a PIN, with import from other apps. Off until you turn them on  
+  - A start page with your bookmark tiles. Off until you turn it on  
+  - YouTube ad blocking next to uBlock Origin, and sponsor skipping. Skipping is off until you turn it on  
+  - Any of our highlight colors  
+- **Smoother video** and **Fix blue videos**, both off until you turn them on  
+- **Pointer speed:** slow, normal or fast  
+- **Bookmarks** from the file of any common browser  
+- **Smaller download:** 139 MB instead of 176 MB for Fire TV, and 157 MB instead of 304 MB for 64-bit  
+
+**Slim and Chunky**
 - **Translate with Google:** one press shows the page in your language, on every Fire TV too. Google gets the page's address, and only when you press it. Pages behind a sign-in don't work this way  
-- **One backup file:** save it in Slim and restore it in Chunky, or the other way round. Bookmarks, settings, userscripts and your list of add-ons come along. Passwords never do  
+- **One backup file:** bookmarks and settings move between Slim, Chunky and Hefty in any direction. Userscripts and your list of add-ons move between Slim and Chunky. Passwords never do  
+- **One version number:** Slim, Chunky and Hefty now come out together, with the same version  
 - **[Which one is right for my device?](https://burnsymbol.github.io/PanGalacticMonkey/choose.html)** A page that tells you what runs on your Fire TV, TV or phone  
 
 <details>
@@ -292,7 +304,7 @@ Both editions were rewritten from scratch.
 
 **The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
 
-**[Download Hefty 0.1.0](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
+**[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 
 > Checked in an Android emulator with the ARM64 file. The ARM32 file and a real remote are still to be tried, so please [tell us](https://github.com/burnSYMBOL/PanGalacticMonkey/issues) how it goes on yours.
 
