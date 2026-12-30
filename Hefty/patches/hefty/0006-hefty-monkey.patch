@@ -1,0 +1,503 @@
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index dfa2512..fe68043 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -143,6 +143,12 @@ found in the LICENSE file.
+     <string name="bare_welcome_hint_background_media">Keep audio playing when you switch apps or lock the screen</string>
+     <string name="bare_tv_cursor_title">Remote pointer</string>
+     <string name="bare_tv_cursor_summary">Hold the center button on a page to move a pointer. Hold it again to go back to links</string>
++    <string name="bare_tv_cursor_speed_title">Pointer speed</string>
++    <string name="bare_tv_cursor_speed_slow">Slow</string>
++    <string name="bare_tv_cursor_speed_normal">Normal</string>
++    <string name="bare_tv_cursor_speed_fast">Fast</string>
++    <string name="hefty_monkey_title">Hefty Monkey</string>
++    <string name="hefty_monkey_summary">YouTube ads and sponsors, passwords with a PIN, start page, colors and backup</string>
+     <string name="bare_tv_smooth_video_title">Smoother video</string>
+     <string name="bare_tv_smooth_video_summary">Skips 4K, 60 fps and AV1. Takes effect after a restart</string>
+     <string name="bare_tv_fix_blue_video_title">Fix blue videos</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+index da94908..2653750 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+@@ -45,6 +45,7 @@ public final class BareTvCursor {
+     private static final int WHEEL_TICK_DP = 64;
+     private static final int TAP_MS = 50;
+     private static final int VISIBLE_DP = 8;
++    private static final float[] SPEEDS = {0.55f, 1f, 1.7f};
+ 
+     private final ComponentActivity mActivity;
+     private final Choreographer.FrameCallback mFrame = this::onFrame;
+@@ -62,6 +63,7 @@ public final class BareTvCursor {
+     private boolean mBottomBarAllowed;
+     private float mX;
+     private float mY;
++    private float mSpeed = 1f;
+ 
+     public BareTvCursor(ComponentActivity activity) {
+         mActivity = activity;
+@@ -78,6 +80,19 @@ public final class BareTvCursor {
+                 .writeBoolean(ChromePreferenceKeys.BARE_TV_CURSOR, enabled);
+     }
+ 
++    /** 0 slow, 1 normal, 2 fast. */
++    public static int getSpeed() {
++        int speed =
++                ChromeSharedPreferences.getInstance()
++                        .readInt(ChromePreferenceKeys.BARE_TV_CURSOR_SPEED, 1);
++        return Math.max(0, Math.min(speed, SPEEDS.length - 1));
++    }
++
++    public static void setSpeed(int speed) {
++        ChromeSharedPreferences.getInstance()
++                .writeInt(ChromePreferenceKeys.BARE_TV_CURSOR_SPEED, speed);
++    }
++
+     /** Takes the remote's keys while a web page has focus. */
+     public boolean dispatchKeyEvent(@Nullable Tab tab, KeyEvent event) {
+         if (!DeviceInfo.isTV() || mReplaying) return false;
+@@ -173,6 +188,7 @@ public final class BareTvCursor {
+ 
+     private void start(View page, int key) {
+         boolean moving = mHeldKey != 0;
++        mSpeed = SPEEDS[getSpeed()];
+         mHeldKey = key;
+         mHeldSinceMs = SystemClock.uptimeMillis();
+         // A new press at the edge leaves the page for the bar there, so a hold only scrolls.
+@@ -195,7 +211,8 @@ public final class BareTvCursor {
+         mLastFrameNanos = nanos;
+         float held = SystemClock.uptimeMillis() - mHeldSinceMs;
+         float ramp = Math.min(1f, held / SPEED_UP_MS);
+-        float speed = MIN_SPEED_DP_PER_S + (MAX_SPEED_DP_PER_S - MIN_SPEED_DP_PER_S) * ramp;
++        float speed =
++                mSpeed * (MIN_SPEED_DP_PER_S + (MAX_SPEED_DP_PER_S - MIN_SPEED_DP_PER_S) * ramp);
+         if (held > HOLD_MS / 2f) {
+             boolean allowed =
+                     mHeldKey == KeyEvent.KEYCODE_DPAD_UP ? mTopBarAllowed : mBottomBarAllowed;
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+index c606e1c..239437e 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+@@ -7,6 +7,8 @@ package org.chromium.chrome.browser.media.settings;
+ import android.content.Context;
+ import android.os.Bundle;
+ 
++import androidx.preference.Preference;
++
+ import org.chromium.base.DeviceInfo;
+ import org.chromium.base.supplier.MonotonicObservableSupplier;
+ import org.chromium.base.supplier.ObservableSuppliers;
+@@ -21,6 +23,8 @@ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.chrome.browser.preferences.Pref;
+ import org.chromium.chrome.browser.settings.ChromeBaseSettingsFragment;
++import org.chromium.chrome.browser.tab.TabLaunchType;
++import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
+ import org.chromium.components.browser_ui.settings.ChromeSwitchPreference;
+ import org.chromium.components.browser_ui.settings.SettingsUtils;
+ import org.chromium.components.prefs.PrefService;
+@@ -32,6 +36,14 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+ 
+     public static final String PREF_BACKGROUND_MEDIA_PLAYBACK = "background_media_playback";
+     static final String PREF_HAPTICS = "bare_haptics";
++    /** The settings page of Hefty's own extension. */
++    private static final String HELPER_SETTINGS =
++            "chrome-extension://emlobcfaoblmampnckkjicpnclgjcpbf/settings.html";
++    private static final int[] SPEED_NAMES = {
++        R.string.bare_tv_cursor_speed_slow,
++        R.string.bare_tv_cursor_speed_normal,
++        R.string.bare_tv_cursor_speed_fast
++    };
+     static final String PREF_FULLSCREEN_FOLLOWS_ORIENTATION = "fullscreen_follows_orientation";
+     static final String PREF_BARE_PLAYER = "bare_player";
+ 
+@@ -43,7 +55,7 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+         ChromeSwitchPreference cursor = new ChromeSwitchPreference(getContext(), null);
+         cursor.setKey("bare_tv_cursor");
+         cursor.setPersistent(false);
+-        cursor.setOrder(-1);
++        cursor.setOrder(-2);
+         cursor.setTitle(R.string.bare_tv_cursor_title);
+         cursor.setSummary(R.string.bare_tv_cursor_summary);
+         cursor.setChecked(BareTvCursor.isEnabled());
+@@ -53,6 +65,37 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+                     return true;
+                 });
+         getPreferenceScreen().addPreference(cursor);
++
++        Preference speed = new Preference(getContext());
++        speed.setKey("bare_tv_cursor_speed");
++        speed.setPersistent(false);
++        speed.setOrder(-1);
++        speed.setTitle(R.string.bare_tv_cursor_speed_title);
++        speed.setSummary(SPEED_NAMES[BareTvCursor.getSpeed()]);
++        speed.setOnPreferenceClickListener(
++                preference -> {
++                    int next = (BareTvCursor.getSpeed() + 1) % SPEED_NAMES.length;
++                    BareTvCursor.setSpeed(next);
++                    preference.setSummary(SPEED_NAMES[next]);
++                    return true;
++                });
++        getPreferenceScreen().addPreference(speed);
++    }
++
++    private void addHelperRow() {
++        Preference helper = new Preference(getContext());
++        helper.setKey("hefty_monkey");
++        helper.setPersistent(false);
++        helper.setOrder(-3);
++        helper.setTitle(R.string.hefty_monkey_title);
++        helper.setSummary(R.string.hefty_monkey_summary);
++        helper.setOnPreferenceClickListener(
++                preference -> {
++                    new ChromeAsyncTabLauncher(/* incognito= */ false)
++                            .launchUrl(HELPER_SETTINGS, TabLaunchType.FROM_CHROME_UI);
++                    return true;
++                });
++        getPreferenceScreen().addPreference(helper);
+     }
+ 
+     private void addTvVideoSwitch() {
+@@ -113,6 +156,7 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+                     return true;
+                 });
+ 
++        addHelperRow();
+         if (DeviceInfo.isTV()) {
+             addTvCursorSwitch();
+             addTvVideoSwitch();
+diff --git a/chrome/browser/extensions/bare_bundled_extensions_loader.cc b/chrome/browser/extensions/bare_bundled_extensions_loader.cc
+index 5292292..d56344e 100644
+--- a/chrome/browser/extensions/bare_bundled_extensions_loader.cc
++++ b/chrome/browser/extensions/bare_bundled_extensions_loader.cc
+@@ -75,6 +75,16 @@ constexpr base::FilePath::CharType kUBlockOriginCrx[] =
+ constexpr base::FilePath::CharType kBundledDir[] =
+     FILE_PATH_LITERAL("BareBundledExtensions");
+ 
++// Hefty Monkey, Hefty's own extension: YouTube without ads, passwords with a PIN,
++// the start page and backups. Its source is Hefty/extension in Hefty's
++// repository, and Hefty/tools/pack_extension.sh makes the crx. People's
++// passwords are kept under this id, so it must never change.
++constexpr char kHelperId[] = "emlobcfaoblmampnckkjicpnclgjcpbf";
++constexpr char kHelperVersion[] = "0.5.0";
++constexpr char kHelperAsset[] = "assets/bare/hefty_monkey.crx";
++constexpr base::FilePath::CharType kHelperCrx[] =
++    FILE_PATH_LITERAL("hefty_monkey-0.5.0.crx");
++
+ // What the store copy's user had set, kept until the shipped copy has loaded
+ // and the same settings have been applied to it.
+ constexpr base::FilePath::CharType kCarryOverRecord[] =
+@@ -98,12 +108,12 @@ base::FilePath BundledDir() {
+ 
+ // Where the bundled crx is expected to be once extracted. Never empty: the
+ // provider needs an absolute path even in an entry that installs nothing.
+-base::FilePath BundledCrxPath() {
++base::FilePath BundledCrxPath(const base::FilePath::CharType* name) {
+   base::FilePath dir = BundledDir();
+   if (dir.empty()) {
+     dir = base::FilePath(FILE_PATH_LITERAL("/")).Append(kBundledDir);
+   }
+-  return dir.Append(kUBlockOriginCrx);
++  return dir.Append(name);
+ }
+ 
+ // Copies a bundled crx out of the apk so the installer has a real file to read.
+@@ -113,18 +123,17 @@ base::FilePath BundledCrxPath() {
+ // The copy is written beside the target and then renamed into place, so an
+ // interrupted launch never leaves a truncated file under the final name for
+ // every later launch to trust.
+-bool ExtractBundledCrx(const base::FilePath& crx) {
++bool ExtractBundledCrx(const char* asset_path, const base::FilePath& crx) {
+   if (BundledDir().empty() || !base::CreateDirectory(crx.DirName())) {
+     LOG(ERROR) << "Bare: could not create " << crx.DirName();
+     return false;
+   }
+ 
+   base::MemoryMappedFile::Region region;
+-  const int fd = base::android::OpenApkAsset(kUBlockOriginAsset, &region);
++  const int fd = base::android::OpenApkAsset(asset_path, &region);
+   if (fd < 0) {
+     base::android::DumpLastOpenApkAssetFailure();
+-    LOG(ERROR) << "Bare: bundled extension asset missing: "
+-               << kUBlockOriginAsset;
++    LOG(ERROR) << "Bare: bundled extension asset missing: " << asset_path;
+     return false;
+   }
+   base::File asset(fd);
+@@ -153,11 +162,26 @@ bool ExtractBundledCrx(const base::FilePath& crx) {
+ }
+ 
+ base::DictValue BuildPrefs(Plan plan, bool carried_over) {
+-  const base::FilePath crx = BundledCrxPath();
+-  const bool crx_ready = plan != Plan::kOfferNothing && ExtractBundledCrx(crx);
+-  return bare_bundled_extensions::BuildProviderPrefs(
++  const base::FilePath crx = BundledCrxPath(kUBlockOriginCrx);
++  const bool crx_ready = plan != Plan::kOfferNothing &&
++                         ExtractBundledCrx(kUBlockOriginAsset, crx);
++  base::DictValue prefs = bare_bundled_extensions::BuildProviderPrefs(
+       plan, {kUBlockOriginId, kUBlockOriginVersion, kStoreUBlockOriginId}, crx,
+       crx_ready, carried_over);
++
++  // The helper is offered no matter what was chosen for the ad blocker. When
++  // its file can't be written, an installed copy is still claimed: leaving it
++  // out would uninstall it, and the saved passwords with it.
++  const base::FilePath helper = BundledCrxPath(kHelperCrx);
++  const bool helper_ready = ExtractBundledCrx(kHelperAsset, helper);
++  base::DictValue entry;
++  entry.Set("external_crx", helper.value());
++  entry.Set("external_version", helper_ready ? kHelperVersion : "0");
++  if (!helper_ready) {
++    entry.Set("keep_if_present", true);
++  }
++  prefs.Set(kHelperId, std::move(entry));
++  return prefs;
+ }
+ 
+ Presence PresenceOf(const ExtensionRegistry* registry, const ExtensionId& id) {
+diff --git a/chrome/browser/extensions/updater/extension_updater.cc b/chrome/browser/extensions/updater/extension_updater.cc
+index 41e1b74..ba192a7 100644
+--- a/chrome/browser/extensions/updater/extension_updater.cc
++++ b/chrome/browser/extensions/updater/extension_updater.cc
+@@ -487,6 +487,8 @@ void ExtensionUpdater::CheckNow(CheckParams params) {
+     if (prefs_ && !prefs_->GetBoolean(prefs::kBareUboAutoUpdate)) {
+       ids_to_update.erase("fkgkibajhfbepljeaefdnfnegdcjomkh");
+     }
++    // Hefty: its own extension only comes with the app, so nobody is asked.
++    ids_to_update.erase("emlobcfaoblmampnckkjicpnclgjcpbf");
+   }
+ 
+   // Filter out extensions that can't or shouldn't be updated.
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index 96dcc6f..bc4dc82 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -575,6 +575,9 @@ public final class ChromePreferenceKeys {
+     /** Whether holding the center key of a TV remote shows a pointer. On unless turned off. */
+     public static final String BARE_TV_CURSOR = "Bare.Tv.Cursor";
+ 
++    /** How fast that pointer moves: 0 slow, 1 normal, 2 fast. */
++    public static final String BARE_TV_CURSOR_SPEED = "Bare.Tv.CursorSpeed";
++
+     /** Whether players on a TV are kept to 1080p, 30 frames a second and no AV1. On unless turned off. */
+     public static final String BARE_TV_SMOOTH_VIDEO = "Bare.Tv.SmoothVideo";
+ 
+@@ -1582,6 +1585,7 @@ public final class ChromePreferenceKeys {
+                 BARE_INCOGNITO_QUIET_ENTRY,
+                 BARE_HAPTICS,
+                 BARE_TV_CURSOR,
++                BARE_TV_CURSOR_SPEED,
+                 BARE_TV_SMOOTH_VIDEO,
+                 BARE_TV_FIX_BLUE_VIDEO,
+                 BARE_GLASS,
+diff --git a/chrome/browser/resources/bare/BUILD.gn b/chrome/browser/resources/bare/BUILD.gn
+index 02c5a09..2eb49c7 100644
+--- a/chrome/browser/resources/bare/BUILD.gn
++++ b/chrome/browser/resources/bare/BUILD.gn
+@@ -8,6 +8,12 @@ import("//build/config/android/rules.gni")
+ # OpenApkAsset can only hand back assets that are stored uncompressed.
+ android_assets("bare_bundled_extension_assets") {
+   disable_compression = true
+-  renaming_sources = [ "ublock_origin.crx" ]
+-  renaming_destinations = [ "bare/ublock_origin.crx" ]
++  renaming_sources = [
++    "hefty_monkey.crx",
++    "ublock_origin.crx",
++  ]
++  renaming_destinations = [
++    "bare/hefty_monkey.crx",
++    "bare/ublock_origin.crx",
++  ]
+ }
+diff --git a/chrome/browser/ui/android/logo/BUILD.gn b/chrome/browser/ui/android/logo/BUILD.gn
+index 759b5ef..8b7c28a 100644
+--- a/chrome/browser/ui/android/logo/BUILD.gn
++++ b/chrome/browser/ui/android/logo/BUILD.gn
+@@ -84,6 +84,7 @@ android_library("utils_java") {
+ 
+ android_resources("java_resources") {
+   sources = [
++    "java/res/drawable-nodpi/hefty_monkey.png",
+     "java/res/drawable/ic_google_logo.xml",
+     "java/res/drawable/ic_logo_noai.xml",
+     "java/res/drawable/bare_ntp_wordmark_on_dark.xml",
+diff --git a/chrome/browser/ui/android/logo/java/src/org/chromium/chrome/browser/logo/BareAnimatedLogo.java b/chrome/browser/ui/android/logo/java/src/org/chromium/chrome/browser/logo/BareAnimatedLogo.java
+index dfbdb7f..bac21a0 100644
+--- a/chrome/browser/ui/android/logo/java/src/org/chromium/chrome/browser/logo/BareAnimatedLogo.java
++++ b/chrome/browser/ui/android/logo/java/src/org/chromium/chrome/browser/logo/BareAnimatedLogo.java
+@@ -76,6 +76,7 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+     private final int mIntrinsicHeight;
+     /** The word, drawn first, or null when the leaf is alone. */
+     private final @Nullable Drawable mWord;
++    private @Nullable Drawable mMonkey;
+ 
+     private final Path mBack = PathParser.createPathFromPathData(BACK_WING);
+     private final Path mFront = PathParser.createPathFromPathData(FRONT_WING);
+@@ -128,7 +129,9 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+         float density = context.getResources().getDisplayMetrics().density;
+         int size = Math.round(96 * density);
+         // The still leaf is a 690 unit square, moved 170 units up and to the left.
+-        return new BareAnimatedLogo(
++        return withMonkey(
++                context,
++                new BareAnimatedLogo(
+                 null,
+                 690f,
+                 690f,
+@@ -140,7 +143,7 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+                 incognito ? INCOGNITO_BACK_COLORS : BACK_COLORS,
+                 incognito ? TWO_STOPS : STOPS,
+                 incognito ? INCOGNITO_FRONT_COLORS : FRONT_COLORS,
+-                incognito ? TWO_STOPS : STOPS);
++                incognito ? TWO_STOPS : STOPS));
+     }
+ 
+     /**
+@@ -150,7 +153,9 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+     public static Drawable canvasLeaf(Context context, int sizeDp, boolean incognito) {
+         float density = context.getResources().getDisplayMetrics().density;
+         int size = Math.round(sizeDp * density);
+-        return new BareAnimatedLogo(
++        return withMonkey(
++                context,
++                new BareAnimatedLogo(
+                 null,
+                 1024f,
+                 1024f,
+@@ -162,7 +167,7 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+                 incognito ? INCOGNITO_BACK_COLORS : BACK_COLORS,
+                 incognito ? TWO_STOPS : STOPS,
+                 incognito ? INCOGNITO_FRONT_COLORS : FRONT_COLORS,
+-                incognito ? TWO_STOPS : STOPS);
++                incognito ? TWO_STOPS : STOPS));
+     }
+ 
+     /**
+@@ -170,26 +175,17 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+      * letters in the dark or the light colour of the page they sit on.
+      */
+     public static Drawable wordmark(Context context, boolean nightMode) {
+-        float density = context.getResources().getDisplayMetrics().density;
+-        Drawable word =
+-                ContextCompat.getDrawable(
+-                        context,
+-                        nightMode ? R.drawable.bare_word_on_dark : R.drawable.bare_word_on_light);
+-        assert word != null;
+-        // The leaf sits in the wordmark's 507 by 220 units at (356.29, 37.17), at 0.1565 scale.
+-        return new BareAnimatedLogo(
+-                word.mutate(),
+-                507f,
+-                220f,
+-                356.2913f,
+-                37.1739f,
+-                0.156522f,
+-                Math.round(150 * density),
+-                Math.round(65 * density),
+-                BACK_COLORS,
+-                STOPS,
+-                FRONT_COLORS,
+-                STOPS);
++        // Hefty: its monkey, without Bare's name.
++        return canvasLeaf(context, 65, /* incognito= */ false);
++    }
++
++    /** Hefty: the monkey in place of the leaf, going up and down a little as it lifts its weights. */
++    private static Drawable withMonkey(Context context, BareAnimatedLogo logo) {
++        Drawable monkey = ContextCompat.getDrawable(context, R.drawable.hefty_monkey);
++        assert monkey != null;
++        logo.mMonkey = monkey.mutate();
++        logo.mMonkey.setBounds(170, 170, 860, 860);
++        return logo;
+     }
+ 
+     @Override
+@@ -214,8 +210,13 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+         canvas.scale(getBounds().width() / mViewportWidth, getBounds().height() / mViewportHeight);
+         canvas.translate(mOriginX, mOriginY);
+         canvas.scale(mScale, mScale);
+-        drawWing(canvas, mBack, mBackPaint, -3.4f * mProgress, 1f + 0.015f * mProgress);
+-        drawWing(canvas, mFront, mFrontPaint, 2.8f * mProgress, 1f + 0.012f * mProgress);
++        if (mMonkey != null) {
++            canvas.translate(0f, -20f * mProgress);
++            mMonkey.draw(canvas);
++        } else {
++            drawWing(canvas, mBack, mBackPaint, -3.4f * mProgress, 1f + 0.015f * mProgress);
++            drawWing(canvas, mFront, mFrontPaint, 2.8f * mProgress, 1f + 0.012f * mProgress);
++        }
+         canvas.restore();
+     }
+ 
+@@ -234,6 +235,7 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+         mBackPaint.setAlpha(alpha);
+         mFrontPaint.setAlpha(alpha);
+         if (mWord != null) mWord.setAlpha(alpha);
++        if (mMonkey != null) mMonkey.setAlpha(alpha);
+         invalidateSelf();
+     }
+ 
+@@ -241,6 +243,7 @@ public final class BareAnimatedLogo extends Drawable implements Animatable {
+     public void setColorFilter(@Nullable ColorFilter colorFilter) {
+         mBackPaint.setColorFilter(colorFilter);
+         mFrontPaint.setColorFilter(colorFilter);
++        if (mMonkey != null) mMonkey.setColorFilter(colorFilter);
+     }
+ 
+     @Override
+diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java
+index c3feee4..2d97a38 100644
+--- a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java
++++ b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java
+@@ -16,8 +16,10 @@ import java.nio.charset.Charset;
+ import java.nio.charset.StandardCharsets;
+ import java.util.ArrayList;
+ import java.util.Iterator;
++import java.util.LinkedHashMap;
+ import java.util.List;
+ import java.util.Locale;
++import java.util.Map;
+ import java.util.regex.Matcher;
+ import java.util.regex.Pattern;
+ import java.util.zip.ZipEntry;
+@@ -58,13 +60,16 @@ public final class BookmarkFileText {
+     /** The same bookmarks as HTML. */
+     public static String toHtml(byte[] file) throws IOException {
+         String text = text(file);
+-        if (LINK.matcher(text).find()) return text;
++        boolean ours = text.contains("PanGalacticMonkey backup");
++        if (!ours && LINK.matcher(text).find()) return text;
+         StringBuilder out = new StringBuilder("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n");
+         out.append("<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n");
+         out.append("<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n");
+         if (text.trim().startsWith("{")) {
+             try {
+-                json(new JSONObject(text), /* place= */ true, out);
++                JSONObject o = new JSONObject(text);
++                if (ours) backup(o, out);
++                else json(o, /* place= */ true, out);
+             } catch (JSONException e) {
+                 throw new IOException(e);
+             }
+@@ -91,6 +96,25 @@ public final class BookmarkFileText {
+         return new String(file, charset);
+     }
+ 
++    /** A backup from Slim, Chunky or Hefty Monkey: one list, where each bookmark names its folder. */
++    private static void backup(JSONObject o, StringBuilder out) {
++        JSONArray all = o.optJSONArray("bookmarks");
++        Map<String, StringBuilder> folders = new LinkedHashMap<>();
++        for (int i = 0; all != null && i < all.length(); i++) {
++            JSONObject b = all.optJSONObject(i);
++            if (b == null || !b.optString("url").startsWith("http")) continue;
++            String folder = b.isNull("folder") ? "" : b.optString("folder");
++            StringBuilder in = folders.computeIfAbsent(folder, name -> new StringBuilder());
++            link(b.optString("title"), b.optString("url"), in);
++        }
++        for (Map.Entry<String, StringBuilder> f : folders.entrySet()) {
++            boolean named = !f.getKey().isEmpty();
++            if (named) out.append("<DT><H3>").append(safe(f.getKey())).append("</H3>\n<DL><p>\n");
++            out.append(f.getValue());
++            if (named) out.append("</DL><p>\n");
++        }
++    }
++
+     /** Chrome's own Bookmarks file and Firefox's backup. The outermost folders are left out. */
+     private static void json(JSONObject o, boolean place, StringBuilder out) {
+         String title = o.optString("name", o.optString("title"));

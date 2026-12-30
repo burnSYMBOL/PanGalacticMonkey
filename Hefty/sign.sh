@@ -6,8 +6,9 @@ IN="${1:?usage: sign.sh app-unsigned.apk}"; OUT="${IN%-unsigned.apk}.apk"; [ "$I
 KEY="${HEFTY_KEY:-$HOME/.android/debug.keystore}"
 export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home)}"
 TOOLS="$(ls -d "$HOME"/Library/Android/sdk/build-tools/* | sort -V | tail -1)"
-"$TOOLS/zipalign" -P 16 -f 4 "$IN" "$OUT.tmp"
+python3 "$(dirname "$0")/tools/smaller.py" "$IN" "$OUT.small"
+"$TOOLS/zipalign" -P 16 -f 4 "$OUT.small" "$OUT.tmp"
 "$TOOLS/apksigner" sign --ks "$KEY" --ks-pass "pass:${HEFTY_KEY_PASSWORD:-android}" --out "$OUT" "$OUT.tmp"
-rm -f "$OUT.tmp" "$OUT.idsig"
+rm -f "$OUT.small" "$OUT.tmp" "$OUT.idsig"
 "$TOOLS/apksigner" verify --print-certs "$OUT" | grep -m1 SHA-256
 echo "Signed: $OUT"
