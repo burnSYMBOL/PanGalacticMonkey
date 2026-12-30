@@ -133,12 +133,12 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         rows.add(new Panel.Row("Block YouTube ads", () ->
                 Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));
         rows.add(new Panel.Row("Fix blue videos", () -> {
-            boolean on = !Engine.fixesVideoColors();
+            boolean on = !store.fixVideoColors();
             store.setFixVideoColors(on);
-            Engine.fixVideoColors(on, this::reloadPage);
+            Engine.fixVideoColors(this, on, this::reloadPage);
         })
-                .subtitle(VideoColors.deviceSwapsThem() ? "This Fire TV may need it. Costs some smoothness"
-                        : "For Fire TVs that turn faces blue. Costs some smoothness").value(onOff(Engine.fixesVideoColors())));
+                .subtitle(VideoColors.deviceSwapsThem() ? "This Fire TV may need it"
+                        : "For Fire TVs that turn faces blue").value(onOff(store.fixVideoColors())));
         rows.add(new Panel.Row("Smoother videos", () -> {
             boolean on = !Engine.isOn(Engine.SMOOTH);
             store.setSmootherVideos(on);

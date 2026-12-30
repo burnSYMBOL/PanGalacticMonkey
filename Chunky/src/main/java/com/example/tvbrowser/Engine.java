@@ -49,6 +49,8 @@ final class Engine {
         if (runtime != null) return runtime;
         GeckoRuntimeSettings.Builder settings = new GeckoRuntimeSettings.Builder();
         configure(c, settings);
+        Store store = Store.get(c);
+        EngineColors.want(c, store.fixVideoColors());
         runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
                 .doubleTapZoomingEnabled(false)
@@ -67,12 +69,11 @@ final class Engine {
             @Override
             public void onDisabledProcessSpawning() { x.enableExtensionProcessSpawning(); }
         });
-        Store store = Store.get(c);
         // All at once: one after another, they held up the first page for more than a second.
         GeckoResult.allOf(
                 builtIn("youtube", YOUTUBE_ID).then(e -> keep(youtube = e)),
                 builtIn("bridge", BRIDGE_ID).then(e -> keep(bridge = e)),
-                builtIn("colors", COLORS_ID).then(e -> put(e, store.fixVideoColors())).then(e -> keep(colors = e)),
+                builtIn("colors", COLORS_ID).then(e -> filterIfNeeded(c, e, store.fixVideoColors())),
                 helper(SMOOTH, store.smootherVideos()),
                 helper(MATCH, store.matchRate()),
                 helper(COUNTER, store.frameCounter())
@@ -145,14 +146,16 @@ final class Engine {
         }, e -> Log.e("Monkey", "YouTube ad blocker", e));
     }
 
-    static boolean fixesVideoColors() { return colors != null && colors.metaData.enabled; }
+    /** Gecko's drawing process puts the colors right by itself. Only where it can't does colors.js. */
+    private static GeckoResult<WebExtension> filterIfNeeded(Context c, WebExtension e, boolean fix) {
+        GeckoResult<WebExtension> now = !fix ? put(e, false) : EngineColors.works(c).then(works -> put(e, !works));
+        return now.then(x -> keep(colors = x));
+    }
 
-    static void fixVideoColors(boolean on, Runnable done) {
-        if (colors == null) return;
-        turn(colors, on).accept(now -> {
-            colors = now;
-            done.run();
-        }, e -> Log.e("Monkey", "video colors", e));
+    static void fixVideoColors(Context c, boolean on, Runnable done) {
+        EngineColors.want(c, on);
+        EngineColors.restartDrawing(c);
+        filterIfNeeded(c, colors, on).accept(now -> done.run(), e -> Log.e("Monkey", "video colors", e));
     }
 
     /** Null if it can't be had, so that the others still count. */
