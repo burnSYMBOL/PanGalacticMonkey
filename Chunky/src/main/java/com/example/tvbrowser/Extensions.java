@@ -22,14 +22,18 @@ import java.util.Map;
 final class Extensions implements WebExtensionController.PromptDelegate, WebExtension.ActionDelegate,
         WebExtension.TabDelegate, WebExtension.SessionTabDelegate {
     private static final String LATEST = "https://addons.mozilla.org/firefox/downloads/latest/";
-    /** Name, id and address of the ones offered in the list. */
+    private static final String DARK_READER = "addon@darkreader.org";
+    /** Name, id, address and purpose of the suggested ones. */
     private static final String[][] PRESETS = {
-            {"uBlock Origin", "uBlock0@raymondhill.net", LATEST + "ublock-origin/latest.xpi"},
-            {"Dark Reader", "addon@darkreader.org", LATEST + "darkreader/latest.xpi"},
+            {"uBlock Origin", "uBlock0@raymondhill.net", LATEST + "ublock-origin/latest.xpi", "Blocks ads and trackers. Start with this one"},
+            {"Dark Reader", DARK_READER, LATEST + "darkreader/latest.xpi", "Makes every website dark. Asks for a donation, but works without. Slows down small sticks"},
+            {"Tampermonkey", "firefox@tampermonkey.net", LATEST + "tampermonkey/latest.xpi", "Runs userscripts, small programs that change websites"},
+            {"I still don't care about cookies", "idcac-pub@guus.ninja", LATEST + "istilldontcareaboutcookies/latest.xpi", "Gets rid of cookie pop-ups"},
+            {"Privacy Badger", "jid1-MnnxcxisBPnSXQ@jetpack", LATEST + "privacy-badger17/latest.xpi", "Learns which trackers follow you, and stops them"},
     };
     /** Id and settings page of extensions that don't declare one in their manifest. */
     private static final String[][] UNDECLARED_SETTINGS = {
-            {"addon@darkreader.org", "ui/options/index.html"},
+            {DARK_READER, "ui/options/index.html"},
             {"adguardadblocker@adguard.com", "pages/options.html"},
     };
 
@@ -57,6 +61,9 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
                 installed.add(e);
                 e.setActionDelegate(this);
                 e.setTabDelegate(this);
+                if (!Engine.sparing && (e.metaData.disabledFlags & WebExtension.DisabledFlags.APP) != 0) {
+                    controller.enable(e, WebExtensionController.EnableSource.APP).accept(now -> refresh(), x -> Log.w("Monkey", "wake", x));
+                }
                 activity.eachTab(t -> watch(e, t));
             }
             if (panel != null && panel.isShowing()) panel.refresh();
@@ -82,9 +89,7 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
                         .subtitle("Version " + e.metaData.version)
                         .value(e.metaData.enabled ? "ON" : "OFF"));
             }
-            for (String[] p : PRESETS) {
-                if (find(p[1]) == null) rows.add(new Panel.Row("+ " + p[0], () -> install(p[2])).stay());
-            }
+            rows.add(new Panel.Row("Suggested add-ons\u2026", this::suggest).subtitle("Block ads, dark pages, userscripts and more"));
             rows.add(new Panel.Row("+ Other extension\u2026", () ->
                     new Panel(activity, "Extension address").input("https://example.com/extension.xpi", "", true,
                             t -> install(Urls.asAddress(t))).show()));
@@ -93,6 +98,30 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
         });
         panel.show();
         refresh();
+    }
+
+    /** All of them from Mozilla's own store, checked to work on Android. */
+    private void suggest() {
+        panel = new Panel(activity, "Suggested add-ons").rows(rows -> {
+            panel.message(busy != null ? busy : "They come from Mozilla's add-on store. Press one to get it.");
+            for (String[] p : PRESETS) {
+                WebExtension e = find(p[1]);
+                rows.add(new Panel.Row(p[0], () -> {
+                    if (e == null) install(p[2]);
+                    else manage(e);
+                }).subtitle(p[3]).value(e == null ? "GET" : e.metaData.enabled ? "ON" : "OFF").stay());
+            }
+            rows.add(new Panel.Row("Back", this::show));
+        });
+        panel.show();
+    }
+
+    /** Dark Reader works through every page again and again. It comes back when the browser starts anew. */
+    boolean spare() {
+        WebExtension e = find(DARK_READER);
+        if (e == null || !e.metaData.enabled) return false;
+        controller.disable(e, WebExtensionController.EnableSource.APP).accept(now -> refresh(), x -> Log.w("Monkey", "spare", x));
+        return true;
     }
 
     private void manage(WebExtension e) {

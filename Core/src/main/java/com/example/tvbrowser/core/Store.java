@@ -195,6 +195,19 @@ public final class Store {
 
     public void setSkipSponsors(boolean on) { prefs.edit().putBoolean("skip_sponsors", on).apply(); }
 
+    public boolean translates() { return prefs.getBoolean("translate", false); }
+
+    public void setTranslates(boolean on) { prefs.edit().putBoolean("translate", on).apply(); }
+
+    /** The language someone chose to read in, or null for the device's own. */
+    public String translateTo() { return prefs.getString("translate_to", null); }
+
+    public void setTranslateTo(String language) { prefs.edit().putString("translate_to", language).apply(); }
+
+    public boolean lowPower() { return prefs.getBoolean("low_power", true); }
+
+    public void setLowPower(boolean on) { prefs.edit().putBoolean("low_power", on).apply(); }
+
     public boolean smallWindow() { return prefs.getBoolean("small_window", false); }
 
     public void setSmallWindow(boolean on) { prefs.edit().putBoolean("small_window", on).apply(); }

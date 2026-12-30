@@ -31,6 +31,7 @@ import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoSessionSettings;
 import org.mozilla.geckoview.MediaSession;
 import org.mozilla.geckoview.SessionFinder;
+import org.mozilla.geckoview.TranslationsController;
 import org.mozilla.geckoview.WebExtension;
 import org.mozilla.geckoview.WebRequestError;
 import org.mozilla.geckoview.WebResponse;
@@ -97,6 +98,14 @@ final class GeckoTab extends Tab {
         session.setPermissionDelegate(new Permissions());
         session.setPromptDelegate(prompts);
         session.setMediaSessionDelegate(new Media());
+        session.setTranslationsSessionDelegate(new TranslationsController.SessionTranslation.Delegate() {
+            @Override
+            public void onTranslationStateChange(GeckoSession s, TranslationsController.SessionTranslation.TranslationState now) {
+                if (now == null) return;
+                if (now.detectedLanguages != null) language = now.detectedLanguages.docLangTag;
+                translated = now.requestedTranslationPair != null && now.error == null;
+            }
+        });
         session.setHistoryDelegate(new GeckoSession.HistoryDelegate() {
             @Override public void onHistoryStateChange(GeckoSession s, HistoryList now) { history = now; }
         });
@@ -331,6 +340,10 @@ final class GeckoTab extends Tab {
     public void exitFullscreen() { session.exitFullScreen(); }
 
     /** A video fills the screen and runs. */
+    /** The page's language as Gecko sees it, and whether it is shown in another one. For Translator. */
+    String language;
+    boolean translated;
+
     boolean isWatching() { return fullscreen && playing; }
 
     @Override
@@ -534,6 +547,8 @@ final class GeckoTab extends Tab {
         @Override
         public void onPageStart(GeckoSession s, String address) {
             scrollY = 0;
+            language = null;
+            translated = false;
             host.onProgress(GeckoTab.this, 5);
         }
 

@@ -32,6 +32,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     private Prompts prompts;
     private Extensions extensions;
     private PasswordKeeper passwords;
+    private Translator translator;
 
     interface EachTab { void on(GeckoTab t); }
 
@@ -53,6 +54,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         extensions = new Extensions(this, runtime.getWebExtensionController());
         passwords = new PasswordKeeper(this);
         super.onCreate(state);
+        translator = new Translator(this, store);
     }
 
     @Override
@@ -64,6 +66,26 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void pageDone() {
         passwords.pageDone();
+        android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
+        getSystemService(android.app.ActivityManager.class).getMemoryInfo(m);
+        if (m.lowMemory) spare();
+    }
+
+    // ---- when memory runs out ----
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level == TRIM_MEMORY_RUNNING_CRITICAL) spare();
+    }
+
+    /** Android is about to close apps, so the extras go before this one does. */
+    private void spare() {
+        if (Engine.sparing || extensions == null || !store.lowPower()) return;
+        Engine.spare(this);
+        boolean paused = extensions.spare();
+        com.example.tvbrowser.core.Ui.toast(this, "Memory is running out, so videos stay lighter"
+                + (paused ? " and Dark Reader is paused" : "") + " until the next start");
     }
 
     @Override protected void pressed() { passwords.pressed(); }
@@ -179,7 +201,10 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void addEditionMenu(List<Panel.Row> rows) {
-        if (!tab.url.isEmpty()) rows.add(readerRow());
+        if (!tab.url.isEmpty()) {
+            rows.add(readerRow());
+            rows.add(translator.row((GeckoTab) tab));
+        }
         rows.add(new Panel.Row("Passwords and addresses\u2026", passwords::list).value(PasswordKeeper.count()));
         rows.add(new Panel.Row("Block YouTube ads", () ->
                 Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));
@@ -207,6 +232,9 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         }).subtitle("Asks SponsorBlock (sponsor.ajay.app) where they are").value(onOff(Engine.isOn(Engine.SPONSOR))));
         if (canShrink()) rows.add(new Panel.Row("Small window", () -> store.setSmallWindow(!store.smallWindow()))
                 .subtitle("Home shrinks a full-screen video instead of stopping it").value(onOff(store.smallWindow())).stay());
+        rows.add(new Panel.Row("Low-power mode", () -> store.setLowPower(!store.lowPower()))
+                .subtitle(Engine.sparing ? "On now, because memory ran out" : "Drops extras by itself when memory runs out")
+                .value(store.lowPower() ? "AUTO" : "OFF").stay());
         rows.add(new Panel.Row("Frame counter", () -> {
             boolean on = !Engine.isOn(Engine.COUNTER);
             store.setFrameCounter(on);

@@ -12,6 +12,7 @@ import com.example.tvbrowser.core.Store;
 import com.example.tvbrowser.core.VideoColors;
 
 import org.mozilla.geckoview.ContentBlocking;
+import org.mozilla.geckoview.GeckoPreferenceController;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoRuntimeSettings;
@@ -92,7 +93,7 @@ final class Engine {
      */
     private static final String FAST_VIDEO_COLORS = "  gfx.webrender.svg-filter-effects.fecolormatrix: false\n";
 
-    /** Gecko guesses each page's language to offer a translation, which this browser doesn't. That took 17 MB. */
+    /** Gecko guesses each page's language to offer a translation, even while nobody wants one. That took 17 MB. */
     private static final String NO_TRANSLATIONS = "  browser.translations.enable: false\n";
 
     /** One page process and none kept empty, small caches, and no copies of earlier pages kept for Back. */
@@ -107,11 +108,26 @@ final class Engine {
     private static void configure(Context c, GeckoRuntimeSettings.Builder settings) {
         File f = new File(c.getFilesDir(), "engine.yaml");
         try (FileOutputStream out = new FileOutputStream(f)) {
-            out.write(("prefs:\n" + FAST_VIDEO_COLORS + NO_TRANSLATIONS + (Store.get(c).lowMemory ? SAVE_MEMORY : "")).getBytes("UTF-8"));
+            out.write(("prefs:\n" + FAST_VIDEO_COLORS + (Store.get(c).translates() ? "" : NO_TRANSLATIONS) + (Store.get(c).lowMemory ? SAVE_MEMORY : "")).getBytes("UTF-8"));
             settings.configFilePath(f.getPath());
         } catch (IOException e) {
             Log.w("Monkey", "engine settings", e);
         }
+    }
+
+    static GeckoResult<Void> translate(boolean on) {
+        return GeckoPreferenceController.setGeckoPref("browser.translations.enable", on, GeckoPreferenceController.PREF_BRANCH_USER);
+    }
+
+    /** True from the moment memory ran out until the app starts anew. */
+    static boolean sparing;
+
+    /** Turns the helpers that cost something off, and lighter videos on. What people chose is kept for the next start. */
+    static void spare(Context c) {
+        sparing = true;
+        if (isOn(COUNTER)) turnHelper(COUNTER, false, () -> { });
+        if (!isOn(SMOOTH)) turnHelper(SMOOTH, true, () -> { });
+        ((Application) c.getApplicationContext()).onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
     }
 
     /** Has Gecko drop pictures of the page that a full-screen video covers, about 30 MB. */
