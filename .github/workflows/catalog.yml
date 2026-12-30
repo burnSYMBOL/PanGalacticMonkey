@@ -1,0 +1,44 @@
+name: F-Droid catalog
+
+# Puts catalog/ (made and signed by tools/catalog.sh) online with the apps it lists. The apps are too large for the
+# repository, and F-Droid's app doesn't follow the forwarding that GitHub uses for release downloads.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['catalog/**', '.github/workflows/catalog.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: catalog
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the apps and compare each with the catalog
+        run: |
+          mkdir -p site/fdroid
+          cp catalog/index.html catalog/qr.svg site/
+          cp -R catalog/repo site/fdroid/repo
+          cd site/fdroid/repo
+          while read -r sum url; do
+            name="$(basename "$url")"
+            curl -fsSL --retry 5 --retry-all-errors -o "$name" "$url"
+            echo "$sum  $name" | sha256sum -c -
+          done < "$GITHUB_WORKSPACE/catalog/apks.txt"
+          du -sh "$GITHUB_WORKSPACE/site"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
