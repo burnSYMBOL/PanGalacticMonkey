@@ -18,7 +18,7 @@
 
 **[Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0) installs them from the Chrome Web Store.**
 
-### 🦍 The world's first TV browser with Firefox add-ons\*\*
+### 🦍 Firefox add-ons on your TV
 
 **Chunky runs uBlock Origin, Tampermonkey and Dark Reader on your TV.**
 
@@ -39,7 +39,7 @@
 | **Price** | Free, open source, no account, no data collected by the app |
 | **Latest version** | Slim and Chunky 3.0.0, Hefty 0.1.0 (December 2026) |
 
-<img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 113 KB), first TV browser with Firefox add-ons (Chunky) and Chrome extensions (Hefty), as far as we know"/>
+<img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 113 KB), first TV browser with Chrome extensions (Hefty), as far as we know, and Firefox add-ons (Chunky)"/>
 
 ## Three editions. Three ways to power them.
 
@@ -145,9 +145,9 @@ Both editions were rewritten from scratch.
 
 ## 🦍 Chunky
 
-**The world's first TV browser with Firefox add-ons\*\*.** It has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
+**Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
 
-<img src="docs/art/slide-chunky.jpg" width="100%" alt="Chunky, the first TV browser with Firefox add-ons as far as we know: uBlock Origin, YouTube without ads, blue video fix"/>
+<img src="docs/art/slide-chunky.jpg" width="100%" alt="Chunky, a TV browser with Firefox add-ons: uBlock Origin, YouTube without ads, blue video fix"/>
 
 ## 🏋️ Hefty
 
@@ -407,7 +407,7 @@ As far as we know, PanGalactic Monkey Slim. Its APK is 113 KB (0.11 MB), smaller
 PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0).
 
 ### Which TV browser supports Firefox add-ons?
-PanGalactic Monkey Chunky installs Firefox add-ons such as uBlock Origin, Tampermonkey and Dark Reader from addons.mozilla.org. As far as we know, it was the first TV browser that could.
+PanGalactic Monkey Chunky installs Firefox add-ons such as uBlock Origin, Tampermonkey and Dark Reader from addons.mozilla.org, with the TV remote. Together with Hefty, that makes PanGalactic Monkey the first TV browser family we know of with both Firefox add-ons and Chrome extensions.
 
 ### Which Fire TV browser blocks ads, on YouTube too?
 All three editions. Slim and Chunky block ads and trackers on web pages and video ads on YouTube by themselves. Hefty does it with uBlock Origin.
