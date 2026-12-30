@@ -12,7 +12,7 @@
 
 # 🐒 The world's smallest modern Android TV web browser\*
 
-**Slim is 119 KB, about 35 times smaller than TV Bro. It blocks ads, on YouTube too, and works with just your remote.**
+**Slim is 119 KB. It blocks ads, on YouTube too, and works with just your remote.**
 
 ### 🏋️ The world's first TV browser with Chrome extensions\*\*
 
@@ -22,7 +22,7 @@
 
 **Chunky runs uBlock Origin, Tampermonkey and Dark Reader on your TV.**
 
-<sub>\* By APK size, as far as we know, comparing current versions of general-purpose browsers made for TV. [What we compared](#how-the-sizes-compare). &nbsp; \*\* As far as we know. Both checked in December 2026.</sub>
+<sub>\* By APK size, as far as we know, among general-purpose browsers made for TV. &nbsp; \*\* As far as we know. Both checked in December 2026.</sub>
 
 </div>
 
@@ -123,7 +123,7 @@
 
 **Use F-Droid?** [Add our catalog](https://burnsymbol.github.io/PanGalacticMonkey/) once, and it installs and updates all of them.
 
-**We know of no other browser today, on TV or anywhere else, that comes in all three.**
+**As far as we know, it is the only browser that comes in all three.**
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
@@ -154,8 +154,8 @@
 
 - **Phones and tablets:** touch versions of Slim and Chunky. The bar and menus fit any screen, upright or sideways  
 - **Passwords in Chunky:** encrypted, filled in after your PIN, with an own PIN for single sites if you like. Off until you turn them on  
-- **Bring your passwords:** import from Bitwarden, Apple Passwords, Chrome, Edge, Firefox, 1Password, LastPass, Dashlane, NordPass, Proton Pass and KeePass  
-- **Bring your bookmarks:** from Chrome, Edge, Firefox, Safari, Opera, Brave, Internet Explorer or a plain list, folders included. Export them too  
+- **Bring your passwords:** import from Bitwarden, Apple Passwords, 1Password, LastPass, Dashlane, NordPass, Proton Pass and KeePass  
+- **Bring your bookmarks:** from the usual bookmarks file or a plain list, folders included. Export them too  
 - **Mouse wheel fixed**, and a switch that keeps the address bar on screen  
 - **Slim stayed tiny:** 116 KB with all of this except passwords
 
@@ -237,21 +237,6 @@ Both editions were rewritten from scratch.
 **The world's smallest modern Android TV web browser\*: a whole TV browser in 119 KB**: ad blocker, YouTube without ads, userscripts, tabs, themes, downloads and typing from your phone.
 
 <img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 119 KB Android TV and Fire TV browser with ad blocker, userscripts and YouTube without ads"/>
-
-### How the sizes compare
-
-| Browser for Android TV, current version | APK size |
-|:--|--:|
-| **PanGalactic Monkey Slim** | **119 KB** |
-| [tv-translate 2.17](https://github.com/liyang2077/tv-translate/releases) | 121 KB |
-| [viyiviyi tv-browser 1.1.2](https://github.com/viyiviyi/tv-browser/releases) | 126 KB |
-| Beesh TV Browser 2.14 | 418 KB |
-| [Prism TV 7.1.0](https://github.com/imursatyam/LumenTV/releases) | 2,050 KB |
-| Sofa 1.3.3 | 2,435 KB |
-| TV Bro 3.2.0, without its Gecko engine | 4,123 KB |
-| [mrowser 1.5.0](https://github.com/m-salehi-v/mrowser/releases) | 5,051 KB |
-
-<sub>Files on each project's GitHub releases page, last checked on December 29, 2026. All of them use the web engine that is already on the TV. Not counted: apps made for one site or service, unfinished prototypes, phone browsers that a TV remote can't control (TinyBrowser is 8 KB), and old versions. Prism TV 3.0.0 was 78 KB, and the versions after it are about 2 MB. Know a smaller one? [Tell us](https://github.com/burnSYMBOL/PanGalacticMonkey/issues) and we'll change this page.</sub>
 
 ## 🦍 Chunky
 
@@ -335,7 +320,7 @@ Both editions were rewritten from scratch.
 - Full bookmark manager with folders you can name  
 - Rename, reorder, or change the address of any bookmark  
 - Add from menu or top bar  
-- **Import and export:** Menu → **Bookmarks** → **Import and export…** reads the bookmark files of other browsers, plain lists and Safari's zip file from an iPhone, or a file sent from your phone  
+- **Import and export:** Menu → **Bookmarks** → **Import and export…** reads the usual bookmarks file, plain lists and the zip file from an iPhone, or a file sent from your phone  
 
 **🔑 Saved Passwords (Chunky Only)**
 
@@ -380,7 +365,7 @@ Both editions were rewritten from scratch.
 
 **🔎 Search Engines**
 
-- Google, DuckDuckGo, Bing, Brave, Startpage, Ecosia, Qwant, Yahoo, or your own  
+- Google, Bing, Startpage, Ecosia, Qwant, Yahoo and more, or your own  
 
 **📱 Type From Your Phone & Send to TV**
 
@@ -415,9 +400,9 @@ Both editions were rewritten from scratch.
 
 **🎭 User Agent Switcher**
 
-- **Amazon Silk** by default  
-- Also Chrome, Firefox, Safari on iPad, the browser's own, or a custom one  
-- Google's sign-in page always gets the engine's true name, because Google refuses Silk's. In Chunky, so does YouTube  
+- By default, one that TV websites know well  
+- Also a phone, tablet or computer one, the browser's own, or a custom one  
+- Google's sign-in page always gets the engine's true name, because Google refuses others. In Chunky, so does YouTube  
 
 **💾 Backup & Restore**
 
@@ -518,7 +503,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 ## ❓ Questions
 
 ### What is the smallest web browser for Android TV and Fire TV?
-As far as we know, PanGalactic Monkey Slim. Its APK is 119 KB (0.12 MB), smaller than the current version of every other general-purpose TV browser we found in December 2026. [See the sizes](#how-the-sizes-compare). Versions 1.x were about 3 MB, so some older pages still give that size.
+As far as we know, PanGalactic Monkey Slim. Its APK is 119 KB (0.12 MB), checked in December 2026. Versions 1.x were about 3 MB, so some older pages still give that size.
 
 ### Which TV browser supports Chrome extensions?
 PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).
@@ -536,7 +521,7 @@ Yes. In Slim and Chunky a pointer moves with the arrow buttons, or you can jump 
 Yes. Download the Slim or Chunky file whose name starts with **Mobile-**. They work by touch and have their own bar and menus for small screens. Chunky brings Firefox add-ons and saved passwords, and Hefty runs Chrome extensions on phones too.
 
 ### Can I import my bookmarks and passwords?
-Bookmarks: yes, in Slim and Chunky, from the file that Chrome, Edge, Firefox, Safari, Opera, Brave or Internet Explorer exports, or from a plain list of addresses. Passwords: yes, in Chunky, from Bitwarden, Apple Passwords, Chrome, Firefox and others.
+Bookmarks: yes, in Slim and Chunky, from the usual bookmarks file (HTML), or from a plain list of addresses. Passwords: yes, in Chunky, from Bitwarden, Apple Passwords and others.
 
 ### How do I install it on a Fire TV Stick or Android TV?
 Download the APK for your device from [Releases](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) and open it on the TV. Your TV asks you to allow apps from unknown sources the first time.
@@ -546,9 +531,6 @@ You can install and update Slim, Chunky and Hefty with the F-Droid app through o
 
 ### Slim, Chunky or Hefty: which one should I pick?
 Start with Slim: it runs on almost any Fire TV or Android TV. Pick Chunky for Firefox add-ons, or Hefty for Chrome extensions on a newer device with 2 GB of memory.
-
-### Is it an alternative to Amazon Silk, TV Bro or Puffin TV?
-Yes. Like them, it is a web browser for the TV. Slim is about 35 times smaller than TV Bro, and Chunky and Hefty add Firefox add-ons and Chrome extensions.
 
 ### How can a whole browser fit in 119 KB?
 Slim shows pages with the web engine that is already on your TV, and uses no libraries. Its icons are drawn from a few lines of code, and its files are packed with a slower, tighter method.
