@@ -83,6 +83,7 @@ Nothing else runs on its own, and nothing runs while the browser is closed.
 | History is written to disk a little later, not while a page is still loading | Less work just when a page appears |
 | Slim reads its scripts from the app once instead of for every tab | Less work for each new tab |
 | Tile pictures and the start page are given back when memory runs low | Up to 24 MB |
+| Slim writes ad filter lists straight to the disk. Before, a list was in memory several times over first | Several MB less for a moment, each time EasyList is refreshed |
 | Buttons and the start page are only drawn again when something changed | Less work while pages load |
 
 | Chunky, ARM64 | Before | Now | |
@@ -100,3 +101,23 @@ Slim was already lean. Its speed and memory stayed the same, and its download is
 - **The second graphics library** (`ANGLE`), 1.5 MB: some chips need it.
 - **`colors.js` and `Recolor`:** rarely used since the fix inside the engine, but the only help on a device where that one can't work.
 - **Libraries stored unpacked in the app** would save room after installing, but double the download.
+
+## Tips from other people, tried on our browsers
+
+We looked up each part to see how others do it: Mozilla's and Chromium's developers, Brave, uBlock Origin, community projects like Betterfox and IronFox, and Android's and Amazon's own advice. What sounded good was built and measured against what we had, old and new taking turns. Chunky ran 4 to 7 rounds of each, most with uBlock Origin installed.
+
+| Tip | From | What happened here | |
+| --- | --- | --- | --- |
+| One page process, none kept waiting, small caches | [Mozilla support](https://support.mozilla.org/en-US/questions/1582032), [Betterfox](https://github.com/yokoffing/Betterfox) | Chunky's low-memory mode does this already. Without it: 8% more memory and two more processes | **Already in** |
+| Limited background threads, smaller pictures, giving memory back when asked | [Android](https://developer.android.com/topic/performance/graphics/load-bitmap), [Amazon](https://developer.amazon.com/apps-and-games/blogs/2023/05/optimize-background-memory-usage) | Slim keeps at most 4 pages, and 1 when memory runs out. After 12 more tabs nothing had leaked | **Already in** |
+| Write downloads straight to the disk | General advice | Slim's ad lists did not. Now they do | **Added** |
+| Wait 0.25 s before the first drawing | Firefox for Android did [until version 68](https://bugzilla.mozilla.org/show_bug.cgi?id=1536781) | 5 to 12% less processor time, but on a slow website the first words came after 0.46 s instead of 0.23 s | No |
+| Page processes that share a start ("app zygote") | [Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1804868), 33% less for each page process | 2% less in all, one more process, and [known trouble on Android 10](https://bugzilla.mozilla.org/show_bug.cgi?id=1991536) | No |
+| Larger network, font and picture buffers | [Betterfox](https://github.com/yokoffing/Betterfox/blob/main/Fastfox.js) | No difference beyond chance | No |
+| Clean up JavaScript memory sooner | [Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1450787) tried it and took it back | Less memory at one moment, more at another | No |
+| Fewer background services | [IronFox](https://ironfoxoss.org/patches/mozilla/) | No difference beyond chance | No |
+| File each ad rule under its rarest word | [Brave](https://brave.com/blog/improved-ad-blocker-performance/) | Same ads blocked, but 9% slower than our way, with 115,996 rules and 9,165 addresses | No |
+| Warm WebView up in the background | [Android](https://developer.android.com/develop/ui/views/layout/webapps/optimize-webview-startup), [Chromium](https://groups.google.com/a/chromium.org/g/android-webview-dev/c/hjn1h7dBlH8) | Quicker in only 11 of 30 starts | No |
+| Compile the app ahead of time ("baseline profile") | [Android](https://developer.android.com/baselineprofiles) | Slim starts as fast without | No |
+
+The emulator has more memory and a faster processor than a Fire TV Stick, and it draws without a graphics chip. So tips about drawing video could not be judged and were left alone.

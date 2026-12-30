@@ -24,7 +24,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -224,9 +226,12 @@ final class AdBlocker {
     private static boolean download(String url, File to) {
         File part = new File(to.getPath() + ".part");
         try {
-            byte[] data = Http.text(url).getBytes("UTF-8");
-            try (FileOutputStream out = new FileOutputStream(part)) {
-                out.write(data);
+            HttpURLConnection c = Http.open(url);
+            if (c.getResponseCode() != 200) return false;
+            // Straight to the disk: some lists have several MB.
+            try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
+                byte[] some = new byte[16384];
+                for (int n; (n = in.read(some)) > 0; ) out.write(some, 0, n);
             }
             return part.renameTo(to);
         } catch (Exception e) {
