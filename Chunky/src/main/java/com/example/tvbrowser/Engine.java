@@ -1,5 +1,7 @@
 package com.example.tvbrowser;
 
+import android.app.Application;
+import android.content.ComponentCallbacks2;
 import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.os.Handler;
@@ -65,30 +67,16 @@ final class Engine {
             @Override
             public void onDisabledProcessSpawning() { x.enableExtensionProcessSpawning(); }
         });
-        x.ensureBuiltIn("resource://android/assets/youtube/", YOUTUBE_ID).then(e -> {
-            youtube = e;
-            return x.ensureBuiltIn("resource://android/assets/bridge/", BRIDGE_ID);
-        }, error -> {
-            Log.e("Monkey", "YouTube ad blocker", error);
-            return x.ensureBuiltIn("resource://android/assets/bridge/", BRIDGE_ID);
-        }).then(e -> {
-            bridge = e;
-            return x.ensureBuiltIn("resource://android/assets/colors/", COLORS_ID);
-        }).then(e -> {
-            colors = e;
-            boolean on = Store.get(c).fixVideoColors();
-            return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
-        }).then(e -> {
-            colors = e;
-            return helper(SMOOTH, Store.get(c).smootherVideos());
-        }).then(e -> helper(MATCH, Store.get(c).matchRate())
-        ).then(e -> helper(COUNTER, Store.get(c).frameCounter())
-        ).accept(e -> {
-            setReady();
-        }, error -> {
-            Log.e("Monkey", "page helper", error);
-            setReady();
-        });
+        Store store = Store.get(c);
+        // All at once: one after another, they held up the first page for more than a second.
+        GeckoResult.allOf(
+                builtIn("youtube", YOUTUBE_ID).then(e -> keep(youtube = e)),
+                builtIn("bridge", BRIDGE_ID).then(e -> keep(bridge = e)),
+                builtIn("colors", COLORS_ID).then(e -> put(e, store.fixVideoColors())).then(e -> keep(colors = e)),
+                helper(SMOOTH, store.smootherVideos()),
+                helper(MATCH, store.matchRate()),
+                helper(COUNTER, store.frameCounter())
+        ).accept(all -> setReady(), error -> setReady());
         // Pages still open if the helper never arrives.
         new Handler(Looper.getMainLooper()).postDelayed(Engine::setReady, BRIDGE_WAIT_MS);
         return runtime;
@@ -100,8 +88,12 @@ final class Engine {
      */
     private static final String FAST_VIDEO_COLORS = "  gfx.webrender.svg-filter-effects.fecolormatrix: false\n";
 
-    /** One page process, small caches, and no copies of earlier pages kept for Back. */
+    /** Gecko guesses each page's language to offer a translation, which this browser doesn't. That took 17 MB. */
+    private static final String NO_TRANSLATIONS = "  browser.translations.enable: false\n";
+
+    /** One page process and none kept empty, small caches, and no copies of earlier pages kept for Back. */
     private static final String SAVE_MEMORY = "  dom.ipc.processCount: 1\n"
+            + "  dom.ipc.keepProcessesAlive.web: 0\n"
             + "  dom.ipc.processPrelaunch.enabled: false\n"
             + "  browser.sessionhistory.max_total_viewers: 0\n"
             + "  browser.cache.memory.capacity: 4096\n"
@@ -111,11 +103,16 @@ final class Engine {
     private static void configure(Context c, GeckoRuntimeSettings.Builder settings) {
         File f = new File(c.getFilesDir(), "engine.yaml");
         try (FileOutputStream out = new FileOutputStream(f)) {
-            out.write(("prefs:\n" + FAST_VIDEO_COLORS + (Store.get(c).lowMemory ? SAVE_MEMORY : "")).getBytes("UTF-8"));
+            out.write(("prefs:\n" + FAST_VIDEO_COLORS + NO_TRANSLATIONS + (Store.get(c).lowMemory ? SAVE_MEMORY : "")).getBytes("UTF-8"));
             settings.configFilePath(f.getPath());
         } catch (IOException e) {
             Log.w("Monkey", "engine settings", e);
         }
+    }
+
+    /** Has Gecko drop pictures of the page that a full-screen video covers, about 30 MB. */
+    static void tidy(Context c) {
+        if (Store.get(c).lowMemory) ((Application) c.getApplicationContext()).onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
     }
 
     private static void setReady() {
@@ -158,15 +155,26 @@ final class Engine {
         }, e -> Log.e("Monkey", "video colors", e));
     }
 
-    private static GeckoResult<WebExtension> helper(String name, boolean on) {
-        return runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + name + "/", name + "@tvbrowser")
-                .then(e -> {
-                    helpers.put(name, e);
-                    return e.metaData.enabled == on ? GeckoResult.fromValue(e) : turn(e, on);
-                }).then(e -> {
-                    helpers.put(name, e);
-                    return GeckoResult.fromValue(e);
+    /** Null if it can't be had, so that the others still count. */
+    private static GeckoResult<WebExtension> builtIn(String folder, String id) {
+        return runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + folder + "/", id)
+                .then(Engine::keep, error -> {
+                    Log.e("Monkey", folder, error);
+                    return keep(null);
                 });
+    }
+
+    private static GeckoResult<WebExtension> keep(WebExtension e) { return GeckoResult.fromValue(e); }
+
+    private static GeckoResult<WebExtension> put(WebExtension e, boolean on) {
+        return e == null || e.metaData.enabled == on ? keep(e) : turn(e, on);
+    }
+
+    private static GeckoResult<WebExtension> helper(String name, boolean on) {
+        return builtIn(name, name + "@tvbrowser").then(e -> put(e, on)).then(e -> {
+            if (e != null) helpers.put(name, e);
+            return keep(e);
+        });
     }
 
     static WebExtension helper(String name) { return helpers.get(name); }

@@ -127,6 +127,9 @@ final class GeckoTab extends Tab {
         if (route(address)) return;
         started = true;
         url = address;
+        // Starts the processes for the page while the helpers are still loading. Only the page itself waits.
+        useSettingsFor(address);
+        open();
         Engine.whenReady(() -> {
             if (closed || !address.equals(url)) return;
             useSettingsFor(address);
@@ -528,6 +531,7 @@ final class GeckoTab extends Tab {
             fullscreen = on;
             if (!on && visible) Recolor.stop(view);
             if (!on) TvRate.reset(activity);
+            else handler.postDelayed(() -> { if (fullscreen && visible) Engine.tidy(activity); }, 2000);
             host.onFullscreen(GeckoTab.this, on);
         }
 
