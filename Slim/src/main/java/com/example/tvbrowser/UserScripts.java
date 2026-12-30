@@ -231,11 +231,7 @@ final class UserScripts {
     }
 
     private String wrap(Script s) {
-        try {
-            if (wrapper == null) wrapper = new String(Http.bytes(activity.getAssets().open("userscript.js")), "UTF-8");
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
+        if (wrapper == null) wrapper = Http.asset(activity, "userscript.js");
         // The script goes in last, so nothing inside it can be mistaken for a mark.
         String head = wrapper
                 .replace("__SECRET__", JSONObject.quote(secret))

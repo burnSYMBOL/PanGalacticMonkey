@@ -1,6 +1,9 @@
 package com.example.tvbrowser.core;
 
+import android.content.Context;
+
 import java.io.ByteArrayOutputStream;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
@@ -38,6 +41,21 @@ public final class Http {
             return new String(bytes(c.getInputStream()), "UTF-8");
         } finally {
             c.disconnect();
+        }
+    }
+
+    /** A script or page that came with the app. Slim has all of them in one file, called "a". */
+    public static String asset(Context c, String name) {
+        try {
+            try {
+                String all = new String(bytes(c.getAssets().open("a")), "UTF-8"), mark = "\4" + name + "\4";
+                int from = all.indexOf(mark) + mark.length();
+                return all.substring(from, all.indexOf('\4', from));
+            } catch (FileNotFoundException each) {
+                return new String(bytes(c.getAssets().open(name)), "UTF-8");
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
         }
     }
 

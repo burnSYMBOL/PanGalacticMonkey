@@ -72,6 +72,9 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
         });
     }
 
+    @Override
+    protected void add(Tab t, String script, Runnable then) { ((WebTab) t).run("bridge/" + script + ".js", then); }
+
     // ---- private browsing ----
 
     /** Newer WebViews keep private tabs in a separate profile. Older ones just go without cookies. */
@@ -89,6 +92,11 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
 
     @Override
     protected void addEditionMenu(List<Panel.Row> rows) {
+        if (!tab.url.isEmpty()) rows.add(readerRow());
+        rows.add(new Panel.Row("Skip sponsors on YouTube", () -> {
+            store.setSkipSponsors(!store.skipSponsors());
+            reloadClean();
+        }).subtitle("Asks SponsorBlock (sponsor.ajay.app) where they are").value(onOff(store.skipSponsors())));
         rows.add(new Panel.Row("Ad blocker", this::showAds).value(onOff(ads.isEnabled())));
         String host = Urls.host(tab.url);
         if (!host.isEmpty()) {
@@ -134,13 +142,19 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
             List<String> lists = ads.lists();
             for (String url : lists) {
                 rows.add(new Panel.Row(AdBlocker.nameOf(url), () -> { }).subtitle(url).stay()
-                        .extra("Remove", () -> ads.removeList(url, () -> refresh(p[0]))));
+                        .extra("Remove", () -> ads.removeList(url, () -> {
+                            refresh(p[0]);
+                            for (Tab t : tabs) ((WebTab) t).adBlockerChanged();
+                        })));
             }
             for (String[] preset : AdBlocker.PRESETS) {
                 if (!lists.contains(preset[1])) {
                     rows.add(new Panel.Row("+ " + preset[0], () -> {
                         Ui.toast(this, "Getting " + preset[0] + "\u2026");
-                        ads.addList(preset[1], () -> refresh(p[0]));
+                        ads.addList(preset[1], () -> {
+                            refresh(p[0]);
+                            for (Tab t : tabs) ((WebTab) t).adBlockerChanged();
+                        });
                     }).subtitle(preset[1]).stay());
                 }
             }

@@ -2,7 +2,6 @@ package com.example.tvbrowser;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.content.res.AssetManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -11,7 +10,11 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
 
 import com.example.tvbrowser.core.Http;
+import com.example.tvbrowser.core.Store;
 import com.example.tvbrowser.core.Urls;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 import java.io.BufferedOutputStream;
 import java.io.BufferedReader;
@@ -34,19 +37,20 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /** Keeps the filter lists on disk, refreshes them now and then, and answers for every request. */
 final class AdBlocker {
+    private static final String COOKIES = "https://secure.fanboy.co.nz/fanboy-cookiemonster.txt";
     static final String[][] PRESETS = {
             {"EasyList", "https://easylist.to/easylist/easylist.txt"},
             {"EasyPrivacy", "https://easylist.to/easylist/easyprivacy.txt"},
             {"Fanboy Annoyances", "https://easylist.to/easylist/fanboy-annoyance.txt"},
             {"AdGuard Mobile", "https://filters.adtidy.org/extension/chromium/filters/11.txt"},
+            {"Cookie pop-ups", COOKIES},
             {"NoCoin", "https://filters.adtidy.org/extension/chromium/filters/242.txt"},
     };
     private static final long REFRESH_MS = 3 * 24 * 3600_000L;
     /** The first page's pictures and scripts wait this long at most for the filters. */
     private static final long WAIT_MS = 1500;
 
-    private final AssetManager assets;
-    private String youtube;
+    private final Context context;
     private final SharedPreferences prefs;
     private final File dir;
     private final Set<String> lists;
@@ -62,7 +66,7 @@ final class AdBlocker {
     final AtomicInteger blockedCount = new AtomicInteger();
 
     AdBlocker(Context c) {
-        assets = c.getAssets();
+        context = c;
         prefs = c.getSharedPreferences("adblock_prefs", Context.MODE_PRIVATE);
         dir = new File(c.getFilesDir(), "filters");
         dir.mkdirs();
@@ -159,6 +163,7 @@ final class AdBlocker {
             changed |= download(url, f);
         }
         if (changed) parse(urls, mine);
+        popups = null;
     }
 
     /** Different whenever a list was added, removed or downloaded again. */
@@ -239,28 +244,55 @@ final class AdBlocker {
         if (old != null) old.remove();
         if (!Glue.startsScripts()) return null;
         Set<String> pages = new HashSet<>();
-        for (String host : YOUTUBE) if (cleansYoutube(host)) pages.add("https://" + host);
-        return pages.isEmpty() ? null : Glue.addScript(w, youtube(), pages);
+        String js = skips();
+        for (String host : YOUTUBE) if (cleansYoutube(host) || !js.isEmpty()) pages.add("https://" + host);
+        if (pages.isEmpty()) return null;
+        return Glue.addScript(w, js + (enabled ? unlessTrusted(youtube()) : ""), pages);
     }
 
     /** Older WebViews can't run scripts at the start of a page, so they get it as early as possible. */
     void pageStarted(WebView w, String host) {
         if (Glue.startsScripts()) return;
-        for (String h : YOUTUBE) if (h.equals(host) && cleansYoutube(h)) w.evaluateJavascript(youtube(), null);
+        for (String h : YOUTUBE) if (h.equals(host)) w.evaluateJavascript(skips() + (cleansYoutube(h) ? youtube() : ""), null);
     }
+
+    private String youtube() { return Http.asset(context, "youtube/youtube.js"); }
+
+    /** Off until someone turns it on. */
+    private String skips() { return Store.get(context).skipSponsors() ? Http.asset(context, "sponsor/sponsor.js") : ""; }
 
     private boolean cleansYoutube(String host) { return enabled && !trusted.contains(host); }
 
-    private String youtube() {
-        if (youtube == null) {
-            try {
-                youtube = new String(Http.bytes(assets.open("youtube/youtube.js")), "UTF-8");
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
+    private String unlessTrusted(String js) { return "if(" + new JSONArray(trustedNow) + ".indexOf(location.hostname)<0){" + js + "}"; }
+
+    // ---- cookie pop-ups ----
+
+    /**
+     * Requests can be stopped, but most of these pop-ups are part of the page. The list names them, so a style sheet
+     * hides them. Only made while someone has that list on.
+     */
+    Glue.Script hidePopups(WebView w, Glue.Script old) {
+        if (old != null) old.remove();
+        if (!enabled || !Glue.startsScripts() || !lists.contains(COOKIES)) return null;
+        if (popups == null) {
+            StringBuilder all = new StringBuilder(), sites = new StringBuilder();
+            try (BufferedReader in = new BufferedReader(new InputStreamReader(new FileInputStream(fileFor(COOKIES)), "UTF-8"), 65536)) {
+                for (String line; (line = in.readLine()) != null; ) {
+                    int at = line.indexOf('#');
+                    if (at < 0) continue;
+                    if (line.startsWith("##")) all.append(line, 2, line.length()).append('\n');
+                    else if (line.startsWith("##", at) || line.startsWith("#@#", at)) sites.append(line).append('\n');
+                }
+            } catch (IOException e) { // not downloaded yet
+                return null;
             }
+            popups = Http.asset(context, "popups.js").replace("__ALL__", JSONObject.quote(all.toString()))
+                    .replace("__SITES__", JSONObject.quote(sites.toString()));
         }
-        return youtube;
+        return Glue.addScript(w, unlessTrusted(popups), Collections.singleton("*"));
     }
+
+    private volatile String popups;
 
     /** Null lets the request through. Called on network threads, for every single request. */
     WebResourceResponse check(WebResourceRequest r, String pageHost) {

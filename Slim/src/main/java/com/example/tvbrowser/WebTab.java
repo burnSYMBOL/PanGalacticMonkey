@@ -45,7 +45,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONTokener;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -91,7 +90,13 @@ final class WebTab extends Tab {
     WebView web() { return web; }
 
     void adBlockerChanged() {
-        if (!gone()) youtube = slim.ads().attach(web, youtube);
+        if (gone()) return;
+        youtube = slim.ads().attach(web, youtube);
+        popups = slim.ads().hidePopups(web, popups);
+    }
+
+    void run(String script, Runnable then) {
+        if (!gone()) web.evaluateJavascript(Http.asset(activity, script), r -> then.run());
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -134,6 +139,7 @@ final class WebTab extends Tab {
         w.setOnLongClickListener(v -> longPress());
         slim.scripts().attach(w, scriptHandlers);
         youtube = slim.ads().attach(w, null);
+        popups = slim.ads().hidePopups(w, null);
         attachColors(w);
         return w;
     }
@@ -156,7 +162,7 @@ final class WebTab extends Tab {
         }
     }
 
-    private Glue.Script youtube, colors;
+    private Glue.Script youtube, popups, colors;
     private float lastX, lastY;
     private long crashedAt;
     private boolean keepsCrashing;
@@ -403,19 +409,11 @@ final class WebTab extends Tab {
     private void attachColors(WebView w) {
         if (colors != null) colors.remove();
         colors = slim.fixesVideoColors() && Glue.startsScripts()
-                ? Glue.addScript(w, asset("colors/colors.js"), Collections.singleton("*")) : null;
-    }
-
-    private String asset(String name) {
-        try {
-            return new String(Http.bytes(activity.getAssets().open(name)), "UTF-8");
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
+                ? Glue.addScript(w, Http.asset(activity, "colors/colors.js"), Collections.singleton("*")) : null;
     }
 
     private String pageScript() {
-        if (pageScript == null) pageScript = asset("bridge/page.js");
+        if (pageScript == null) pageScript = Http.asset(activity, "bridge/page.js");
         return pageScript;
     }
 
@@ -559,7 +557,7 @@ final class WebTab extends Tab {
                 return;
             }
             renamed = null;
-            if (colors == null && slim.fixesVideoColors()) v.evaluateJavascript(asset("colors/colors.js"), null);
+            if (colors == null && slim.fixesVideoColors()) v.evaluateJavascript(Http.asset(activity, "colors/colors.js"), null);
             slim.ads().pageStarted(v, pageHost);
             slim.scripts().pageStarted(v);
         }

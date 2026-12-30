@@ -63,7 +63,6 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void pageDone() {
-        if (reading == tab) reading = null;
         passwords.pageDone();
     }
 
@@ -119,39 +118,10 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         com.example.tvbrowser.core.Ui.toast(this, "Close the browser and open it again to finish");
     }
 
-    /** Sends a page one of the scripts that only few pages ever need. */
-    private void add(Tab t, String script, Runnable then) {
-        try {
-            String js = new String(com.example.tvbrowser.core.Http.bytes(getAssets().open("bridge/" + script + ".js")), "UTF-8");
-            t.page("add('" + android.net.Uri.encode(js).replace("'", "%27") + "')", ok -> { if ("ok".equals(ok)) then.run(); });
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    // ---- reader view ----
-
-    private Tab reading;
-
-    private void reader() { reader(false); }
-
-    private void reader(boolean again) {
-        Tab t = tab;
-        t.page("reader(" + store.light() + ",'" + highlight() + "'," + Kind.TOUCH + ")", r -> {
-            if (r == null && !again) { // reader.js isn't in this page yet
-                add(t, "reader", () -> reader(true));
-                return;
-            }
-            reading = "on".equals(r) ? t : null;
-            if (r == null || r.equals("none")) com.example.tvbrowser.core.Ui.toast(this, "There is no article on this page");
-        });
-    }
-
     @Override
-    protected boolean wentBack() {
-        if (reading == null || reading != tab) return false;
-        reader();
-        return true;
+    protected void add(Tab t, String script, Runnable then) {
+        String js = com.example.tvbrowser.core.Http.asset(this, "bridge/" + script + ".js");
+        t.page("add('" + android.net.Uri.encode(js).replace("'", "%27") + "')", ok -> { if ("ok".equals(ok)) then.run(); });
     }
 
     // ---- a small window over other apps ----
@@ -209,7 +179,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void addEditionMenu(List<Panel.Row> rows) {
-        if (!tab.url.isEmpty()) rows.add(new Panel.Row("Reader view", this::reader).subtitle("Only the article, in large type").value(reading == tab ? "ON" : null));
+        if (!tab.url.isEmpty()) rows.add(readerRow());
         rows.add(new Panel.Row("Passwords and addresses\u2026", passwords::list).value(PasswordKeeper.count()));
         rows.add(new Panel.Row("Block YouTube ads", () ->
                 Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));

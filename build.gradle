@@ -1,3 +1,7 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'com.google.javascript:closure-compiler:v20261216' }
+}
 plugins {
     id 'com.android.application' version '9.5.3' apply false
     id 'com.android.library' version '9.5.3' apply false
@@ -8,6 +12,21 @@ ext {
     monkeyVersionCode = 30200
     // -PmonkeyVersion=2.0.0 makes a test build that sees the newest release as an update.
     monkeyVersionName = findProperty('monkeyVersion') ?: '3.2.0'
+}
+
+/** The same script with short names for its own variables. Names that other scripts can see stay as they are. */
+static String shortened(File f) {
+    def compiler = new com.google.javascript.jscomp.Compiler(System.err)
+    compiler.disableThreads()
+    def o = new com.google.javascript.jscomp.CompilerOptions()
+    com.google.javascript.jscomp.CompilationLevel.SIMPLE_OPTIMIZATIONS.setOptionsForCompilationLevel(o)
+    o.setLanguage(com.google.javascript.jscomp.CompilerOptions.LanguageMode.UNSTABLE)
+    o.setEmitUseStrict(false)
+    o.setOutputCharset(java.nio.charset.StandardCharsets.UTF_8)
+    def none = com.google.javascript.jscomp.SourceFile.fromCode('externs.js', '')
+    def r = compiler.compile(none, com.google.javascript.jscomp.SourceFile.fromCode(f.name, f.getText('UTF-8')), o)
+    if (!r.success) throw new GradleException("${f.name}: ${r.errors}")
+    return compiler.toSource()
 }
 
 // The page scripts lose their comments and indentation on the way into the apps. Nothing else in them changes.
@@ -28,5 +47,33 @@ subprojects {
         }
         android.sourceSets.main.assets.srcDirs = [out]
         tasks.named('preBuild') { dependsOn slimmer }
+        if (project.name != 'Slim') return
+
+        // Slim gets all of them in one file, which packs much smaller than one file each. Http.asset() reads it.
+        android.sourceSets.main.assets.srcDirs = []
+        ['tv', 'mobile'].each { kind ->
+            def pack = layout.buildDirectory.dir("packed/$kind")
+            def packer = tasks.register("packAssets${kind.capitalize()}") {
+                def from = [rootProject.file('Core/src/main/assets'), rootProject.file("Core/src/$kind/assets"), file('src/main/assets')]
+                inputs.files(from.collect { fileTree(it) })
+                inputs.property 'way', 2
+                outputs.dir pack
+                doLast {
+                    def all = new StringBuilder()
+                    from.findAll { it.exists() }.each { dir -> fileTree(dir).files.sort { it.path }.each { f ->
+                        def name = dir.toPath().relativize(f.toPath()).toString()
+                        // The code of a userscript sees the names in its wrapper, so those can't change.
+                        def text = name.endsWith('.js') && name != 'userscript.js' ? shortened(f)
+                                : f.getText('UTF-8').readLines()*.trim().findAll { !it.isEmpty() && !it.startsWith('//') }.join('\n')
+                        if (text.contains('\u0004')) throw new GradleException("$name has the mark that ends a file")
+                        all.append('\u0004').append(name).append('\u0004').append(text)
+                    } }
+                    new File(pack.get().asFile, 'a').setText(all.append('\u0004').toString(), 'UTF-8')
+                }
+            }
+            android.sourceSets.maybeCreate(kind).assets.srcDirs = [pack]
+            tasks.named('preBuild') { dependsOn packer }
+        }
+        android.androidResources.ignoreAssetsPatterns.addAll(['!*.js', '!*.html', '!bridge', '!colors', '!phone', '!youtube', '!sponsor'])
     }
 }

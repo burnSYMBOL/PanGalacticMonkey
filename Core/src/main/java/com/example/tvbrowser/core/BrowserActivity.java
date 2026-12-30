@@ -80,8 +80,29 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected void pressed() { }
     protected void keyboardChanged(boolean up) { }
     protected void passwordsPicked(Uri file) { }
-    /** True when Back was for something the edition shows. */
-    protected boolean wentBack() { return false; }
+
+    // ---- reader view ----
+
+    private Tab reading;
+
+    /** Sends a page one of the scripts that only few pages ever need. */
+    protected abstract void add(Tab t, String script, Runnable then);
+
+    protected Panel.Row readerRow() {
+        return new Panel.Row("Reader view", () -> reader(false)).subtitle("Only the article, in large type").value(reading == tab ? "ON" : null);
+    }
+
+    private void reader(boolean again) {
+        Tab t = tab;
+        t.page("reader(" + store.light() + ",'" + highlight() + "'," + Kind.TOUCH + ")", r -> {
+            if (r == null && !again) { // reader.js isn't in this page yet
+                add(t, "reader", () -> reader(true));
+                return;
+            }
+            reading = "on".equals(r) ? t : null;
+            if (r == null || r.equals("none")) Ui.toast(this, "There is no article on this page");
+        });
+    }
 
     // ---- lifecycle ----
 
@@ -530,6 +551,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (zoom != 1f) t.page("zoom(" + zoom + ")", r -> { });
         if (t != tab) return;
         onChanged(t);
+        reading = null;
         pageDone();
         if (!store.cursorMode && !t.atStart) t.page("start('" + highlight() + "')", r -> { });
     }
@@ -907,8 +929,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             tab.exitFullscreen();
         } else if (bar.hasFocus()) {
             focusPage();
-        } else if (wentBack()) {
-            return;
+        } else if (reading != null && reading == tab) {
+            reader(false);
         } else if (tab.atStart && !tab.url.isEmpty()) {
             leaveStart();
             tab.cameFromStart = false; // or Back would go to and fro between the two
@@ -1378,14 +1400,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             store.phoneCode = Phone.newCode();
             store.saveSettings();
         }
-        String page;
-        try {
-            page = new String(Http.bytes(getAssets().open("phone/index.html")), "UTF-8")
-                    .replace("#3dff71", Theme.code(Theme.readable(Ui.accent, 0xFF1F1147, 4.5)))
-                    .replace("#08210f", Theme.code(Theme.inkOn(Theme.readable(Ui.accent, 0xFF1F1147, 4.5))));
-        } catch (IOException e) {
-            throw new IllegalStateException(e);
-        }
+        int color = Theme.readable(Ui.accent, 0xFF1F1147, 4.5);
+        String page = Http.asset(this, "phone/index.html").replace("#3dff71", Theme.code(color))
+                .replace("#08210f", Theme.code(Theme.inkOn(color)));
         phone = new Phone(page, store.phoneCode, new FromPhone());
         if (!phone.start()) phone = null;
     }

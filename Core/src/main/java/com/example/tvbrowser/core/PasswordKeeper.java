@@ -103,13 +103,7 @@ public final class PasswordKeeper {
     }
 
     private String script() {
-        if (script == null) {
-            try {
-                script = new String(Http.bytes(activity.getAssets().open("bridge/passwords.js"), 100_000), "UTF-8");
-            } catch (IOException e) {
-                throw new IllegalStateException(e);
-            }
-        }
+        if (script == null) script = Http.asset(activity, "bridge/passwords.js");
         return script;
     }
 
