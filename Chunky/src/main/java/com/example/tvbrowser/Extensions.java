@@ -6,6 +6,9 @@ import com.example.tvbrowser.core.Panel;
 import com.example.tvbrowser.core.Ui;
 import com.example.tvbrowser.core.Urls;
 
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 import org.mozilla.geckoview.AllowOrDeny;
 import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoSession;
@@ -112,6 +115,41 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
                 }).subtitle(p[3]).value(e == null ? "GET" : e.metaData.enabled ? "ON" : "OFF").stay());
             }
             rows.add(new Panel.Row("Back", this::show));
+        });
+        panel.show();
+    }
+
+    // ---- backup ----
+
+    JSONArray list() throws JSONException {
+        JSONArray all = new JSONArray();
+        for (WebExtension e : installed) all.put(new JSONObject().put("id", e.id).put("name", name(e)));
+        return all;
+    }
+
+    /** Offers what the backup had and this device lacks. Slim's own ad blocker and userscripts need an add-on here. */
+    void offer(JSONObject backup) {
+        Map<String, String> missing = new java.util.LinkedHashMap<>();
+        JSONObject ads = backup.optJSONObject("adblock");
+        JSONArray scripts = backup.optJSONArray("userscripts"), all = backup.optJSONArray("extensions");
+        if (ads != null && ads.optBoolean("on")) missing.put(PRESETS[0][1], PRESETS[0][0]);
+        if (scripts != null && scripts.length() > 0) missing.put(PRESETS[2][1], PRESETS[2][0]);
+        for (int i = 0; all != null && i < all.length(); i++) {
+            JSONObject e = all.optJSONObject(i);
+            String id = e == null ? "" : e.optString("id");
+            if (id.matches("[\\w.@{}+-]{1,100}")) missing.put(id, e.optString("name", id));
+        }
+        for (WebExtension e : installed) missing.remove(e.id);
+        if (missing.isEmpty()) return;
+        panel = new Panel(activity, "Add-ons from your backup").rows(rows -> {
+            panel.message(busy != null ? busy : "Press one to get it from Mozilla's add-on store. Its own settings are not part of a backup.");
+            for (Map.Entry<String, String> m : missing.entrySet()) {
+                boolean here = find(m.getKey()) != null;
+                rows.add(new Panel.Row(m.getValue(), () -> {
+                    if (!here) install(LATEST + android.net.Uri.encode(m.getKey()) + "/latest.xpi");
+                }).value(here ? "ON" : "GET").stay());
+            }
+            rows.add(new Panel.Row("Done", null));
         });
         panel.show();
     }

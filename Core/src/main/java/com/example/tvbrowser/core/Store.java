@@ -295,12 +295,25 @@ public final class Store {
     }
 
     /** For the backup file. The download folder stays out: another device may not have it. */
+    /** What the last restored backup held for other editions. */
+    JSONObject carried() {
+        try {
+            return new JSONObject(prefs.getString("carried", "{}"));
+        } catch (JSONException e) {
+            return new JSONObject();
+        }
+    }
+
+    void carry(JSONObject o) { prefs.edit().putString("carried", o.toString()).apply(); }
+
     JSONObject settings() throws JSONException {
-        return new JSONObject().put("home", home).put("search", search).put("agent", agent)
+        JSONObject o = carried().optJSONObject("settings");
+        return (o == null ? new JSONObject() : o).put("home", home).put("search", search).put("agent", agent)
                 .put("custom_agent", customAgent).put("cursor_speed", cursorSpeed).put("scroll_speed", scrollSpeed)
                 .put("javascript", javascript).put("desktop", desktop).put("cursor_mode", cursorMode)
                 .put("cursor_auto_hide", cursorAutoHide).put("keep_bar", keepBar).put("zoom", zoom)
                 .put("light", light).put("accent", Theme.code(accent))
+                .put("keep_tabs", keepTabs()).put("skip_sponsors", skipSponsors())
                 .put("sites", sitesToJson());
     }
 
@@ -322,6 +335,8 @@ public final class Store {
         light = o.optBoolean("light", light);
         Integer color = Theme.parse(o.optString("accent"));
         if (color != null) accent = color;
+        if (o.optBoolean("keep_tabs", keepTabs()) != keepTabs()) keepTabs(!keepTabs());
+        setSkipSponsors(o.optBoolean("skip_sponsors", skipSponsors()));
         if (o.optJSONObject("sites") != null) readSites(o.optJSONObject("sites"));
         saveSettings();
     }

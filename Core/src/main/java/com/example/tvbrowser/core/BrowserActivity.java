@@ -1821,7 +1821,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private void backup() {
         new Panel(this, "Backup and restore")
-                .message("Bookmarks, folders, tile pictures and settings. History, passwords and sign-ins are not included.")
+                .message("Bookmarks, folders, tile pictures and settings, for Slim, Chunky and Hefty. History, passwords and sign-ins are not included.")
                 .rows(rows -> {
             rows.add(new Panel.Row("Save a backup", () -> downloads.withPermission(this::saveBackup)));
             for (File f : saved("backup.*\\.json")) {
@@ -1901,7 +1901,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     private void offerRestore(JSONObject o) {
         org.json.JSONArray b = o.optJSONArray("bookmarks"), s = o.optJSONArray("userscripts");
         String what = (b == null ? 0 : b.length()) + " bookmarks"
-                + (s == null || s.length() == 0 ? "" : ", " + s.length() + " userscripts");
+                + (s == null || s.length() == 0 ? "" : ", " + s.length() + (s.length() == 1 ? " userscript" : " userscripts"));
         Panel.ask(this, "Restore this backup?", "It holds " + what
                 + ".\n\nYour settings will be replaced. Bookmarks are added to the ones you have. Only use backups you made yourself.",
                 "Restore", () -> {

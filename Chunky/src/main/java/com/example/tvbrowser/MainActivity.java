@@ -15,6 +15,8 @@ import com.example.tvbrowser.core.PasswordKeeper;
 import com.example.tvbrowser.core.Tab;
 import com.example.tvbrowser.core.VideoColors;
 
+import org.json.JSONException;
+import org.json.JSONObject;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoWebExecutor;
@@ -241,6 +243,14 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
             Engine.turnHelper(Engine.COUNTER, on, this::reloadPage);
         }).subtitle("Shows a video's frames a second").value(onOff(Engine.isOn(Engine.COUNTER))));
         rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
+    }
+
+    @Override protected void addToBackup(JSONObject o) throws JSONException { o.put("extensions", extensions.list()); }
+
+    @Override
+    protected void restoreEdition(JSONObject o) {
+        if (store.skipSponsors() != Engine.isOn(Engine.SPONSOR)) Engine.turnHelper(Engine.SPONSOR, store.skipSponsors(), this::reloadPage);
+        extensions.offer(o);
     }
 
     @Override public void installExtension(String url) { extensions.install(url); }

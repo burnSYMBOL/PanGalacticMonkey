@@ -9,9 +9,13 @@ import org.json.JSONObject;
 
 import java.io.IOException;
 
-/** Bookmarks, folders, tile pictures and settings in one file. History and passwords stay out. */
+/**
+ * Bookmarks, folders, tile pictures and settings in one file, which Slim, Chunky and Hefty all read. What only another
+ * edition uses is carried along, so nothing is lost on the way there and back. History and passwords stay out.
+ */
 final class Backup {
     private static final String KIND = "PanGalacticMonkey backup";
+    private static final String[] OURS = {"kind", "format", "folders", "bookmarks", "pictures"};
 
     private Backup() {}
 
@@ -25,7 +29,7 @@ final class Backup {
                 Log.w("Monkey", "tile picture", e);
             }
         }
-        return new JSONObject().put("kind", KIND).put("format", 1)
+        return s.carried().put("kind", KIND).put("format", 1)
                 .put("settings", s.settings())
                 .put("folders", new JSONArray(s.folders))
                 .put("bookmarks", Store.linksToJson(s.bookmarks))
@@ -63,6 +67,8 @@ final class Backup {
             added++;
         }
         s.saveBookmarks();
+        for (String name : OURS) o.remove(name);
+        s.carry(o);
         if (o.optJSONObject("settings") != null) s.applySettings(o.getJSONObject("settings"));
         return added;
     }
