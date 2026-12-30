@@ -16,7 +16,7 @@
 
 ### 🏋️ The world's first TV browser with Chrome extensions\*\*
 
-**[Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0) installs them from the Chrome Web Store.**
+**[Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) installs them from the Chrome Web Store.**
 
 ### 🦍 Firefox add-ons on your TV
 
@@ -49,7 +49,7 @@
 | **Add-ons** | Userscripts | **Firefox add-ons** | **Chrome extensions** |
 | **Size** | **0.11 MB (113 KB)** | About 90 MB | About 175 MB |
 | **Best for** | Any Fire TV | Add-on fans | 2 GB sticks, Fire OS 8+ |
-| | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0) |
+| | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
 
 **We know of no other browser today, on TV or anywhere else, that comes in all three.**
 
@@ -62,7 +62,7 @@
 - **Slim is 60% smaller:** 113 KB, down from 280 KB, with every feature kept  
 - **Chunky fixes blue videos with almost no frames lost:** 29 pictures a second instead of 11 for a 30 fps video in a page  
 - **Chunky needs less memory:** about 49 MB less on Wikipedia and 38 MB less on YouTube  
-- **Hefty is here:** Chrome extensions on your TV, [ready to download](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0)
+- **Hefty is here:** Chrome extensions on your TV, [ready to download](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)
 
 <sub>Measured on an Android TV emulator on a Mac. A real Fire TV will give different numbers.</sub>
 
@@ -153,7 +153,7 @@ Both editions were rewritten from scratch.
 
 **The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
 
-**[Download Hefty 0.1.0](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0)**
+**[Download Hefty 0.1.0](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 
 > Checked in an Android emulator with the ARM64 file. The ARM32 file and a real remote are still to be tried, so please [tell us](https://github.com/burnSYMBOL/PanGalacticMonkey/issues) how it goes on yours.
 
@@ -404,7 +404,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 As far as we know, PanGalactic Monkey Slim. Its APK is 113 KB (0.11 MB), smaller than the current version of every other general-purpose TV browser we found in December 2026. [See the sizes](#how-the-sizes-compare). Versions 1.x were about 3 MB, so some older pages still give that size.
 
 ### Which TV browser supports Chrome extensions?
-PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0).
+PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).
 
 ### Which TV browser supports Firefox add-ons?
 PanGalactic Monkey Chunky installs Firefox add-ons such as uBlock Origin, Tampermonkey and Dark Reader from addons.mozilla.org, with the TV remote. Together with Hefty, that makes PanGalactic Monkey the first TV browser family we know of with both Firefox add-ons and Chrome extensions.

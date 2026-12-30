@@ -32,7 +32,7 @@ Then, on the Mac: `./sign.sh Hefty-arm-unsigned.apk`. The signing key never leav
 
 ## Releasing
 
-Tag Hefty's releases `Hefty-v0.1.0` and never mark them as the latest release: Slim and Chunky look there for their own updates.
+Tag Hefty's releases `Hefty-v0.1.0` and never mark them as the latest release: Slim and Chunky look there for their own updates, and Hefty looks for its own tag. Add Hefty's files to the latest release as well, so people find all three in one place.
 
 ## Files
 
