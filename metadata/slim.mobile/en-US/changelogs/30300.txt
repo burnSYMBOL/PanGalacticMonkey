@@ -1,0 +1,4 @@
+- Reader view: only the article, in large text
+- One backup file for Slim, Chunky and Hefty
+- Off until you turn them on: skip sponsors on YouTube, hide cookie pop-ups
+- An even smaller download

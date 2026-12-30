@@ -87,7 +87,7 @@ def everything():
     line = 'World’s smallest modern TV browser*<br>World’s first with Chrome extensions*'
     a = [t(4, 8, 4, 10, WAVE + f'<div class="in" style="display:flex;align-items:center;gap:18px">{face(160)}<div class="h" style="text-align:left;color:#fff;font-size:60px;line-height:.98">PanGalactic<br><span style="font-weight:300">Monkey</span><div style="font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.25;margin-top:14px">{line}</div></div></div>' + note(color='#ffffffc0', x='right:24px'), SUNSET)]
     # The three
-    a += [t(8, 8, 5, 3, face(74) + '<div style="font-size:46px;font-weight:200;letter-spacing:-1px;margin-top:10px">Slim</div><div class="sub"><b style="color:#1f9d45">World’s smallest*</b><br>119 KB<br>For any Fire TV</div>'),
+    a += [t(8, 8, 5, 3, face(74) + '<div style="font-size:46px;font-weight:200;letter-spacing:-1px;margin-top:10px">Slim</div><div class="sub"><b style="color:#1f9d45">World’s smallest*</b><br>117 KB<br>For almost any Fire TV</div>'),
           t(8, 11, 5, 4, face(112) + '<div style="font-size:44px;font-weight:900;letter-spacing:-2px;margin-top:10px">Chunky</div><div class="sub" style="color:#1d1d1fcc"><b>Firefox add-ons on TV</b><br>Lighter blue video fix</div>', SKY),
           t(8, 15, 5, 3, stars(230, 360, 45) + f'<img class="in" src="{HEFTY}" style="width:128px"><div class="in h" style="font-size:44px;line-height:1.2;{GREEN}">Hefty</div><div class="in" style="font-size:14.500px;font-weight:600;color:#d9d2f3;line-height:1.3">World’s first with<br>Chrome extensions*</div>' + (f'<div class="in pill" style="font-size:13px;margin-top:9px">{HEFTY_STATE}</div>' if HEFTY_STATE else ''), SPACE)]
     # Above the middle
@@ -115,7 +115,7 @@ def everything():
 def slim():
     lime = 'linear-gradient(120deg,#1f9d45,#30d158)'
     return [t(1, 1, 6, 10, face(120) + '<div style="font-size:92px;font-weight:100;letter-spacing:-4px;line-height:1;margin-top:10px">Slim</div><div style="font-size:27px;font-weight:700;letter-spacing:-.8px;line-height:1.15;margin-top:8px">The world’s smallest modern<br>Android TV web browser*</div><div class="sub" style="font-size:18px">Runs on almost any Fire TV or Android TV</div>' + note('* By app size, among current general-purpose TV browsers we know of, December 2026'), 'background:linear-gradient(160deg,#f4fff7,#d9f7e2)'),
-        t(1, 11, 3, 5, number('119 KB', 'World’s smallest*', 'About 35 times smaller than TV Bro', lime)),
+        t(1, 11, 3, 5, number('117 KB', 'World’s smallest*', 'About 35 times smaller than TV Bro', lime)),
         t(4, 11, 3, 5, number('−60%', 'App size', 'Version 3.0 against 2.3', lime)),
         t(7, 16, 2, 9, themes(size=26)),
         t(1, 16, 6, 9, screen('slim-ads.png', 430, 0) + cap('Ad blocker built in', 'EasyList and more lists, or add your own. Allow ads on sites you like.', 24), '', 'dark'),

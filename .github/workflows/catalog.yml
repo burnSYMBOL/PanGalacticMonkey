@@ -28,7 +28,7 @@ jobs:
       - name: Collect the apps and compare each with the catalog
         run: |
           mkdir -p site/fdroid
-          cp catalog/index.html catalog/qr.svg site/
+          cp catalog/index.html catalog/choose.html catalog/qr.svg site/
           cp -R catalog/repo site/fdroid/repo
           cd site/fdroid/repo
           while read -r sum url; do

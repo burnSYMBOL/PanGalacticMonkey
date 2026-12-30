@@ -1,0 +1,4 @@
+- Suggested add-ons, one press each
+- Low-power mode: drops extras by itself when memory runs out
+- One backup file for Slim, Chunky and Hefty
+- Translate pages on the device: for 64-bit devices only, so not on Fire TV. Off until you turn it on

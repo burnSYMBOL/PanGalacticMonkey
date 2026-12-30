@@ -4,7 +4,7 @@
     var port = browser.runtime.connectNative('browser');
     port.onMessage.addListener(function (m) {
       var out = null;
-      try { out = window.__monkey[m.fn].apply(null, m.args); } catch (e) {}
+      try { out = window.__monkey[m.fn].apply(null, JSON.parse(m.args)); } catch (e) {}
       port.postMessage({ id: m.id, out: out });
     });
   }

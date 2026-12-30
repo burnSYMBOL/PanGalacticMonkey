@@ -12,7 +12,7 @@
 
 # 🐒 The world's smallest modern Android TV web browser\*
 
-**Slim is 119 KB, about 35 times smaller than TV Bro. It blocks ads, on YouTube too, and works with just your remote.**
+**Slim is 117 KB, about 35 times smaller than TV Bro. It blocks ads, on YouTube too, and works with just your remote.**
 
 ### 🏋️ The world's first TV browser with Chrome extensions\*\*
 
@@ -33,25 +33,27 @@
 | **What it is** | A web browser app for TVs, controlled with the TV remote |
 | **Works on** | Amazon Fire TV and Fire TV Stick (Firestick), Google TV, Android TV, Nvidia Shield |
 | **Phones and tablets** | Yes: touch versions of Slim and Chunky, and Hefty works with both |
-| **Smallest edition** | Slim: 119 KB, as far as we know the smallest modern Android TV web browser |
+| **Smallest edition** | Slim: 117 KB, as far as we know the smallest modern Android TV web browser |
 | **Chrome extensions on TV** | Hefty: installs them from the Chrome Web Store |
 | **Firefox add-ons on TV** | Chunky: installs them from addons.mozilla.org |
 | **Ad blocking** | All three editions, on YouTube too |
 | **Price** | Free, open source, no account, no data collected by the app |
-| **Latest version** | Slim and Chunky 3.1.0, Hefty 0.1.0 (December 2026) |
+| **Latest version** | Slim and Chunky 3.3.0, Hefty 0.1.0 (December 2026) |
 
-<img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 119 KB), first TV browser with Chrome extensions (Hefty), as far as we know, and Firefox add-ons (Chunky)"/>
+<img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 117 KB), first TV browser with Chrome extensions (Hefty), as far as we know, and Firefox add-ons (Chunky)"/>
 
 ## Three editions. Three ways to power them.
+
+**[Which one is right for my device?](https://burnsymbol.github.io/PanGalacticMonkey/choose.html)** Pick your Fire TV, TV or phone and see what runs on it.
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
 |:--|:--|:--|:--|
 | **Powered by** | Android WebView | Firefox's GeckoView | Our own Chromium build |
 | **Add-ons** | Userscripts | **Firefox add-ons** | **Chrome extensions** |
 | **Ad blocker** | Built in | uBlock Origin add-on | uBlock Origin included |
-| **Only here** | Smallest, runs on almost anything | Passwords with a PIN, sponsor skipping, smooth blue-video fix | Translation, tab groups |
-| **Size** | **0.12 MB (119 KB)** | About 90 MB | About 175 MB |
-| **Best for** | Any Fire TV | Add-on fans | 2 GB sticks, Fire OS 8+ |
+| **Only here** | Smallest, runs on almost anything | Passwords with a PIN, small video window, smooth blue-video fix | Translation, tab groups |
+| **Size** | **0.12 MB (117 KB)** | About 90 MB | About 175 MB |
+| **Best for** | Any Fire TV with Fire OS | Add-on fans, 2 GB of memory | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
 
 <details>
@@ -60,20 +62,21 @@
 
 ✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no &nbsp; ❔ not tried yet
 
-| | 🐒 **Slim 3.2** | 🦍 **Chunky 3.2** | 🏋️ **Hefty 0.1** |
+| | 🐒 **Slim 3.3** | 🦍 **Chunky 3.3** | 🏋️ **Hefty 0.1** |
 |:--|:--|:--|:--|
 | **BASICS** | | | |
 | Web engine | Android WebView, kept up to date by the device | Firefox (GeckoView 162) | Chromium 159 |
-| Download | **119 KB** | 91 to 94 MB | 176 MB (32-bit), 304 MB (64-bit) |
+| Download | **117 KB** | 91 to 94 MB | 176 MB (32-bit), 304 MB (64-bit) |
 | Android | 5.0 or newer | 8.0 or newer | 10 or newer, about 2 GB of memory |
 | Fire TV | Every Fire OS model, but not Vega OS | Fire OS 7 or newer, so most sticks | 4K and 4K Max (2nd gen), 4K Plus |
 | Phones and tablets | ✅ Touch version | ✅ Touch version | ✅ Same app |
 | **ADS AND EXTENSIONS** | | | |
 | Ad blocker | ✅ Built in, with your own lists | 🧩 uBlock Origin, a Firefox add-on | ✅ uBlock Origin included |
 | YouTube without ads | ✅ Built in | ✅ Built in | ✅ Through uBlock Origin |
-| Extensions | ❌ | ✅ **Firefox add-ons** | ✅ **Chrome extensions** |
+| Hide cookie pop-ups | ✅ Off at first | 🧩 Suggested add-on | 🧩 With uBlock Origin's lists, not tried yet |
+| Extensions | ❌ | ✅ **Firefox add-ons**, five suggested ones | ✅ **Chrome extensions** |
 | Userscripts | ✅ Built in | 🧩 With Tampermonkey | 🧩 With an extension, not tried yet |
-| Skip sponsors inside YouTube videos | ❌ | ✅ Off at first | 🧩 With an extension, not tried yet |
+| Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | 🧩 With an extension, not tried yet |
 | **VIDEO** | | | |
 | Fix blue videos on Fire TV | ✅ Costs smoothness | ✅ Hardly any cost | ❌ In the works |
 | Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ❌ In the works |
@@ -82,8 +85,8 @@
 | Go on with a stopped YouTube video from another site | ✅ | ✅ | ❌ |
 | **READING AND TABS** | | | |
 | Find on the page | ✅ | ✅ | ✅ |
-| Reader view | ❌ | ✅ | ✅ |
-| Translate pages | ❌ | 🧩 With an add-on | ✅ Through Google |
+| Reader view | ✅ | ✅ | ✅ |
+| Translate pages | ❌ | ✔️ On the device, off at first. 64-bit devices only, so not on Fire TV | ✅ Through Google |
 | Reopen closed tabs | ✅ | ✅ | ✅ |
 | Tabs come back next time | ✅ On TV, off at first | ✅ On TV, off at first | ✅ |
 | Tab groups | ❌ | ❌ | ✅ |
@@ -109,9 +112,10 @@
 | Settings for single sites | ✅ | ✅ | ✅ |
 | Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✔️ Own new tab page |
 | Low-memory mode | ✅ Off at first | ✅ On at first | ❌ In the works |
+| Drops extras by itself when memory runs out | ❌ | ✅ On at first | ❌ |
 | **YOUR DATA** | | | |
 | Import and export bookmarks | ✅ Files of every common browser | ✅ Files of every common browser | ✔️ HTML files. More in the works |
-| Backup and restore | ✅ | ✅ | ✅ |
+| Backup and restore | ✅ | ✅ Also reads Slim's, and the other way round | ✔️ Its own. Sharing in the works |
 | Clear browsing data | ✅ | ✅ | ✅ |
 | Update notices | ✅ Picks the right file | ✅ Picks the right file | ✅ |
 
@@ -127,7 +131,29 @@
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
-## 🚀 New in 3.2.0
+## 🚀 New in 3.3.0
+
+<img src="docs/art/release-3.3.0.svg" width="100%" alt="PanGalactic Monkey 3.3.0: Slim gets a reader view, sponsor skipping and cookie pop-up hiding in a smaller download, Chunky gets suggested add-ons and a low-power mode, and one backup file works in both"/>
+
+**Slim: more in it, and smaller than before**
+- **Reader view:** only the article, in large text  
+- **Skip sponsors on YouTube**, with the times that people share at [SponsorBlock](https://sponsor.ajay.app). Off until you turn it on  
+- **Hide cookie pop-ups:** Menu → **Ad blocker** → **+ Cookie pop-ups**. Off until you turn it on  
+- **117 KB**, down from 119 KB  
+
+**Chunky**
+- **Suggested add-ons:** uBlock Origin, Dark Reader, Tampermonkey and two more, one press each  
+- **Low-power mode:** when memory runs out, it drops extras by itself, so Android has less reason to close it. It makes videos lighter and pauses Dark Reader until the next start  
+- **Translate pages** on the device, so nothing is sent. Off until you turn it on. It needs a 64-bit device, so it works on phones, tablets and some TV boxes, but not on Fire TV  
+- **Reader view fixed:** links were dark blue on black in the dark theme, and text was too pale with Dark Reader on  
+
+**Both**
+- **One backup file:** save it in Slim and restore it in Chunky, or the other way round. Bookmarks, settings, userscripts and your list of add-ons come along. Passwords never do  
+- **[Which one is right for my device?](https://burnsymbol.github.io/PanGalacticMonkey/choose.html)** A page that tells you what runs on your Fire TV, TV or phone  
+
+<details>
+<summary><b>New in 3.2.0: find on a page, reader view and sponsor skipping in Chunky, voice search</b></summary>
+<br>
 
 <img src="docs/art/release-3.2.0.svg" width="100%" alt="PanGalactic Monkey 3.2.0: find on a page, reader view and sponsor skipping in Chunky, voice search, closed tabs come back"/>
 
@@ -145,6 +171,8 @@
 - **Addresses** for checkouts, encrypted and filled in after your PIN. Never card numbers  
 
 **Slim is still the smallest we know of:** 119 KB with all of that except Chunky's part.
+
+</details>
 
 <details>
 <summary><b>New in 3.1.0: phones and tablets, passwords, bookmark import</b></summary>
@@ -234,15 +262,15 @@ Both editions were rewritten from scratch.
 
 ## 🐒 Slim
 
-**The world's smallest modern Android TV web browser\*: a whole TV browser in 119 KB**: ad blocker, YouTube without ads, userscripts, tabs, themes, downloads and typing from your phone.
+**The world's smallest modern Android TV web browser\*: a whole TV browser in 117 KB**: ad blocker, YouTube without ads, userscripts, tabs, themes, downloads and typing from your phone.
 
-<img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 119 KB Android TV and Fire TV browser with ad blocker, userscripts and YouTube without ads"/>
+<img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 117 KB Android TV and Fire TV browser with ad blocker, userscripts and YouTube without ads"/>
 
 ### How the sizes compare
 
 | Browser for Android TV, current version | APK size |
 |:--|--:|
-| **PanGalactic Monkey Slim** | **119 KB** |
+| **PanGalactic Monkey Slim** | **117 KB** |
 | [tv-translate 2.17](https://github.com/liyang2077/tv-translate/releases) | 121 KB |
 | [viyiviyi tv-browser 1.1.2](https://github.com/viyiviyi/tv-browser/releases) | 126 KB |
 | Beesh TV Browser 2.14 | 418 KB |
@@ -321,13 +349,14 @@ Both editions were rewritten from scratch.
 
 - Menu → **Find on this page…** counts and highlights the matches  
 - **Say it…** in the address panel, on devices that offer apps a speech service  
-- **Reader view** (Chunky): only the article, in large text  
+- **Reader view:** only the article, in large text  
+- **Translate pages** (Chunky, on 64-bit devices, so not on Fire TV): on the device, off until you turn it on  
 
-**⏭️ Skip Sponsors & Small Window (Chunky Only)**
+**⏭️ Skip Sponsors & Small Window**
 
 - Both off until you turn them on  
 - Skips the sponsored parts of YouTube videos, with the times people share at [SponsorBlock](https://sponsor.ajay.app)  
-- Home shrinks a full-screen video instead of stopping it, on devices that allow it  
+- Chunky only: Home shrinks a full-screen video instead of stopping it, on devices that allow it  
 
 **🔖 Bookmarks**
 
@@ -408,10 +437,11 @@ Both editions were rewritten from scratch.
 - In Chunky it costs almost no smoothness, and it is on by itself on that stick with that update  
 - In Slim it is off until you turn it on, because it makes video less smooth there  
 
-**🪶 Low-Memory Mode**
+**🪶 Low-Memory and Low-Power Mode**
 
 - Keeps one page loaded at a time, and gives Chunky's engine smaller caches  
 - On at first in Chunky, off in Slim. Pages load again when you go back to their tab. Change it in Menu → **Low-memory mode**  
+- **Low-power mode** (Chunky) drops extras by itself when memory runs out. On at first  
 
 **🎭 User Agent Switcher**
 
@@ -518,7 +548,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 ## ❓ Questions
 
 ### What is the smallest web browser for Android TV and Fire TV?
-As far as we know, PanGalactic Monkey Slim. Its APK is 119 KB (0.12 MB), smaller than the current version of every other general-purpose TV browser we found in December 2026. [See the sizes](#how-the-sizes-compare). Versions 1.x were about 3 MB, so some older pages still give that size.
+As far as we know, PanGalactic Monkey Slim. Its APK is 117 KB (0.12 MB), smaller than the current version of every other general-purpose TV browser we found in December 2026. [See the sizes](#how-the-sizes-compare). Versions 1.x were about 3 MB, so some older pages still give that size.
 
 ### Which TV browser supports Chrome extensions?
 PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).
@@ -545,12 +575,15 @@ Download the APK for your device from [Releases](https://github.com/burnSYMBOL/P
 You can install and update Slim, Chunky and Hefty with the F-Droid app through our own catalog. [Open its page](https://burnsymbol.github.io/PanGalacticMonkey/) and scan the code, or add this address under Settings → Repositories: `https://burnsymbol.github.io/PanGalacticMonkey/fdroid/repo`. It holds the same files as the releases here. They are not in F-Droid's main catalog.
 
 ### Slim, Chunky or Hefty: which one should I pick?
-Start with Slim: it runs on almost any Fire TV or Android TV. Pick Chunky for Firefox add-ons, or Hefty for Chrome extensions on a newer device with 2 GB of memory.
+[Pick your device on this page](https://burnsymbol.github.io/PanGalacticMonkey/choose.html) and it tells you. In short: Slim runs on almost any Fire TV or Android TV. Chunky has the most features and is best with 2 GB of memory. Hefty is for Chrome extensions, on a newer device with 2 GB of memory.
+
+### Does it work on the Fire TV Stick 4K Select or other Vega OS sticks?
+No. The Fire TV Stick 4K Select, the Fire TV Stick HD from 2026 and the 3rd generation Fire TV Stick 4K run Vega OS. It isn't Android, so Android apps like this one can't be installed on it.
 
 ### Is it an alternative to Amazon Silk, TV Bro or Puffin TV?
 Yes. Like them, it is a web browser for the TV. Slim is about 35 times smaller than TV Bro, and Chunky and Hefty add Firefox add-ons and Chrome extensions.
 
-### How can a whole browser fit in 119 KB?
+### How can a whole browser fit in 117 KB?
 Slim shows pages with the web engine that is already on your TV, and uses no libraries. Its icons are drawn from a few lines of code, and its files are packed with a slower, tighter method.
 
 ### Is it free?

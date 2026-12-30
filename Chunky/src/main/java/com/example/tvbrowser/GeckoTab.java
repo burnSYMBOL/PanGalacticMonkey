@@ -389,7 +389,8 @@ final class GeckoTab extends Tab {
         }
         try {
             int id = nextReply++;
-            JSONObject m = new JSONObject().put("id", id).put("fn", fn).put("args", new JSONArray("[" + args + "]"));
+            // As text: GeckoView loses values from a list with different kinds of them.
+            JSONObject m = new JSONObject().put("id", id).put("fn", fn).put("args", new JSONArray("[" + args + "]").toString());
             replies.put(id, result);
             port.postMessage(m);
         } catch (JSONException e) {

@@ -49,7 +49,7 @@
         style(el, 'display:block;max-width:100%;height:auto;margin:1em auto;border-radius:6px');
       } else if (tag === 'A') {
         el.href = n.href;
-        style(el, 'color:' + c.link + ';text-decoration:underline');
+        style(el, 'color:' + c.link + '!important;text-decoration:underline');
       } else if (/^H/.test(tag) && tag !== 'HR') style(el, 'font-size:1.25em;line-height:1.3;margin:1.4em 0 .5em;font-weight:700');
       else if (tag === 'BLOCKQUOTE') style(el, 'margin:1em 0;padding-left:1em;border-left:4px solid ' + c.link);
       else if (tag === 'PRE') style(el, 'white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85em');
@@ -88,8 +88,9 @@
     // The title is there already.
     page.querySelectorAll('h1,h2').forEach(function (h) { if (h !== title && h.textContent.trim() === title.textContent) h.remove(); });
     root.appendChild(page);
-    style(host, 'all:initial;display:block;min-height:100vh;font:' + (touch ? 19 : 24) + 'px/1.6 Georgia,serif;background:'
-      + (light ? '#fbfaf5;color:#222' : '#16171a;color:#ddd'));
+    style(host, 'all:initial;display:block;min-height:100vh;font:' + (touch ? 19 : 24) + 'px/1.6 Georgia,serif;'
+      // !important, or Dark Reader changes one of the two and nobody can read it.
+      + (light ? 'background:#fbfaf5!important;color:#222!important' : 'background:#16171a!important;color:#ddd!important'));
     place = scrollY;
     before = document.body.style.cssText;
     Array.prototype.forEach.call(document.body.children, function (el) {
