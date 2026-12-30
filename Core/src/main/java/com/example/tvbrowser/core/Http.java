@@ -44,11 +44,15 @@ public final class Http {
         }
     }
 
-    /** A script or page that came with the app. Slim has all of them in one file, called "a". */
+    /** Slim has all its scripts and pages in one small file, called "a". Read once, because each page needs several. */
+    private static String all;
+
+    /** A script or page that came with the app. */
     public static String asset(Context c, String name) {
         try {
             try {
-                String all = new String(bytes(c.getAssets().open("a")), "UTF-8"), mark = "\4" + name + "\4";
+                if (all == null) all = new String(bytes(c.getAssets().open("a")), "UTF-8");
+                String mark = "\4" + name + "\4";
                 int from = all.indexOf(mark) + mark.length();
                 return all.substring(from, all.indexOf('\4', from));
             } catch (FileNotFoundException each) {

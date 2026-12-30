@@ -118,17 +118,21 @@ final class GeckoTab extends Tab {
             }
         });
         Engine.whenReady(() -> {
-            if (Engine.bridge() != null) {
-                session.getWebExtensionController().setMessageDelegate(Engine.bridge(), new Bridge(), "browser");
-            }
-            if (Engine.colors() != null) {
-                session.getWebExtensionController().setMessageDelegate(Engine.colors(), new Colors(), "browser");
-            }
-            if (Engine.helper(Engine.MATCH) != null) {
-                session.getWebExtensionController().setMessageDelegate(Engine.helper(Engine.MATCH), new Rate(), "browser");
-            }
+            hear(Engine.BRIDGE, new Bridge());
+            listen();
         });
         chunky.tabCreated(this);
+    }
+
+    /** Again after one of these was turned on for the first time. */
+    void listen() {
+        hear(Engine.COLORS, new Colors());
+        hear(Engine.MATCH, new Rate());
+    }
+
+    private void hear(String helper, WebExtension.MessageDelegate d) {
+        WebExtension e = Engine.helper(helper);
+        if (e != null) session.getWebExtensionController().setMessageDelegate(e, d, "browser");
     }
 
     // ---- Tab ----

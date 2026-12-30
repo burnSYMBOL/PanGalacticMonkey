@@ -47,7 +47,17 @@ android {
             universalApk false
         }
     }
-    packagingOptions { jniLibs { useLegacyPackaging true } }
+    // Gecko's own scripts, packed one by one already. As a plain file each process of Gecko reads them right from the app.
+    // Packed a second time, each would first unpack all 15 MB into memory.
+    androidResources { noCompress += ['ja'] }
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging true
+            // Only the crash reporter used these, and the manifest takes it out.
+            excludes += ['**/libcrashhelper.so', '**/libcrashtools.so']
+        }
+        resources { excludes += ['kotlin/**', '**/*.kotlin_builtins', 'DebugProbesKt.bin'] }
+    }
 }
 
 dependencies {

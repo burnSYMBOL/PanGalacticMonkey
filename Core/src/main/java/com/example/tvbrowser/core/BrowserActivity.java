@@ -280,9 +280,12 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             root.addView(pullMark, new FrameLayout.LayoutParams(size, size, android.view.Gravity.CENTER_HORIZONTAL));
         }
         boolean ready = part > 1;
-        pullMark.setImageDrawable(Icon.of(this, Icon.RELOAD));
-        pullMark.setImageTintList(android.content.res.ColorStateList.valueOf(ready ? Ui.onAccent : Ui.ink));
-        pullMark.setBackground(Ui.round(this, ready ? Ui.accent : Ui.panel, 22));
+        icon(pullMark, Icon.RELOAD);
+        if (pullMark.getVisibility() != View.VISIBLE || pullMark.isActivated() != ready) {
+            pullMark.setActivated(ready);
+            pullMark.setImageTintList(android.content.res.ColorStateList.valueOf(ready ? Ui.onAccent : Ui.ink));
+            pullMark.setBackground(Ui.round(this, ready ? Ui.accent : Ui.panel, 22));
+        }
         pullMark.setVisibility(part > 0 ? View.VISIBLE : View.GONE);
         pullMark.setTranslationY(stage.getTranslationY() + Math.min(part, 1.3f) * size - size / 2f);
         pullMark.setAlpha(Math.max(0, Math.min(1, part)));
@@ -296,7 +299,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (!Kind.TOUCH) return;
         bar.fit();
         showTabCount();
-        start.refresh();
+        refreshStart();
     }
 
     @Override
@@ -348,6 +351,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         super.onStop();
         if (current == this) current = null;
         if (store.keepTabs()) rememberTabs();
+        store.keepHistory();
         stopPhone();
         remote.stop();
         if (tab != null) tab.setPaused(true);
@@ -365,7 +369,11 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     public void onTrimMemory(int level) {
         super.onTrimMemory(level);
-        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) freeTabs(1);
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) {
+            freeTabs(1);
+            pictures.forget();
+            if (tab != null && !tab.atStart) start.empty();
+        }
     }
 
     @Override
@@ -522,10 +530,13 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         @Override public void addTile() { BrowserActivity.this.addTile(); }
     }
 
+    /** It is built anew whenever it comes to the front, so out of sight it can stay as it is. */
+    private void refreshStart() { if (tab != null && tab.atStart) start.refresh(); }
+
     private void bookmarksChanged() {
         store.saveBookmarks();
         if (tab == null) return;
-        if (tab.atStart) start.refresh();
+        refreshStart();
         onChanged(tab);
     }
 
@@ -534,9 +545,16 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     public void onChanged(Tab t) {
         if (t != tab) return;
-        String shown = t.atStart ? "" : t.url;
-        bar.address.setText(t.isPrivate ? "[Private] " + shown : shown);
-        bar.star.setImageDrawable(Icon.of(this, !t.atStart && store.bookmark(t.url) != null ? Icon.STAR : Icon.STAR_OUTLINE));
+        String shown = (t.isPrivate ? "[Private] " : "") + (t.atStart ? "" : t.url);
+        if (!shown.contentEquals(bar.address.getText())) bar.address.setText(shown);
+        icon(bar.star, !t.atStart && store.bookmark(t.url) != null ? Icon.STAR : Icon.STAR_OUTLINE);
+    }
+
+    /** Draws a new picture only when it is another one: pages report news many times while they load. */
+    private void icon(android.widget.ImageView v, String outline) {
+        if (outline.equals(v.getTag())) return;
+        v.setTag(outline);
+        v.setImageDrawable(Icon.of(this, outline));
     }
 
     @Override
@@ -546,15 +564,19 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         boolean loading = percent < 100 && !t.atStart;
         progress.setVisibility(loading ? View.VISIBLE : View.INVISIBLE);
         progress.setScaleX(Math.max(5, percent) / 100f);
-        if (loading != (bar.reload.getTag() != null)) {
-            bar.reload.setTag(loading ? "loading" : null);
-            bar.reload.setImageDrawable(Icon.of(this, loading ? Icon.STOP : Icon.RELOAD));
-        }
+        icon(bar.reload, loading ? Icon.STOP : Icon.RELOAD);
     }
+
+    /** Not at once: a page that has just loaded still has a lot to do, and its title often changes again. */
+    private final Runnable keepHistory = () -> store.keepHistory();
 
     @Override
     public void onPageDone(Tab t) {
-        if (!t.isPrivate && t.url.startsWith("http")) store.visited(t.title, t.url);
+        if (!t.isPrivate && t.url.startsWith("http")) {
+            store.visited(t.title, t.url);
+            handler.removeCallbacks(keepHistory);
+            handler.postDelayed(keepHistory, 5000);
+        }
         float zoom = store.look(t.url).zoom;
         if (zoom != 1f) t.page("zoom(" + zoom + ")", r -> { });
         if (t != tab) return;
@@ -1042,7 +1064,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             boolean all = typed.isEmpty() || typed.equals(here.toLowerCase(Locale.ROOT));
             List<String> seen = new ArrayList<>();
             suggest(rows, store.bookmarks, all ? "" : typed, seen);
-            suggest(rows, store.history, all ? "" : typed, seen);
+            suggest(rows, store.history(), all ? "" : typed, seen);
         });
         p.onTyping(t -> p.refresh());
         p.show();
@@ -1258,7 +1280,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         Ui.theme(store.light, store.accent);
         bar.paint();
         progress.setBackgroundColor(Ui.accentText);
-        start.refresh();
+        refreshStart();
         if (p != null) p.repaint();
         if (phone != null) {
             stopPhone();
@@ -1372,7 +1394,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private void clear(boolean[] on) {
         if (on[0]) {
-            store.history.clear();
+            store.history().clear();
             store.saveHistory();
             closed.clear();
         }
@@ -1952,7 +1974,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     private void setSearch(String template) {
         store.search = template;
         store.saveSettings();
-        if (tab.atStart) start.refresh();
+        refreshStart();
         Ui.toast(this, "Searching with " + SearchEngines.nameOf(template));
     }
 
@@ -1979,19 +2001,19 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     private void history() {
-        if (store.history.isEmpty()) {
+        if (store.history().isEmpty()) {
             Ui.toast(this, "No history yet");
             return;
         }
         new Panel(this, "History").rows(rows -> {
-            for (Store.Link h : store.history) {
+            for (Store.Link h : store.history()) {
                 rows.add(new Panel.Row(h.title, () -> load(h.url)).subtitle(h.url).extra("\u2715", () -> {
-                    store.history.remove(h);
+                    store.history().remove(h);
                     store.saveHistory();
                 }));
             }
             rows.add(new Panel.Row("Clear all history", () -> {
-                store.history.clear();
+                store.history().clear();
                 store.saveHistory();
                 Ui.toast(this, "History cleared");
             }));

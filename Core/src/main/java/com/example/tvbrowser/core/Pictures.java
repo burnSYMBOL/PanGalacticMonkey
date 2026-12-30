@@ -21,17 +21,22 @@ import java.util.UUID;
 final class Pictures {
     interface Got { void picture(Bitmap b); }
 
-    private static final int MAX_SIDE = 480, MAX_BYTES = 12_000_000;
+    private static final int MAX_SIDE = 480, MAX_BYTES = 12_000_000, MEMORY = 24 << 20;
 
     private final File dir;
     private final Handler ui = new Handler(Looper.getMainLooper());
-    private final LruCache<String, Bitmap> memory = new LruCache<>(60);
+    private final LruCache<String, Bitmap> memory = new LruCache<String, Bitmap>(MEMORY) {
+        @Override protected int sizeOf(String name, Bitmap b) { return b.getByteCount(); }
+    };
     private final Set<String> asked = new HashSet<>(); // sites already asked for an icon since the app started
 
     Pictures(Context c) {
         dir = new File(c.getFilesDir(), "tiles");
         dir.mkdirs();
     }
+
+    /** They are read from disk again when the start page is next built. */
+    void forget() { memory.evictAll(); }
 
     File file(String name) { return new File(dir, name); }
 

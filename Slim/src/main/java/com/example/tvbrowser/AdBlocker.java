@@ -162,7 +162,8 @@ final class AdBlocker {
             if (System.currentTimeMillis() - f.lastModified() < REFRESH_MS) continue;
             changed |= download(url, f);
         }
-        if (changed) parse(urls, mine);
+        if (!changed) return;
+        parse(urls, mine);
         popups = null;
     }
 

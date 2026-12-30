@@ -29,19 +29,18 @@ import java.util.Map;
 
 /** The one Gecko engine of this process. It outlives the activity. */
 final class Engine {
-    private static final String BRIDGE_ID = "js-bridge@tvbrowser";
     private static final long BRIDGE_WAIT_MS = 4000;
 
     private static GeckoRuntime runtime;
-    private static final String YOUTUBE_ID = "youtube@tvbrowser";
 
-    private static final String COLORS_ID = "colors@tvbrowser";
-
-    /** Built-in helpers for video, each with its own switch in the menu. The names are those of their folders. */
-    static final String SMOOTH = "smooth", COUNTER = "counter", MATCH = "match", SPONSOR = "sponsor";
+    /**
+     * Built-in helpers, each a small extension in the folder of that name. Only those that are on are even looked at.
+     * The bridge carries the remote control into the pages. Gecko itself remembers whether YouTube's is on.
+     */
+    static final String BRIDGE = "bridge", YOUTUBE = "youtube", COLORS = "colors", SMOOTH = "smooth", COUNTER = "counter",
+            MATCH = "match", SPONSOR = "sponsor";
     private static final Map<String, WebExtension> helpers = new HashMap<>();
 
-    private static WebExtension bridge, youtube, colors;
     private static boolean ready;
     private static final List<Runnable> waiting = new ArrayList<>();
 
@@ -52,7 +51,7 @@ final class Engine {
         GeckoRuntimeSettings.Builder settings = new GeckoRuntimeSettings.Builder();
         configure(c, settings);
         Store store = Store.get(c);
-        EngineColors.want(c, fixesVideoColors(store));
+        EngineColors.want(c, wants(store, COLORS));
         runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
                 .doubleTapZoomingEnabled(com.example.tvbrowser.core.Kind.TOUCH)
@@ -72,16 +71,11 @@ final class Engine {
             public void onDisabledProcessSpawning() { x.enableExtensionProcessSpawning(); }
         });
         // All at once: one after another, they held up the first page for more than a second.
-        GeckoResult.allOf(
-                builtIn("youtube", YOUTUBE_ID).then(e -> keep(youtube = e)),
-                builtIn("bridge", BRIDGE_ID).then(e -> keep(bridge = e)),
-                builtIn("colors", COLORS_ID).then(e -> filterIfNeeded(c, e, fixesVideoColors(store))),
-                helper(SMOOTH, store.smootherVideos()),
-                helper(MATCH, store.matchRate()),
-                helper(COUNTER, store.frameCounter()),
-                // Not even looked at until someone turns it on.
-                store.skipSponsors() ? helper(SPONSOR, true) : keep(null)
-        ).accept(all -> setReady(), error -> setReady());
+        List<GeckoResult<WebExtension>> needed = new ArrayList<>();
+        for (String name : new String[]{BRIDGE, YOUTUBE}) needed.add(find(name));
+        for (String name : new String[]{SMOOTH, MATCH, COUNTER, SPONSOR}) if (wants(store, name)) needed.add(turn(name, true));
+        if (wants(store, COLORS)) needed.add(filterIfNeeded(c));
+        GeckoResult.allOf(needed).accept(all -> setReady(), error -> setReady());
         // Pages still open if the helper never arrives.
         new Handler(Looper.getMainLooper()).postDelayed(Engine::setReady, BRIDGE_WAIT_MS);
         return runtime;
@@ -148,60 +142,7 @@ final class Engine {
         else waiting.add(r);
     }
 
-    static WebExtension bridge() { return bridge; }
-
-    static WebExtension colors() { return colors; }
-
-    /** Part of the app rather than something the user installed. */
-    static boolean isOurs(WebExtension e) { return BRIDGE_ID.equals(e.id) || YOUTUBE_ID.equals(e.id) || COLORS_ID.equals(e.id) || (SPONSOR + "@tvbrowser").equals(e.id) || helpers.containsKey(e.id.replace("@tvbrowser", "")); }
-
-    static boolean blocksYoutubeAds() { return youtube != null && youtube.metaData.enabled; }
-
-    static void blockYoutubeAds(boolean on, Runnable done) {
-        if (youtube == null) return;
-        turn(youtube, on).accept(now -> {
-            youtube = now;
-            done.run();
-        }, e -> Log.e("Monkey", "YouTube ad blocker", e));
-    }
-
-    /** Gecko's drawing process puts the colors right by itself. Only where it can't does colors.js. */
-    private static GeckoResult<WebExtension> filterIfNeeded(Context c, WebExtension e, boolean fix) {
-        GeckoResult<WebExtension> now = !fix ? put(e, false) : EngineColors.works(c).then(works -> put(e, !works));
-        return now.then(x -> keep(colors = x));
-    }
-
-    /** It costs nothing here, so it is on by itself where it is needed. */
-    static boolean fixesVideoColors(Store store) { return store.fixVideoColors(VideoColors.deviceSwapsThem()); }
-
-    static void fixVideoColors(Context c, boolean on, Runnable done) {
-        EngineColors.want(c, on);
-        EngineColors.restartDrawing(c);
-        filterIfNeeded(c, colors, on).accept(now -> done.run(), e -> Log.e("Monkey", "video colors", e));
-    }
-
-    /** Null if it can't be had, so that the others still count. */
-    private static GeckoResult<WebExtension> builtIn(String folder, String id) {
-        return runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + folder + "/", id)
-                .then(Engine::keep, error -> {
-                    Log.e("Monkey", folder, error);
-                    return keep(null);
-                });
-    }
-
-    private static GeckoResult<WebExtension> keep(WebExtension e) { return GeckoResult.fromValue(e); }
-
-    private static GeckoResult<WebExtension> put(WebExtension e, boolean on) {
-        return e == null || e.metaData.enabled == on ? keep(e) : turn(e, on);
-    }
-
-    private static GeckoResult<WebExtension> helper(String name, boolean on) {
-        return builtIn(name, name + "@tvbrowser").then(e -> put(e, on)).then(e -> {
-            if (e != null) helpers.put(name, e);
-            return keep(e);
-        });
-    }
-
+    /** Null while it isn't needed or can't be had. */
     static WebExtension helper(String name) { return helpers.get(name); }
 
     static boolean isOn(String name) {
@@ -210,14 +151,68 @@ final class Engine {
     }
 
     static void turnHelper(String name, boolean on, Runnable done) {
-        WebExtension e = helpers.get(name);
-        (e == null ? helper(name, on) : turn(e, on)).accept(now -> {
-            helpers.put(name, now);
-            done.run();
-        }, error -> Log.e("Monkey", name, error));
+        turn(name, on).accept(now -> done.run(), e -> Log.e("Monkey", name, e));
     }
 
-    private static GeckoResult<WebExtension> turn(WebExtension e, boolean on) {
+    /** What the person chose, or what is given until then. */
+    private static boolean wants(Store s, String name) {
+        switch (name) {
+            case SMOOTH: return s.smootherVideos();
+            case MATCH: return s.matchRate();
+            case COUNTER: return s.frameCounter();
+            case SPONSOR: return s.skipSponsors();
+            case COLORS: return fixesVideoColors(s);
+            default: return true;
+        }
+    }
+
+    /**
+     * Whether it is part of the app rather than something the person installed. One that an earlier run left on, though
+     * nobody wants it, goes off.
+     */
+    static boolean isOurs(Context c, WebExtension e) {
+        String name = e.id.replace("@tvbrowser", "");
+        if (name.equals(e.id)) return false;
+        if (e.metaData.enabled && !sparing && !wants(Store.get(c), name)) put(e, false);
+        return true;
+    }
+
+    /** It costs nothing here, so it is on by itself where it is needed. */
+    static boolean fixesVideoColors(Store store) { return store.fixVideoColors(VideoColors.deviceSwapsThem()); }
+
+    static void fixVideoColors(Context c, boolean on, Runnable done) {
+        EngineColors.want(c, on);
+        EngineColors.restartDrawing(c);
+        (on ? filterIfNeeded(c) : turn(COLORS, false)).accept(now -> done.run(), e -> Log.e("Monkey", COLORS, e));
+    }
+
+    /** Gecko's drawing process puts the colors right by itself. Only where it can't does colors.js. */
+    private static GeckoResult<WebExtension> filterIfNeeded(Context c) {
+        return EngineColors.works(c).then(works -> turn(COLORS, !works));
+    }
+
+    private static GeckoResult<WebExtension> turn(String name, boolean on) {
+        return find(name).then(e -> put(e, on)).then(e -> remember(name, e));
+    }
+
+    /** The first time, Gecko looks whether this version of the app has a newer one. */
+    private static GeckoResult<WebExtension> find(String name) {
+        WebExtension known = helpers.get(name);
+        if (known != null) return GeckoResult.fromValue(known);
+        return runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + name + "/",
+                (name.equals(BRIDGE) ? "js-bridge" : name) + "@tvbrowser").then(e -> remember(name, e), error -> {
+                    Log.e("Monkey", name, error);
+                    return remember(name, null); // so that the others still count
+                });
+    }
+
+    private static GeckoResult<WebExtension> remember(String name, WebExtension e) {
+        if (e != null) helpers.put(name, e);
+        return GeckoResult.fromValue(e);
+    }
+
+    private static GeckoResult<WebExtension> put(WebExtension e, boolean on) {
+        if (e == null || e.metaData.enabled == on) return GeckoResult.fromValue(e);
         WebExtensionController x = runtime.getWebExtensionController();
         return on ? x.enable(e, WebExtensionController.EnableSource.USER)
                 : x.disable(e, WebExtensionController.EnableSource.USER);

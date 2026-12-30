@@ -1,0 +1,102 @@
+# What is inside Slim and Chunky
+
+Every part of the two browsers, what it does, when it runs, and why it is there. All of it was read line by line and measured for 3.3.0 in December 2026. Times and memory are from an Android emulator with the ARM64 files, so a real stick will differ.
+
+## The processes
+
+An app on Android can consist of several programs that run side by side. Each takes memory, so each needs a reason.
+
+**Slim** has one of its own, about 75 MB. The page itself runs in a second one that belongs to Android's WebView. At rest Slim uses no processor time worth measuring.
+
+**Chunky** brings a whole engine and has these:
+
+| Process | Memory | What it does | Needed? |
+| --- | --: | --- | --- |
+| main | 151 MB | The screen, menus, settings, network, and Gecko's own center | Yes |
+| `:gpu` | 36 MB | Draws pages and videos. If it crashes, the page stays | Yes |
+| `:sandboxed_tab` | 47 MB | The page you look at, locked away from everything else | Yes. Low-memory mode keeps it at one |
+| `:sandboxed_tab`, second | 88 MB | Firefox add-ons such as uBlock Origin | While an add-on works in the background |
+| `:crashhelper` | 7 MB | Mozilla's crash reporter. It always ran, and its reports went nowhere | **No. Removed in 3.3.0** |
+
+Gecko can start more for a moment, for example to play a protected video. They end when they are done.
+
+## What runs by itself
+
+| What | When | Can be turned off |
+| --- | --- | --- |
+| Look for a newer version | 8 seconds after the start, once a day | Updates… |
+| Refresh the ad filters (Slim) | After the start, if a list is older than 3 days | Ad blocker |
+| Read the ad filters (Slim) | At the start, 14 ms for 58,000 rules | Ad blocker |
+| Web server for your phone | Only while the browser is on screen | Off until you turn it on |
+| Write the history to disk | 5 seconds after a page, or when you leave | Private browsing |
+
+Nothing else runs on its own, and nothing runs while the browser is closed.
+
+## The shared part (`Core`)
+
+| File | What it does |
+| --- | --- |
+| `BrowserActivity` | The browser around the page: tabs, remote control, menus, bookmarks, backup |
+| `Tab` | What every page can do, whichever engine shows it |
+| `Remote`, `CursorView` | Turn held D-pad keys into smooth pointer movement and scrolling |
+| `TopBar`, `Panel`, `StartPage` | The bar, the list that every menu is made of, and the start page |
+| `Ui`, `Theme`, `Icon`, `Edges` | Colors, button pictures, and room for the keyboard and the system's bars |
+| `Store` | Settings, bookmarks and history |
+| `Http`, `Downloads`, `FileShare` | Loading and saving files, and handing one to another app |
+| `Pictures` | Tile pictures and site icons. Up to 24 MB in memory, given back when memory runs low |
+| `Phone`, `Qr` | Typing from a phone, and the square code for it |
+| `Backup`, `BookmarkFile`, `PasswordFile` | Reading and writing files of this and other browsers |
+| `Passwords`, `PasswordKeeper`, `Vault` | Saved passwords and their encryption. Chunky only |
+| `Urls`, `Links`, `SearchEngines`, `UserAgents`, `Updates` | Addresses, links for other apps, search, and the names a browser can give |
+| `VideoColors`, `RefreshRate` | Which devices show videos blue, and which TV rate fits a video |
+| `page.js`, `reader.js`, `youtube.js`, `sponsor.js`, `colors.js` | The small programs that work inside pages |
+
+## Slim
+
+| File | What it does |
+| --- | --- |
+| `WebTab` | A page in Android's WebView |
+| `AdBlocker`, `FilterEngine` | The ad filters. Each request is checked in about 0.02 ms |
+| `UserScripts` | Installing and running userscripts |
+| `Glue` | The few newer WebView functions, without the library that would be a sixth of the app |
+
+## Chunky
+
+| File | What it does |
+| --- | --- |
+| `Engine` | Starts Gecko and the built-in helpers |
+| `GeckoTab`, `PageView`, `Prompts` | A page in Gecko, and what it may ask |
+| `Extensions` | Firefox add-ons |
+| `Translator` | Mozilla's translator on the device. Off until you turn it on |
+| `EngineColors`, `Recolor` | Blue videos put right inside the engine, and the way out where that can't work |
+| `TvRate` | Another refresh rate for the TV while a video fills the screen. Off until you turn it on |
+| `bridge`, `youtube`, `smooth`, `match`, `counter`, `sponsor`, `colors` | Built-in helpers. Only those that are on get loaded |
+
+## What changed in 3.3.0
+
+| Change | Effect |
+| --- | --- |
+| **Gecko's scripts are stored so that they can be read in place.** Before, each process first unpacked all 15 MB into memory | Most of the memory and time saved below |
+| The crash reporter is gone, with its two libraries | One process fewer, 4 MB less to download |
+| Helpers that are off are no longer loaded at the start | Less to do before the first page |
+| Our own packer now works on Chunky's big files too | 2.5 MB less to download |
+| History is written to disk a little later, not while a page is still loading | Less work just when a page appears |
+| Slim reads its scripts from the app once instead of for every tab | Less work for each new tab |
+| Tile pictures and the start page are given back when memory runs low | Up to 24 MB |
+| Buttons and the start page are only drawn again when something changed | Less work while pages load |
+
+| Chunky, ARM64 | Before | Now | |
+| --- | --: | --: | --: |
+| Memory, with a page and one add-on | 384 MB | 320 MB | **−17%** |
+| Download | 94.1 MB | 88.2 MB | **−6%** |
+| From pressing the icon to the page, against 3.2.0 | 1.36 s | 1.15 s | **−15%** |
+
+Slim was already lean. Its speed and memory stayed the same, and its download is 0.5% smaller than 3.2.0 with four more features.
+
+## Looked at and left alone
+
+- **Slim's ad filters:** 0.02 ms for each request, with every EasyList rule. Nothing to gain.
+- **Firefox's developer tools and remote control** in `omni.ja`: about 2 MB. Parts of the engine expect them, so taking them out could break pages for a small gain.
+- **The second graphics library** (`ANGLE`), 1.5 MB: some chips need it.
+- **`colors.js` and `Recolor`:** rarely used since the fix inside the engine, but the only help on a device where that one can't work.
+- **Libraries stored unpacked in the app** would save room after installing, but double the download.

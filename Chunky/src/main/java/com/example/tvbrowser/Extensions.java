@@ -60,7 +60,7 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
         controller.list().accept(all -> {
             installed.clear();
             for (WebExtension e : all) {
-                if (Engine.isOurs(e)) continue;
+                if (Engine.isOurs(activity, e)) continue;
                 installed.add(e);
                 e.setActionDelegate(this);
                 e.setTabDelegate(this);

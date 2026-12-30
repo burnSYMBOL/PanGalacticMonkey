@@ -66,7 +66,7 @@
 |:--|:--|:--|:--|
 | **BASICS** | | | |
 | Web engine | Android WebView, kept up to date by the device | Firefox (GeckoView 162) | Chromium 159 |
-| Download | **118 KB** | 91 to 94 MB | 139 MB (32-bit), 157 MB (64-bit) |
+| Download | **118 KB** | 86 to 88 MB | 139 MB (32-bit), 157 MB (64-bit) |
 | Android | 5.0 or newer | 8.0 or newer | 10 or newer, about 2 GB of memory |
 | Fire TV | Every Fire OS model, but not Vega OS | Fire OS 7 or newer, so most sticks | 4K and 4K Max (2nd gen), 4K Plus |
 | Phones and tablets | ✅ Touch version | ✅ Touch version | ✅ Same app |
@@ -133,7 +133,7 @@
 
 ## 🚀 New in 3.3.0
 
-<img src="docs/art/release-3.3.0.svg" width="100%" alt="PanGalactic Monkey 3.3.0: Slim gets a reader view, sponsor skipping and cookie pop-up hiding in a smaller download, Chunky gets suggested add-ons and a low-power mode, Hefty gets passwords, a start page and a smaller download, and one backup file works in all three"/>
+<img src="docs/art/release-3.3.0.svg" width="100%" alt="PanGalactic Monkey 3.3.0: Slim gets a reader view, sponsor skipping and cookie pop-up hiding in a smaller download, Chunky needs 17% less memory and gets suggested add-ons, Hefty gets passwords, a start page and a smaller download, and one backup file works in all three"/>
 
 **Slim: more in it, and smaller than before**
 - **Reader view:** only the article, in large text  
@@ -141,7 +141,10 @@
 - **Hide cookie pop-ups:** Menu → **Ad blocker** → **+ Cookie pop-ups**. Off until you turn it on  
 - **118 KB**, down from 119 KB  
 
-**Chunky**
+**Chunky: leaner and faster**
+- **17% less memory:** 320 MB instead of 384 MB with a page and an add-on, and pages appear about 15% sooner after the start  
+- **Smaller download:** 86 to 88 MB instead of 91 to 94 MB  
+- **[What is inside](docs/INSIDE.md):** we read every line of Slim and Chunky and measured every process. This is what each part does  
 - **Suggested add-ons:** uBlock Origin, Dark Reader, Tampermonkey and two more, one press each  
 - **Low-power mode:** when memory runs out, it drops extras by itself, so Android has less reason to close it. It makes videos lighter and pauses Dark Reader until the next start  
 - **Translate on this device** as well, so nothing is sent. Off until you turn it on. Only on 64-bit phones, tablets and TV boxes, not on Fire TV  

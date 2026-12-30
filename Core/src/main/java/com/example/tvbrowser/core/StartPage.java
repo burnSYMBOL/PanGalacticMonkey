@@ -41,6 +41,7 @@ final class StartPage extends ScrollView {
     private final LinearLayout box;
     private final List<List<View>> lines = new ArrayList<>(); // what the D-pad can reach, line by line
     private View lit;
+    private final Rect r = new Rect();
 
     StartPage(Context c, Store s, Pictures p, Actions a) {
         super(c);
@@ -139,6 +140,13 @@ final class StartPage extends ScrollView {
             List<View> line = lines.get(at[0]);
             light(line.get(Math.min(at[1], line.size() - 1)));
         }
+    }
+
+    /** Lets go of the tiles and their pictures while a web page is in front. refresh() brings them back. */
+    void empty() {
+        box.removeAllViews();
+        lines.clear();
+        lit = null;
     }
 
     private TextView button(String text, Runnable r) {
@@ -242,7 +250,10 @@ final class StartPage extends ScrollView {
 
     /** Lights up what is under the cursor. */
     void hover(float x, float y) {
-        Rect r = new Rect();
+        if (lit != null) { // nearly always still the same one
+            bounds(lit, r);
+            if (r.contains((int) x, (int) y)) return;
+        }
         for (List<View> line : lines) {
             for (View v : line) {
                 bounds(v, r);
@@ -279,7 +290,6 @@ final class StartPage extends ScrollView {
                 if (next < 0) return false;
                 if (next < lines.size()) light(nearest(lines.get(next), lit));
         }
-        Rect r = new Rect();
         bounds(lit, r);
         if (at[0] > 0 && where(lit)[0] == 0) smoothScrollTo(0, 0);
         else if (r.top < 0) smoothScrollBy(0, r.top - Ui.dp(getContext(), 20));
@@ -312,7 +322,6 @@ final class StartPage extends ScrollView {
     /** Where OK should press while the highlight is used instead of the cursor. */
     float[] litPoint() {
         if (lit == null) return null;
-        Rect r = new Rect();
         bounds(lit, r);
         return new float[]{r.exactCenterX(), r.exactCenterY()};
     }

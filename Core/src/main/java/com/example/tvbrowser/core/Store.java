@@ -13,8 +13,8 @@ import java.util.List;
 /**
  * Settings, bookmarks, history and the download list.
  *
- * <p>Everything is read from disk once and then served from memory. History lives in its own file
- * because it changes on every page.
+ * <p>Everything is read from disk once and then served from memory. History lives in its own file because it changes
+ * on every page. It is read when first needed, and written a while after a page or when the app is left.
  */
 public final class Store {
     public static final String DEFAULT_HOME = "https://burnsymbol.com";
@@ -62,11 +62,12 @@ public final class Store {
 
     private static Store instance;
 
+    private final Context context;
     private final SharedPreferences prefs;
-    private final SharedPreferences historyPrefs;
     public final List<Link> bookmarks;
     public final List<String> folders = new ArrayList<>();
-    public final List<Link> history;
+    private List<Link> history;
+    private boolean historyChanged;
     public final List<Download> downloads = new ArrayList<>();
 
     public String home, search, agent, customAgent;
@@ -93,8 +94,8 @@ public final class Store {
     }
 
     private Store(Context c) {
+        context = c;
         prefs = c.getSharedPreferences("monkey", Context.MODE_PRIVATE);
-        historyPrefs = c.getSharedPreferences("monkey_history", Context.MODE_PRIVATE);
 
         home = prefs.getString("home", DEFAULT_HOME);
         cursorSpeed = clamp(prefs.getFloat("cursor_speed", CURSOR_DEFAULT), CURSOR_MIN, CURSOR_MAX);
@@ -128,7 +129,6 @@ public final class Store {
             JSONArray a = new JSONArray(prefs.getString("folders", "[]"));
             for (int i = 0; i < a.length(); i++) addFolder(a.getString(i));
         } catch (JSONException ignored) { }
-        history = readLinks(historyPrefs.getString("history", "[]"));
         readDownloads(prefs.getString("downloads", "[]"));
     }
 
@@ -294,7 +294,6 @@ public final class Store {
         }
     }
 
-    /** For the backup file. The download folder stays out: another device may not have it. */
     /** What the last restored backup held for other editions. */
     JSONObject carried() {
         try {
@@ -306,6 +305,7 @@ public final class Store {
 
     void carry(JSONObject o) { prefs.edit().putString("carried", o.toString()).apply(); }
 
+    /** For the backup file. The download folder stays out: another device may not have it. */
     JSONObject settings() throws JSONException {
         JSONObject o = carried().optJSONObject("settings");
         return (o == null ? new JSONObject() : o).put("home", home).put("search", search).put("agent", agent)
@@ -365,8 +365,17 @@ public final class Store {
 
     // ---- history ----
 
-    public void visited(String title, String url) {
-        if (url == null || !url.startsWith("http")) return;
+    private SharedPreferences historyFile() { return context.getSharedPreferences("monkey_history", Context.MODE_PRIVATE); }
+
+    /** The newest first. */
+    List<Link> history() {
+        if (history == null) history = readLinks(historyFile().getString("history", "[]"));
+        return history;
+    }
+
+    /** Only in memory. See keepHistory(). */
+    void visited(String title, String url) {
+        List<Link> history = history();
         if (!history.isEmpty() && history.get(0).url.equals(url)) {
             if (title == null || title.isEmpty() || title.equals(history.get(0).title)) return;
             history.get(0).title = title;
@@ -374,11 +383,15 @@ public final class Store {
             history.add(0, new Link(title, url));
             while (history.size() > MAX_HISTORY) history.remove(history.size() - 1);
         }
-        saveHistory();
+        historyChanged = true;
     }
 
-    public void saveHistory() {
-        historyPrefs.edit().putString("history", linksToJson(history).toString()).apply();
+    /** Writes down what visited() added. */
+    void keepHistory() { if (historyChanged) saveHistory(); }
+
+    void saveHistory() {
+        historyChanged = false;
+        historyFile().edit().putString("history", linksToJson(history()).toString()).apply();
     }
 
     // ---- downloads ----

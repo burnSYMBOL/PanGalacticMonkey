@@ -18,7 +18,8 @@ import java.util.zip.*;
  * It also signs the app, with the library that Google's apksigner is made of. That tool itself would first fill the
  * app up to a multiple of 4096 bytes.
  *
- * Usage: java -cp .../build-tools/36.0.0/lib/apksigner.jar tools/Squeeze.java in.apk out.apk key.keystore
+ * Usage: java -cp .../build-tools/36.0.0/lib/apksigner.jar tools/Squeeze.java key.keystore oldest-android in.apk out.apk [in.apk out.apk ...]
+ * Large files that are the same in several apps are only worked on once.
  */
 final class Squeeze {
     static final int[] LEN_BASE = new int[29], LEN_BITS = new int[29], DIST_BASE = new int[30], DIST_BITS = new int[30];
@@ -136,7 +137,8 @@ final class Squeeze {
             if (i + 2 < d.length) {
                 int h = ((d[i] & 255) << 8 ^ (d[i + 1] & 255) << 4 ^ (d[i + 2] & 255) * 0x9E5) & 0xFFFF, best = 2;
                 int max = Math.min(258, d.length - i);
-                for (int j = head[h]; j >= 0 && i - j <= 32768 && best < max; j = prev[j]) {
+                int tries = d.length > 1 << 20 ? 1500 : 32768; // or tables of numbers in large files would take minutes
+                for (int j = head[h]; j >= 0 && i - j <= 32768 && best < max && tries-- > 0; j = prev[j]) {
                     if (d[j + best] != d[i + best]) continue;
                     int l = 0;
                     while (l < max && d[j + l] == d[i + l]) l++;
@@ -245,11 +247,12 @@ final class Squeeze {
         return best;
     }
 
-    byte[] pack(int rounds) {
+    /** The best blocks for everything from this place on. What lies before it can still be repeated. */
+    Block[] plan(int start, int rounds) {
         // Cut into many pieces, then join neighbours for as long as that saves room.
-        int piece = Math.max(1024, d.length / 48);
+        int piece = Math.max(1024, (d.length - start) / 48);
         List<Block> blocks = new ArrayList<>();
-        for (int i = 0; i < d.length; i += piece) blocks.add(optimise(i, Math.min(d.length, i + piece), 4));
+        for (int i = start; i < d.length; i += piece) blocks.add(optimise(i, Math.min(d.length, i + piece), 4));
         while (blocks.size() > 1) {
             Block[] joined = new Block[blocks.size() - 1];
             java.util.stream.IntStream.range(0, joined.length).parallel().forEach(i -> joined[i] = join(blocks.get(i), blocks.get(i + 1)));
@@ -263,11 +266,36 @@ final class Squeeze {
             blocks.set(at, joined[at]);
             blocks.remove(at + 1);
         }
-        Block[] done = blocks.parallelStream().map(b -> { Block x = optimise(b.from, b.to, rounds); return x.size < b.size ? x : b; }).toArray(Block[]::new);
+        return blocks.parallelStream().map(b -> { Block x = optimise(b.from, b.to, rounds); return x.size < b.size ? x : b; }).toArray(Block[]::new);
+    }
+
+    static final int PART = 4 << 20, WINDOW = 32768;
+
+    /** Files of many megabytes go through in parts, each of which sees the end of the one before. */
+    static byte[] pack(byte[] all) {
+        int parts = Math.max(1, (all.length + PART - 1) / PART);
         Bits out = new Bits();
+        // A few at a time: finding every repeat takes some fifty times the room of the part itself.
+        int atOnce = Math.max(1, (int) (Runtime.getRuntime().maxMemory() / (400L << 20)));
+        for (int from = 0; from < parts; from += atOnce) {
+            Squeeze[] of = new Squeeze[Math.min(atOnce, parts - from)];
+            Block[][] done = new Block[of.length][];
+            int first = from;
+            java.util.stream.IntStream.range(0, of.length).parallel().forEach(i -> {
+                int at = (first + i) * PART, seen = Math.min(at, WINDOW);
+                of[i] = new Squeeze(Arrays.copyOfRange(all, at - seen, Math.min(all.length, at + PART)));
+                done[i] = of[i].plan(seen, parts > 1 ? 3 : all.length > 1 << 20 ? 15 : 60);
+                Arrays.fill(of[i].found, null);
+            });
+            for (int i = 0; i < of.length; i++) of[i].write(done[i], first + i == parts - 1, out);
+        }
+        return out.done();
+    }
+
+    void write(Block[] done, boolean end, Bits out) {
         for (int i = 0; i < done.length; i++) {
             Block b = done[i];
-            out.put(i == done.length - 1 ? 1 : 0, 1);
+            out.put(end && i == done.length - 1 ? 1 : 0, 1);
             out.put(2, 2);
             table(b.ll, b.dl, out);
             int[] lc = codes(b.ll), dc = codes(b.dl);
@@ -282,7 +310,6 @@ final class Squeeze {
             }
             out.code(lc[256], b.ll[256]);
         }
-        return out.done();
     }
 
     Block join(Block a, Block b) {
@@ -307,13 +334,16 @@ final class Squeeze {
 
     /** Every file starts with these. The date is 1 January 1981, as the Android tools write it. */
     private final static class Zip {
+        static final Map<String, byte[]> ready = new HashMap<>();
         final ByteArrayOutputStream body = new ByteArrayOutputStream(), index = new ByteArrayOutputStream();
         int count;
 
         void add(String file, byte[] d, boolean pack) throws Exception {
             byte[] packed = d, name = file.getBytes("UTF-8");
-            if (pack && d.length > 0) {
-                byte[] p = new Squeeze(d).pack(d.length > 1 << 20 ? 15 : 60);
+            String same = d.length + "-" + Arrays.hashCode(d) + "-" + check(d);
+            if (pack && ready.containsKey(same)) packed = ready.get(same);
+            else if (pack && d.length > 0) {
+                byte[] p = pack(d);
                 if (!Arrays.equals(unpack(p, d.length), d)) throw new IOException("wrong: " + file);
                 Deflater z = new Deflater(9, true);
                 z.setInput(d);
@@ -322,12 +352,12 @@ final class Squeeze {
                 int n = z.deflate(usual);
                 if (n < p.length) p = Arrays.copyOf(usual, n);
                 if (p.length < d.length) packed = p;
+                if (d.length > 1 << 16) ready.put(same, packed);
             }
             boolean stored = packed == d;
             // Android reads unpacked files in place, so they have to start at a multiple of four.
             int fill = stored ? -(body.size() + 30 + name.length) & 3 : 0, at = body.size();
-            CRC32 crc = new CRC32();
-            crc.update(d);
+            int crc = check(d);
             body.write(new byte[]{'P', 'K', 3, 4});
             body.write(same(stored, crc, packed.length, d.length, name.length, fill));
             body.write(name);
@@ -341,10 +371,16 @@ final class Squeeze {
             count++;
         }
 
-        private static byte[] same(boolean stored, CRC32 crc, int packed, int size, int name, int extra) {
+        private static int check(byte[] d) {
+            CRC32 crc = new CRC32();
+            crc.update(d);
+            return (int) crc.getValue();
+        }
+
+        private static byte[] same(boolean stored, int crc, int packed, int size, int name, int extra) {
             ByteArrayOutputStream b = new ByteArrayOutputStream();
             for (int v : new int[]{20, 2048, stored ? 0 : 8, 0x0821, 0x0221}) number(b, v, 2);
-            for (int v : new int[]{(int) crc.getValue(), packed, size}) number(b, v, 4);
+            for (int v : new int[]{crc, packed, size}) number(b, v, 4);
             number(b, name, 2);
             number(b, extra, 2);
             return b.toByteArray();
@@ -366,19 +402,42 @@ final class Squeeze {
 
     static com.android.apksig.util.DataSource source(byte[] b) { return DataSources.asDataSource(ByteBuffer.wrap(b)); }
 
+    /** The compiler signs its work with 230 letters of settings that nothing reads. They become spaces, in place. */
+    static byte[] unmark(byte[] dex) throws Exception {
+        byte[] mark = "~~R8{".getBytes();
+        for (int i = 0, k; i < dex.length - 5; i++) {
+            if (!Arrays.equals(dex, i, i + 5, mark, 0, 5)) continue;
+            for (k = i + 5; dex[k] != 0; k++) dex[k] = ' ';
+            java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-1");
+            sha.update(dex, 32, dex.length - 32);
+            System.arraycopy(sha.digest(), 0, dex, 12, 20);
+            Adler32 sum = new Adler32();
+            sum.update(dex, 12, dex.length - 12);
+            for (k = 0; k < 4; k++) dex[8 + k] = (byte) (sum.getValue() >> 8 * k);
+            break;
+        }
+        return dex;
+    }
+
     public static void main(String[] a) throws Exception {
+        for (int i = 2; i < a.length; i += 2) one(a[0], Integer.parseInt(a[1]), a[i], a[i + 1]);
+    }
+
+    static void one(String key, int oldest, String from, String to) throws Exception {
         char[] password = System.getenv().getOrDefault("MONKEY_KEY_PASSWORD", "android").toCharArray();
-        KeyStore keys = KeyStore.getInstance(new File(a[2]), password);
+        KeyStore keys = KeyStore.getInstance(new File(key), password);
         String alias = keys.aliases().nextElement();
         ApkSignerEngine signer = new DefaultApkSignerEngine.Builder(List.of(new DefaultApkSignerEngine.SignerConfig.Builder("CERT",
-                (PrivateKey) keys.getKey(alias, password), List.of((X509Certificate) keys.getCertificate(alias))).build()), 21)
-                .setV1SigningEnabled(true).setV2SigningEnabled(true).setV3SigningEnabled(false).setCreatedBy("Squeeze").build();
+                (PrivateKey) keys.getKey(alias, password), List.of((X509Certificate) keys.getCertificate(alias))).build()), oldest)
+                .setV1SigningEnabled(oldest < 24).setV2SigningEnabled(true).setV3SigningEnabled(false).setCreatedBy("Squeeze").build();
         Zip out = new Zip();
-        long before = new File(a[0]).length();
-        try (ZipFile in = new ZipFile(a[0])) {
+        long before = new File(from).length();
+        try (ZipFile in = new ZipFile(from)) {
             for (ZipEntry e : Collections.list(in.entries())) {
-                if (e.getName().startsWith("META-INF/")) continue; // the old signature
+                // The old signature and the libraries' version marks. Their licenses stay.
+                if (e.getName().startsWith("META-INF/") && !e.getName().contains("LICENSE") && !e.getName().contains("NOTICE")) continue;
                 byte[] d = in.getInputStream(e).readAllBytes();
+                if (e.getName().endsWith(".dex")) d = unmark(d);
                 out.add(e.getName(), d, e.getMethod() == ZipEntry.DEFLATED);
                 ApkSignerEngine.InspectJarEntryRequest look = signer.outputJarEntry(e.getName());
                 if (look == null) continue;
@@ -401,7 +460,7 @@ final class Squeeze {
         byte[] body = out.body.toByteArray(), index = out.index.toByteArray();
         ApkSignerEngine.OutputApkSigningBlockRequest request = signer.outputZipSections(source(body), source(index), source(out.end(body.length)));
         byte[] block = request.getApkSigningBlock();
-        try (OutputStream file = new FileOutputStream(a[1])) {
+        try (OutputStream file = new FileOutputStream(to)) {
             file.write(body);
             file.write(block);
             file.write(index);
@@ -409,6 +468,6 @@ final class Squeeze {
         }
         request.done();
         signer.outputDone();
-        System.out.println("From " + before + " to " + new File(a[1]).length() + " bytes");
+        System.out.println("From " + before + " to " + new File(to).length() + " bytes");
     }
 }

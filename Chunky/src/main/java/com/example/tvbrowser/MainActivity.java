@@ -211,28 +211,28 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         }
         rows.add(new Panel.Row("Passwords and addresses\u2026", passwords::list).value(PasswordKeeper.count()));
         rows.add(new Panel.Row("Block YouTube ads", () ->
-                Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));
+                Engine.turnHelper(Engine.YOUTUBE, !Engine.isOn(Engine.YOUTUBE), this::helperChanged)).value(onOff(Engine.isOn(Engine.YOUTUBE))));
         if (!Kind.TOUCH) rows.add(new Panel.Row("Fix blue videos", () -> {
             boolean on = !Engine.fixesVideoColors(store);
             store.setFixVideoColors(on);
-            Engine.fixVideoColors(this, on, this::reloadPage);
+            Engine.fixVideoColors(this, on, this::helperChanged);
         })
                 .subtitle(VideoColors.deviceSwapsThem() ? "This Fire TV needs it"
                         : "For Fire TVs that turn faces blue").value(onOff(Engine.fixesVideoColors(store))));
         rows.add(new Panel.Row("Smoother videos", () -> {
             boolean on = !Engine.isOn(Engine.SMOOTH);
             store.setSmootherVideos(on);
-            Engine.turnHelper(Engine.SMOOTH, on, this::reloadPage);
+            Engine.turnHelper(Engine.SMOOTH, on, this::helperChanged);
         }).subtitle("Skips 4K, 60 fps and AV1").value(onOff(Engine.isOn(Engine.SMOOTH))));
         if (!Kind.TOUCH) rows.add(new Panel.Row("Match TV to video", () -> {
             boolean on = !Engine.isOn(Engine.MATCH);
             store.setMatchRate(on);
-            Engine.turnHelper(Engine.MATCH, on, this::reloadPage);
+            Engine.turnHelper(Engine.MATCH, on, this::helperChanged);
         }).subtitle("Full screen uses a fitting refresh rate. The TV may go black for a second").value(onOff(Engine.isOn(Engine.MATCH))));
         rows.add(new Panel.Row("Skip sponsors on YouTube", () -> {
             boolean on = !Engine.isOn(Engine.SPONSOR);
             store.setSkipSponsors(on);
-            Engine.turnHelper(Engine.SPONSOR, on, this::reloadPage);
+            Engine.turnHelper(Engine.SPONSOR, on, this::helperChanged);
         }).subtitle("Asks SponsorBlock (sponsor.ajay.app) where they are").value(onOff(Engine.isOn(Engine.SPONSOR))));
         if (canShrink()) rows.add(new Panel.Row("Small window", () -> store.setSmallWindow(!store.smallWindow()))
                 .subtitle("Home shrinks a full-screen video instead of stopping it").value(onOff(store.smallWindow())).stay());
@@ -242,7 +242,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         rows.add(new Panel.Row("Frame counter", () -> {
             boolean on = !Engine.isOn(Engine.COUNTER);
             store.setFrameCounter(on);
-            Engine.turnHelper(Engine.COUNTER, on, this::reloadPage);
+            Engine.turnHelper(Engine.COUNTER, on, this::helperChanged);
         }).subtitle("Shows a video's frames a second").value(onOff(Engine.isOn(Engine.COUNTER))));
         rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
     }
@@ -251,13 +251,18 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void restoreEdition(JSONObject o) {
-        if (store.skipSponsors() != Engine.isOn(Engine.SPONSOR)) Engine.turnHelper(Engine.SPONSOR, store.skipSponsors(), this::reloadPage);
+        if (store.skipSponsors() != Engine.isOn(Engine.SPONSOR)) Engine.turnHelper(Engine.SPONSOR, store.skipSponsors(), this::helperChanged);
         extensions.offer(o);
     }
 
     @Override public void installExtension(String url) { extensions.install(url); }
 
     void openPage(String url) { openTab(url, tab, true); }
+
+    private void helperChanged() {
+        eachTab(GeckoTab::listen);
+        reloadPage();
+    }
 
     void reloadPage() { if (tab != null && !tab.isDiscarded() && !tab.url.isEmpty()) tab.reload(); }
 
