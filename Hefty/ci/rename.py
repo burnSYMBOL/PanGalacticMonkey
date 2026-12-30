@@ -111,7 +111,9 @@ for path, old, new in [
     (J + "bare/BareUpdateCheck.java", 'version == null ? "Bare" : "Bare/" + version', 'version == null ? "Hefty" : "Hefty/" + version'),
     # Slim, Chunky and Hefty share one list of releases. Hefty's tags are Hefty-v0.1.0 and so on.
     (J + "bare/BareUpdateCheck.java", 'REPO + "/releases/latest"', 'REPO + "/releases"'),
-    (J + "bare/BareUpdateCheck.java", 'return REPO + "/releases/tag/" + tag;', 'return REPO + "/releases/tag/Hefty-" + tag;'),
+    (J + "bare/BareUpdateCheck.java", 'return REPO + "/releases/tag/" + tag;', # Straight to the file for this device. Phones and TVs share it, since Hefty adapts to the screen by itself.
+     'return REPO + "/releases/download/Hefty-" + tag + "/" + (android.os.Process.is64Bit() ? "ARM64" : "ARM32")'
+     ' + "-HeftyPanGalacticMonkey" + tag.substring(1) + ".apk";'),
     (J + "bare/BareUpdateCheck.java", '"/releases/tag/(" + TAG', '"/releases/tag/Hefty-(" + TAG'),
     (J + "feedback/HelpAndFeedbackLauncherImpl.java", '"https://github.com/BareBrowser/bare-browser"', '"%s"' % REPO),
     (J + "bare/backup/BareAutoBackup.java", '"Bare backup.bare"', '"Hefty backup.bare"'),
