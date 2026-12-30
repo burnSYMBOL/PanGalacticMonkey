@@ -92,7 +92,10 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
 
     @Override
     protected void addEditionMenu(List<Panel.Row> rows) {
-        if (!tab.url.isEmpty()) rows.add(readerRow());
+        if (!tab.url.isEmpty()) {
+            rows.add(readerRow());
+            addGoogle(rows);
+        }
         rows.add(new Panel.Row("Skip sponsors on YouTube", () -> {
             store.setSkipSponsors(!store.skipSponsors());
             reloadClean();

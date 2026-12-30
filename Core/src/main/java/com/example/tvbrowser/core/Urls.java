@@ -76,6 +76,21 @@ public final class Urls {
         return url.substring(start, end).toLowerCase(Locale.ROOT);
     }
 
+    /** The page as Google translates it, or null for places Google can't or shouldn't see, such as the home network. */
+    static String translated(String url, String language) {
+        if (!origin(url).matches("https?://[^:@\\[]*[a-zA-Z][^.:@]*") || !host(url).contains(".") || host(url).endsWith(".local")) return null;
+        return "https://translate.google.com/translate?sl=auto&tl=" + language + "&u=" + Uri.encode(url);
+    }
+
+    /** The other way round: "https://de-example-org.translate.goog/a?_x_tr_tl=en" becomes "https://de.example.org/a". */
+    static String untranslated(String url) {
+        String host = host(url);
+        if (!host.endsWith(".translate.goog")) return null;
+        String rest = url.substring(origin(url).length()).replaceAll("_x_tr_\\w+=[^&#]*&?", "").replaceAll("[?&](?=#|$)", "");
+        return (url.contains("_x_tr_sch=http&") || url.endsWith("_x_tr_sch=http") ? "http://" : "https://")
+                + host.replace(".translate.goog", "").replace("--", "\n").replace('-', '.').replace('\n', '-') + rest;
+    }
+
     public static String extension(String url) {
         if (url == null) return "";
         int end = url.length();

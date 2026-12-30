@@ -92,6 +92,14 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         return new Panel.Row("Reader view", () -> reader(false)).subtitle("Only the article, in large type").value(reading == tab ? "ON" : null);
     }
 
+    /** Google fetches the page itself and shows it translated, so this costs the device nothing. */
+    protected void addGoogle(List<Panel.Row> rows) {
+        String original = Urls.untranslated(tab.url);
+        String other = original != null ? original : Urls.translated(tab.url, java.util.Locale.getDefault().toLanguageTag());
+        if (other != null) rows.add(new Panel.Row("Translate with Google", () -> tab.load(other))
+                .subtitle("Sends this page's address to Google").value(original != null ? "ON" : null));
+    }
+
     private void reader(boolean again) {
         Tab t = tab;
         t.page("reader(" + store.light() + ",'" + highlight() + "'," + Kind.TOUCH + ")", r -> {

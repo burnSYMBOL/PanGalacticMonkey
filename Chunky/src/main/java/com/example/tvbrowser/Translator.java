@@ -30,10 +30,10 @@ final class Translator {
 
     Panel.Row row(GeckoTab t) {
         if (!store.translates()) {
-            return new Panel.Row("Translate pages", this::offer)
-                    .subtitle("On this device, nothing is sent").value("OFF");
+            return new Panel.Row("Translate on this device", this::offer)
+                    .subtitle("Nothing is sent, but it takes memory").value("OFF");
         }
-        return new Panel.Row("Translate this page\u2026", () -> show(t)).value(t.translated ? "ON" : null);
+        return new Panel.Row("Translate on this device\u2026", () -> show(t)).value(t.translated ? "ON" : null);
     }
 
     private void offer() {
@@ -49,7 +49,7 @@ final class Translator {
     private void turn(boolean on) {
         store.setTranslates(on);
         Engine.translate(on).accept(done -> {
-            Ui.toast(activity, on ? "Now choose \"Translate this page\" in the menu" : "Translation is off");
+            Ui.toast(activity, on ? "Now choose \"Translate on this device\" in the menu" : "Translation is off");
             activity.reloadPage(); // Gecko looks at a page's language while it loads
         }, e -> failed("switch", e));
     }

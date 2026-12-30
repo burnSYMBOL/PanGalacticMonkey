@@ -205,7 +205,9 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     protected void addEditionMenu(List<Panel.Row> rows) {
         if (!tab.url.isEmpty()) {
             rows.add(readerRow());
-            rows.add(translator.row((GeckoTab) tab));
+            addGoogle(rows);
+            // Mozilla's translator only exists for 64-bit, and Fire TVs run apps as 32-bit.
+            if (android.os.Process.is64Bit()) rows.add(translator.row((GeckoTab) tab));
         }
         rows.add(new Panel.Row("Passwords and addresses\u2026", passwords::list).value(PasswordKeeper.count()));
         rows.add(new Panel.Row("Block YouTube ads", () ->
