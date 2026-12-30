@@ -8,6 +8,11 @@
       port.postMessage({ id: m.id, out: out });
     });
   }
+  // Parts that only some people turn on, such as passwords.js. The app sends them when a page needs them.
+  window.__monkey.add = function (code) {
+    new Function(decodeURIComponent(code))();
+    return 'ok';
+  };
   connect();
   // The connection is cut when a page is kept for Back, so it is made again on return.
   addEventListener('pageshow', function (e) { if (e.persisted) connect(); });

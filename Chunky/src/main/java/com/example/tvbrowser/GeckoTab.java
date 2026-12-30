@@ -10,6 +10,7 @@ import android.util.Log;
 import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.widget.FrameLayout;
 
 import com.example.tvbrowser.core.Links;
@@ -87,6 +88,8 @@ final class GeckoTab extends Tab {
                 if (on || !view.isSwapping()) super.setActive(on);
             }
         };
+        wheelStep = ViewConfiguration.get(a).getScaledVerticalScrollFactor();
+        session.getPanZoomController().setScrollFactor(wheelStep);
         session.setContentDelegate(new Content());
         session.setNavigationDelegate(new Navigation());
         session.setProgressDelegate(new Progress());
@@ -248,6 +251,12 @@ final class GeckoTab extends Tab {
         session.close();
     }
 
+    @Override
+    public void loadLater(String address) {
+        url = address;
+        started = true;
+    }
+
     private void revive() {
         if (closed || !visible || session.isOpen()) return; // show() comes back here
         open();
@@ -295,6 +304,8 @@ final class GeckoTab extends Tab {
         return true;
     }
 
+    /** How far one notch of a mouse wheel goes. It counts for real mice too, so {@link #scroll} divides by it. */
+    private final float wheelStep;
     private final MotionEvent.PointerProperties[] pointer = {new MotionEvent.PointerProperties()};
     private final MotionEvent.PointerCoords[] coords = {new MotionEvent.PointerCoords()};
 
@@ -302,13 +313,12 @@ final class GeckoTab extends Tab {
     @Override
     public void scroll(float x, float y, float dx, float dy) {
         if (fullscreen || !session.isOpen()) return;
-        session.getPanZoomController().setScrollFactor(1);
         pointer[0].id = 0;
         pointer[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
         coords[0].x = x;
         coords[0].y = y;
-        coords[0].setAxisValue(MotionEvent.AXIS_VSCROLL, -dy);
-        coords[0].setAxisValue(MotionEvent.AXIS_HSCROLL, dx);
+        coords[0].setAxisValue(MotionEvent.AXIS_VSCROLL, -dy / wheelStep);
+        coords[0].setAxisValue(MotionEvent.AXIS_HSCROLL, dx / wheelStep);
         long now = SystemClock.uptimeMillis();
         MotionEvent e = MotionEvent.obtain(now, now, MotionEvent.ACTION_SCROLL, 1, pointer, coords,
                 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_MOUSE, 0);

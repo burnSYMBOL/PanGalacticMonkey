@@ -9,6 +9,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -73,6 +74,11 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     /** Extra choices when OK is held on a link. */
     protected void addLinkActions(List<Panel.Row> rows, String url) { }
     protected void onPrivateModeEnded() { }
+    /** The page on screen has loaded; OK or Enter is about to reach it; the keyboard came or went. */
+    protected void pageDone() { }
+    protected void pressed() { }
+    protected void keyboardChanged(boolean up) { }
+    protected void passwordsPicked(Uri file) { }
 
     // ---- lifecycle ----
 
@@ -87,15 +93,47 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         pictures = new Pictures(this);
         Ui.theme(store.light, store.accent);
         buildScreen();
-        if (!openIntent(getIntent())) openTab(store.home, null, true);
+        if (Kind.TOUCH) reopenTabs(state != null
+                || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
+        else if (!openIntent(getIntent())) openTab(store.home, null, true);
         handler.postDelayed(this::lookForUpdate, 8000);
+    }
+
+    /** Phones close apps they need the memory of. The tabs that were open then come back, and load when looked at. */
+    private void reopenTabs(boolean oldIntent) {
+        Tab last = null;
+        for (Store.Link l : store.openTabs()) {
+            boolean here = l.url.startsWith("*");
+            Tab t = createTab(false);
+            t.applySettings(store);
+            t.title = l.title.equals(l.url) ? "" : l.title;
+            String url = here ? l.url.substring(1) : l.url;
+            if (Urls.START.equals(url)) t.atStart = true;
+            else t.loadLater(url);
+            tabs.add(t);
+            order.add(t);
+            if (here) last = t;
+        }
+        // Coming back from the list of recent apps, Android repeats the link that once started the app.
+        if (!oldIntent && openIntent(getIntent())) return;
+        if (last != null) switchTo(last);
+        else openTab(store.home, null, true);
+    }
+
+    private void rememberTabs() {
+        List<Store.Link> open = new ArrayList<>();
+        for (Tab t : tabs) {
+            if (t.isPrivate || !t.atStart && !t.url.startsWith("http")) continue;
+            open.add(new Store.Link(t.title, (t == tab ? "*" : "") + (t.atStart ? Urls.START : t.url)));
+        }
+        store.openTabs(open);
     }
 
     /** How many tabs may stay loaded. The others load again when they are looked at. */
     private int liveTabs() { return store.lowMemory ? 1 : roomyTabs; }
 
     private void buildScreen() {
-        barHeight = Ui.dp(this, 48);
+        barHeight = Ui.dp(this, Kind.TOUCH ? 52 : 48);
         root = new FrameLayout(this);
         stage = new FrameLayout(this);
         stage.setTranslationY(barHeight);
@@ -122,9 +160,21 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             remote.stop();
             if (up) remote.hide();
             else remote.wake();
+            keyboardChanged(up);
         });
-        stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> remote.setBounds(r - l, b - t));
+        stage.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> remote.setBounds(r - l, root.getHeight() - root.getPaddingTop() - root.getPaddingBottom()));
+        fitStage();
         showCursorMode();
+    }
+
+    /** Turned, folded or resized. */
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (!Kind.TOUCH) return;
+        bar.fit();
+        showTabCount();
+        start.refresh();
     }
 
     @Override
@@ -174,6 +224,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected void onStop() {
         super.onStop();
         if (current == this) current = null;
+        if (Kind.TOUCH) rememberTabs();
         stopPhone();
         remote.stop();
         if (tab != null) tab.setPaused(true);
@@ -282,7 +333,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     private void showTabCount() {
-        bar.tabs.setText("Tabs (" + tabs.size() + ")");
+        bar.tabs.setText(Kind.TOUCH && bar.small() ? "" + tabs.size() : "Tabs (" + tabs.size() + ")");
     }
 
     protected void load(String url) {
@@ -381,6 +432,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (zoom != 1f) t.page("zoom(" + zoom + ")", r -> { });
         if (t != tab) return;
         onChanged(t);
+        pageDone();
         if (!store.cursorMode && !t.atStart) t.page("start('" + highlight() + "')", r -> { });
     }
 
@@ -394,6 +446,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         fullscreen = on;
         remote.stop();
         Edges.hideBars(getWindow(), on);
+        if (Kind.TOUCH) setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                : android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         if (on) {
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             remote.hide();
@@ -401,6 +455,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             remote.wake();
         }
+        fitStage();
         setBar(!on);
         if (tab != null) tab.view().requestFocus();
     }
@@ -487,6 +542,10 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     public boolean dispatchKeyEvent(KeyEvent e) {
         int key = e.getKeyCode();
         boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
+        if (Kind.TOUCH && key != KeyEvent.KEYCODE_BACK && key != KeyEvent.KEYCODE_MENU && key != KeyEvent.KEYCODE_SEARCH) {
+            if (press && key == KeyEvent.KEYCODE_ENTER) pressed();
+            return super.dispatchKeyEvent(e);
+        }
         switch (key) {
             case KeyEvent.KEYCODE_BACK:
                 if (press) {
@@ -539,6 +598,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
                 // Enter from a real keyboard while typing in the page belongs to the page.
                 if (!bar.hasFocus() && ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).isAcceptingText()) {
+                    if (press) pressed();
                     return super.dispatchKeyEvent(e);
                 }
                 // fall through
@@ -653,6 +713,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     private void touch(int action) {
+        if (action == MotionEvent.ACTION_DOWN) pressed();
         MotionEvent m = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, touchX, touchY, 0);
         m.setSource(InputDevice.SOURCE_TOUCHSCREEN);
         pageView().dispatchTouchEvent(m);
@@ -721,8 +782,15 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         remote.wake();
     }
 
+    /** With a bar that never leaves, the page gets the room under it instead of reaching past the bottom. */
+    private void fitStage() {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) stage.getLayoutParams();
+        lp.bottomMargin = store.keepBar && !fullscreen ? barHeight : 0;
+        stage.setLayoutParams(lp);
+    }
+
     private void setBar(boolean show) {
-        if (fullscreen) show = false;
+        show = !fullscreen && (show || store.keepBar);
         if (show == barVisible) return;
         barVisible = show;
         if (!show) {
@@ -754,6 +822,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             closeTab(old);
         } else if (tab.opener != null) {
             closeTab(tab);
+        } else if (Kind.TOUCH) {
+            moveTaskToBack(true);
         } else if (SystemClock.uptimeMillis() - lastExitPress < EXIT_WINDOW_MS) {
             finish();
         } else {
@@ -814,6 +884,10 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     private void showCursorMode() {
+        if (Kind.TOUCH) {
+            remote.hide();
+            return;
+        }
         bar.cursor.setText(store.cursorMode ? "Cursor: ON" : "Cursor: OFF");
         remote.stop();
         if (store.cursorMode) remote.wake();
@@ -832,7 +906,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         p.input("Search or enter address", here, true, t -> load(Urls.fromInput(t, store.search)));
         p.rows(rows -> {
             rows.add(new Panel.Row("Go", p::submitText).stay());
-            if (p.text().isEmpty() || p.text().equals(here)) rows.add(new Panel.Row("\uD83D\uDCF1 Type from your phone\u2026", this::phone));
+            if (!Kind.TOUCH && (p.text().isEmpty() || p.text().equals(here))) rows.add(new Panel.Row("\uD83D\uDCF1 Type from your phone\u2026", this::phone));
             String typed = p.text().toLowerCase(Locale.ROOT);
             boolean all = typed.isEmpty() || typed.equals(here.toLowerCase(Locale.ROOT));
             List<String> seen = new ArrayList<>();
@@ -873,7 +947,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     public void menu() {
         remote.stop();
-        new Panel(this, "Menu").rows(rows -> {
+        Panel menu = new Panel(this, "Menu");
+        if (Kind.TOUCH && bar.small()) menu.top(bar.rest(menu));
+        menu.rows(rows -> {
             if (updateReady()) rows.add(new Panel.Row("\u2B06 Update to " + store.updateVersion, this::offerUpdate));
             rows.add(new Panel.Row("Bookmarks", this::bookmarks));
             rows.add(new Panel.Row("History", this::history));
@@ -881,7 +957,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("New tab", () -> openTab(store.home, null, true)));
             addEditionMenu(rows);
             rows.add(new Panel.Row("Private browsing", this::togglePrivate).value(onOff(privateMode)));
-            rows.add(new Panel.Row("Phone and Send to TV\u2026", this::phone).value(onOff(store.phone)));
+            if (!Kind.TOUCH) rows.add(new Panel.Row("Phone and Send to TV\u2026", this::phone).value(onOff(store.phone)));
             String site = tab.atStart ? "" : Store.siteOf(tab.url);
             if (!site.isEmpty()) rows.add(new Panel.Row("Settings for this site\u2026", () -> siteSettings(site))
                     .subtitle(site).value(store.sites.containsKey(site) ? "\u25CF" : null));
@@ -898,6 +974,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 store.saveSettings();
                 if (!tab.atStart) tab.page("zoom(" + store.look(tab.url).zoom + ")", r -> { });
             }));
+            if (!Kind.TOUCH) {
             rows.add(new Panel.Row("Cursor speed", null).value("" + (int) store.cursorSpeed).adjust(d -> {
                 store.cursorSpeed += d;
                 store.saveSettings();
@@ -911,6 +988,13 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 store.saveSettings();
                 remote.wake();
             }).value(onOff(store.cursorAutoHide)).stay());
+            }
+            rows.add(new Panel.Row("Always show the address bar", () -> {
+                store.keepBar = !store.keepBar;
+                store.saveSettings();
+                fitStage();
+                setBar(true);
+            }).value(onOff(store.keepBar)).stay());
             rows.add(new Panel.Row("JavaScript", () -> {
                 store.javascript = !store.javascript;
                 applyToTabs();
@@ -967,7 +1051,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         android.graphics.Color.colorToHSV(store.accent, hsv);
         Panel[] p = new Panel[1];
         Runnable show = () -> accent(android.graphics.Color.HSVToColor(hsv), p[0]);
-        p[0] = new Panel(this, "Mix your own").message("Left and Right change the color.").rows(rows -> {
+        p[0] = new Panel(this, "Mix your own").message(Kind.TOUCH ? null : "Left and Right change the color.").rows(rows -> {
             rows.add(new Panel.Row("Color", null).value(Math.round(hsv[0]) + "\u00B0").adjust(d -> {
                 hsv[0] = (hsv[0] + 6 * d + 360) % 360;
                 if (hsv[1] < 0.05f) hsv[1] = 0.7f; // white has no hue to see
@@ -1246,6 +1330,13 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             }
             answer.on("Pressed Enter");
         }
+
+        /** Nothing is added before someone at the TV says so. */
+        @Override
+        public void bookmarks(List<Store.Link> found, Tab.Reply answer) {
+            if (Panel.showing() != null) Panel.showing().cancel();
+            answer.on(offerImport(found) ? "Now choose Import on your TV" : "No new bookmarks in that");
+        }
     }
 
     // ---- updates ----
@@ -1310,7 +1401,55 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             }
             addBookmarkRows(rows, null);
             rows.add(new Panel.Row("+ New folder\u2026", () -> newFolder(name -> folder(name))));
+            rows.add(new Panel.Row("Import and export\u2026", this::exchange).subtitle("To and from other browsers"));
         }).show();
+    }
+
+    private void exchange() {
+        new Panel(this, "Import and export")
+                .message("Reads the bookmark files of Chrome, Edge, Firefox, Safari, Opera, Brave and Internet Explorer, and plain lists of addresses. Folders are kept.")
+                .rows(rows -> {
+            rows.add(new Panel.Row("Export bookmarks", () -> downloads.withPermission(this::exportBookmarks))
+                    .subtitle(store.bookmarks.size() + " bookmarks, " + store.folders.size() + " folders"));
+            for (File f : saved(".*(bookmark|favou?rite|safari).*\\.(html?|json|txt|csv|zip|url)")) {
+                rows.add(new Panel.Row("Import " + f.getName(), () -> readBackup(Uri.fromFile(f))).subtitle(f.getParent()));
+            }
+            if (!Kind.TOUCH) rows.add(new Panel.Row("Send from your phone\u2026", this::phone).subtitle("A file, or a list of addresses"));
+            rows.add(new Panel.Row("Import from a file\u2026", () -> pick("*/*", PICK_BACKUP)));
+            rows.add(new Panel.Row("Import from an address\u2026", () -> askAddress("https://example.com/bookmarks.html")));
+        }).show();
+    }
+
+    private void askAddress(String example) {
+        new Panel(this, "Address of the file").input(example, "", true, t -> {
+            String address = Urls.asAddress(t);
+            if (address.startsWith("http")) readBackup(Uri.parse(address));
+        }).show();
+    }
+
+    private void exportBookmarks() {
+        write("bookmarks", ".html", "Bookmarks exported", () -> BookmarkFile.write(store.bookmarks, store.folders));
+    }
+
+    private boolean offerImport(List<Store.Link> found) {
+        int before = store.bookmarks.size();
+        List<Store.Link> fresh = new ArrayList<>();
+        for (Store.Link l : found) if (store.bookmark(l.url) == null) fresh.add(l);
+        if (fresh.isEmpty()) {
+            Ui.toast(this, found.isEmpty() ? "There are no bookmarks in that" : "You already have all of them");
+            return false;
+        }
+        Panel.ask(this, "Import bookmarks?", fresh.size() + " new bookmarks"
+                + (fresh.size() < found.size() ? ". You already have the other " + (found.size() - fresh.size()) + "." : "."), "Import", () -> {
+            for (Store.Link l : fresh) {
+                if (store.bookmark(l.url) != null) continue; // twice in the file
+                if (l.folder != null) store.addFolder(l.folder);
+                store.bookmarks.add(l);
+            }
+            bookmarksChanged();
+            Ui.toast(this, "Imported " + (store.bookmarks.size() - before) + " bookmarks");
+        });
+        return true;
     }
 
     private void folder(String name) {
@@ -1433,6 +1572,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     // ---- tile pictures ----
 
     private static final int PICK_PICTURE = 71, PICK_BACKUP = 72;
+    static final int PICK_PASSWORDS = 73;
     private Store.Link pictureFor;
 
     private void picture(Store.Link b) {
@@ -1472,7 +1612,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         Ui.toast(this, "Tile picture changed");
     }
 
-    private void pick(String type, int request) {
+    void pick(String type, int request) {
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(Intent.CATEGORY_OPENABLE).setType(type), request);
@@ -1487,6 +1627,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         Uri uri = result == RESULT_OK && data != null ? data.getData() : null;
         if (uri == null) return;
         if (request == PICK_BACKUP) readBackup(uri);
+        if (request == PICK_PASSWORDS) passwordsPicked(uri);
         if (request == PICK_PICTURE && pictureFor != null) {
             Store.Link b = pictureFor;
             Http.IO.execute(() -> {
@@ -1516,61 +1657,75 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 .message("Bookmarks, folders, tile pictures and settings. History, passwords and sign-ins are not included.")
                 .rows(rows -> {
             rows.add(new Panel.Row("Save a backup", () -> downloads.withPermission(this::saveBackup)));
-            for (File f : backups()) {
+            for (File f : saved("backup.*\\.json")) {
                 rows.add(new Panel.Row("Restore " + f.getName(), () -> readBackup(Uri.fromFile(f))).subtitle(f.getParent()));
             }
             rows.add(new Panel.Row("Restore from a file\u2026", () -> pick("*/*", PICK_BACKUP)));
             rows.add(new Panel.Row("Restore from an address\u2026", () ->
-                    new Panel(this, "Backup address").input("https://example.com/backup.json", "", true, t -> {
-                        String address = Urls.asAddress(t);
-                        if (address.startsWith("http")) readBackup(Uri.parse(address));
-                    }).show()));
+                    askAddress("https://example.com/backup.json")));
         }).show();
     }
 
-    private List<File> backups() {
+    List<File> saved(String pattern) {
         List<File> out = new ArrayList<>();
-        File dir = downloads.folder();
-        File[] all = dir == null ? null : dir.listFiles((d, n) -> n.startsWith("backup") && n.endsWith(".json"));
-        if (all == null) return out;
-        java.util.Arrays.sort(all, (a, b) -> Long.compare(b.lastModified(), a.lastModified()));
-        for (int i = 0; i < Math.min(5, all.length); i++) if (all[i].canRead()) out.add(all[i]);
-        return out;
+        File chosen = downloads.folder();
+        // Newer Androids only show an app the files it made itself, except in the app's own folder.
+        File[] places = {chosen, chosen == null ? null : chosen.getParentFile(), getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)};
+        for (File dir : places) {
+            File[] all = dir == null ? null : dir.listFiles((d, n) -> n.toLowerCase(Locale.ROOT).matches(pattern));
+            if (all != null) for (File f : all) if (f.canRead() && f.isFile() && !out.contains(f)) out.add(f);
+        }
+        java.util.Collections.sort(out, (x, y) -> Long.compare(y.lastModified(), x.lastModified()));
+        return out.size() > 5 ? out.subList(0, 5) : out;
     }
 
+    private interface Content { String get() throws JSONException; }
+
     private void saveBackup() {
-        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new java.util.Date());
-        File to = Downloads.freeFile(downloads.folder(), "backup-" + day + ".json");
-        try {
-            if (to == null) throw new IOException("no folder");
+        write("backup", ".json", "Backup saved", () -> {
             JSONObject o = Backup.create(store, pictures);
             addToBackup(o);
+            return o.toString(1);
+        });
+    }
+
+    /** Puts a file with today's date into the download folder. */
+    private void write(String name, String end, String done, Content content) {
+        String day = new java.text.SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new java.util.Date());
+        File to = Downloads.freeFile(downloads.folder(), name + "-" + day + end);
+        try {
+            if (to == null) throw new IOException("no folder");
             try (FileOutputStream out = new FileOutputStream(to)) {
-                out.write(o.toString(1).getBytes("UTF-8"));
+                out.write(content.get().getBytes("UTF-8"));
             }
-            new Panel(this, "Backup saved").message(to.getPath()
+            new Panel(this, done).message(to.getPath()
                     + "\n\nCopy it to another device or to cloud storage before you uninstall the app: newer Android"
                     + " versions may not let a fresh install read files the old one made.")
                     .rows(rows -> rows.add(new Panel.Row("OK", null))).show();
         } catch (IOException | JSONException e) {
-            Log.w("Monkey", "backup", e);
-            Ui.toast(this, "The backup couldn't be saved");
+            Log.w("Monkey", name, e);
+            Ui.toast(this, "The file couldn't be saved");
         }
     }
 
     private void readBackup(Uri from) {
         Http.IO.execute(() -> {
             JSONObject o = null;
+            List<Store.Link> links = null;
             try {
                 InputStream in = from.getScheme().startsWith("http") ? Http.open(from.toString()).getInputStream()
                         : getContentResolver().openInputStream(from);
-                o = Backup.parse(new String(Http.bytes(in, 60_000_000), "UTF-8"));
+                String text = BookmarkFile.text(Http.bytes(in, 60_000_000));
+                if (Backup.is(text)) o = Backup.parse(text);
+                else links = BookmarkFile.read(text);
             } catch (Exception e) {
                 Log.w("Monkey", "backup", e);
             }
             JSONObject found = o;
+            List<Store.Link> imported = links;
             runOnUiThread(() -> {
-                if (found == null) Ui.toast(this, "That isn't a PanGalactic Monkey backup");
+                if (imported != null) offerImport(imported);
+                else if (found == null) Ui.toast(this, "That file can't be read");
                 else offerRestore(found);
             });
         });

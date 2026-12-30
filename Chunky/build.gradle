@@ -11,6 +11,19 @@ android {
         versionCode monkeyVersionCode
         versionName monkeyVersionName
     }
+    // For the remote control of a TV, or for fingers on a phone or tablet.
+    flavorDimensions 'device'
+    productFlavors {
+        tv {
+            dimension 'device'
+            manifestPlaceholders = [tvLauncher: 'android.intent.category.LEANBACK_LAUNCHER']
+        }
+        mobile {
+            dimension 'device'
+            applicationIdSuffix '.mobile'
+            manifestPlaceholders = [tvLauncher: 'android.intent.category.DEFAULT']
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true

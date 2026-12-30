@@ -67,6 +67,8 @@ public abstract class Tab {
     /** Frees the page's memory. It loads again when the tab is next shown. */
     public abstract void discard();
     public abstract boolean isDiscarded();
+    /** For a new tab: what to load once it is shown. */
+    public abstract void loadLater(String url);
 
     /** Scrolls whatever is under the point, by pixels. Must be cheap: it runs on every frame. */
     public abstract void scroll(float x, float y, float dx, float dy);

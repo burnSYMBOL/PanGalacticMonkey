@@ -31,7 +31,7 @@ cp "$ROOT/metadata/slim/en-US/images/icon.png" icon.png
 (umask 077; cat > config.yml <<C
 repo_url: $SITE/fdroid/repo
 repo_name: PanGalactic Monkey
-repo_description: "TV web browsers for Fire TV and Android TV: Slim, Chunky with Firefox extensions, and Hefty with Chrome extensions."
+repo_description: "Web browsers for Fire TV and Android TV, and for phones and tablets: Slim, Chunky with Firefox extensions, and Hefty with Chrome extensions."
 repo_icon: icon.png
 archive_older: 0
 keystore: $KEY
@@ -42,7 +42,7 @@ keydname: CN=PanGalactic Monkey catalog
 sdk_path: $ANDROID_HOME
 C
 )
-for e in slim chunky hefty; do
+for e in slim chunky slim.mobile chunky.mobile hefty; do
   id=com.burnsymbol.pangalacticmonkey.$e
   mkdir -p "metadata/$id"; cp -R "$ROOT/metadata/$e/en-US" "metadata/$id/"
   # F-Droid's names for the same files.

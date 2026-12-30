@@ -138,7 +138,7 @@ final class Remote implements Choreographer.FrameCallback {
 
     /** Shows the cursor and restarts the countdown to hiding it. */
     void wake() {
-        if (!store.cursorMode) return;
+        if (Kind.TOUCH || !store.cursorMode) return;
         if (cursor.getVisibility() != View.VISIBLE) cursor.setVisibility(View.VISIBLE);
         handler.removeCallbacks(hide);
         if (store.cursorAutoHide) handler.postDelayed(hide, HIDE_AFTER_MS);

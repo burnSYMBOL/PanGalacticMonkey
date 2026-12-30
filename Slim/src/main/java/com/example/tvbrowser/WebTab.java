@@ -21,6 +21,7 @@ import android.webkit.PermissionRequest;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.SslErrorHandler;
 import android.webkit.WebBackForwardList;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebHistoryItem;
 import android.webkit.WebResourceRequest;
@@ -34,6 +35,7 @@ import com.example.tvbrowser.core.Http;
 import com.example.tvbrowser.core.Links;
 import com.example.tvbrowser.core.Panel;
 import com.example.tvbrowser.core.Store;
+import com.example.tvbrowser.core.Kind;
 import com.example.tvbrowser.core.Tab;
 import com.example.tvbrowser.core.Ui;
 import com.example.tvbrowser.core.Urls;
@@ -60,6 +62,7 @@ final class WebTab extends Tab {
         UserScripts scripts();
         void openFile(WebTab t, String url);
         void openScript(WebTab t, String url);
+        boolean chooseUpload(ValueCallback<android.net.Uri[]> answer, android.content.Intent picker);
     }
 
     private final Activity activity;
@@ -245,6 +248,12 @@ final class WebTab extends Tab {
     }
 
     @Override
+    public void loadLater(String address) {
+        url = address;
+        destroy();
+    }
+
+    @Override
     public String cookies(String address) {
         if (!isPrivate) return CookieManager.getInstance().getCookie(address);
         return !gone() && Glue.hasProfiles()
@@ -329,7 +338,7 @@ final class WebTab extends Tab {
         String version = m.find() ? m.group(1) : "120";
         return "Mozilla/5.0 (" + (desktop ? "X11; Linux x86_64" : "Linux; Android 10; K")
                 + ") AppleWebKit/537.36 (KHTML, like Gecko) Chrome/" + version + ".0.0.0 "
-                + (desktop ? "" : "Mobile ") + "Safari/537.36";
+                + (desktop || Kind.TOUCH && activity.getResources().getConfiguration().smallestScreenWidthDp >= 600 ? "" : "Mobile ") + "Safari/537.36";
     }
 
     // One set of these is reused for every frame of scrolling.
@@ -588,6 +597,11 @@ final class WebTab extends Tab {
     }
 
     private final class Chrome extends WebChromeClient {
+        @Override
+        public boolean onShowFileChooser(WebView v, ValueCallback<android.net.Uri[]> answer, FileChooserParams p) {
+            return Kind.TOUCH && slim.chooseUpload(answer, p.createIntent());
+        }
+
         @Override
         public void onProgressChanged(WebView v, int percent) {
             host.onProgress(WebTab.this, percent);

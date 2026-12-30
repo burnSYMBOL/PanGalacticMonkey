@@ -67,6 +67,7 @@ public final class Ui {
     /** The accent colour while focused or under the cursor. */
     public static Drawable buttonBackground(Context c) {
         StateListDrawable s = new StateListDrawable();
+        if (Kind.TOUCH) s.addState(new int[]{android.R.attr.state_pressed}, round(c, rowButton, 6));
         s.addState(new int[]{android.R.attr.state_focused}, round(c, accent, 6));
         s.addState(new int[]{android.R.attr.state_activated}, round(c, accent, 6));
         s.addState(new int[0], round(c, button, 6));

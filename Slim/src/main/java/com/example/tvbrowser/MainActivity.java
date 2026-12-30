@@ -10,6 +10,7 @@ import android.webkit.WebViewDatabase;
 import com.example.tvbrowser.core.BrowserActivity;
 import com.example.tvbrowser.core.Downloads;
 import com.example.tvbrowser.core.Http;
+import com.example.tvbrowser.core.Kind;
 import com.example.tvbrowser.core.Panel;
 import com.example.tvbrowser.core.Tab;
 import com.example.tvbrowser.core.Ui;
@@ -24,7 +25,9 @@ import java.util.List;
 
 /** Slim: Android's own WebView, with ad blocking and userscripts built in. */
 public final class MainActivity extends BrowserActivity implements WebTab.Slim {
-    private static final int PICK_SCRIPT = 1;
+    private static final int PICK_SCRIPT = 1, PICK_UPLOAD = 2;
+
+    private android.webkit.ValueCallback<Uri[]> upload;
 
     private AdBlocker ads;
     private UserScripts scripts;
@@ -52,7 +55,7 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
     @Override public void edition() { showScripts(); }
     @Override protected Downloads.Fetcher fetcher() { return null; }
 
-    @Override protected String updateFile() { return "Slim"; }
+    @Override protected String updateFile() { return Kind.TOUCH ? "Mobile-Slim" : "Slim"; }
 
     @Override
     protected void clearEngine(boolean cookies, boolean cache, Runnable done) {
@@ -94,7 +97,7 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
                 reloadClean();
             }).subtitle(host).value(onOff(ads.isTrusted(host))).stay());
         }
-        rows.add(new Panel.Row("Fix blue videos", () -> {
+        if (!Kind.TOUCH) rows.add(new Panel.Row("Fix blue videos", () -> {
             store.setFixVideoColors(!fixesVideoColors());
             for (Tab t : tabs) ((WebTab) t).videoColorsChanged();
             if (!tab.url.isEmpty()) tab.reload();
@@ -223,6 +226,20 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
         }).show();
     }
 
+    /** A page asks for files to send. */
+    @Override
+    public boolean chooseUpload(android.webkit.ValueCallback<Uri[]> answer, Intent picker) {
+        if (upload != null) upload.onReceiveValue(null);
+        upload = answer;
+        try {
+            startActivityForResult(picker, PICK_UPLOAD);
+        } catch (android.content.ActivityNotFoundException e) {
+            upload = null;
+            answer.onReceiveValue(null);
+        }
+        return true;
+    }
+
     private void pickScript() {
         try {
             startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT)
@@ -235,6 +252,10 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (Kind.TOUCH && request == PICK_UPLOAD) {
+            if (upload != null) upload.onReceiveValue(android.webkit.WebChromeClient.FileChooserParams.parseResult(result, data));
+            upload = null;
+        }
         if (request != PICK_SCRIPT || result != RESULT_OK || data == null || data.getData() == null) return;
         Uri uri = data.getData();
         try {

@@ -73,10 +73,11 @@ public final class Panel extends Dialog {
     private final String title;
     private String message;
     private android.graphics.Bitmap picture;
+    private View top;
     private static Panel current; // the one in front
     private Builder builder;
     private String inputHint, inputText;
-    private boolean inputIsAddress, emptyAllowed, secret;
+    private boolean inputIsAddress, emptyAllowed, secret, digits;
     private Submit submit, typing;
 
     private ListView list;
@@ -97,6 +98,9 @@ public final class Panel extends Dialog {
 
     /** A picture under the title, such as a code to scan. */
     Panel picture(android.graphics.Bitmap b) { picture = b; return this; }
+
+    /** Buttons under the title. */
+    Panel top(View v) { top = v; return this; }
 
     /** The panel on screen that has a text box, for typing from a phone. */
     static Panel withInput() { return current != null && current.isShowing() && current.input != null ? current : null; }
@@ -137,6 +141,9 @@ public final class Panel extends Dialog {
     /** Shows dots instead of what is typed. */
     public Panel password() { secret = true; return this; }
 
+    /** Dots, and a keyboard with digits only. */
+    Panel pin() { secret = digits = true; return this; }
+
     /** Called while the user types, to update suggestions. */
     public Panel onTyping(Submit s) { typing = s; return this; }
 
@@ -151,7 +158,7 @@ public final class Panel extends Dialog {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         Context c = getContext();
-        int pad = Ui.dp(c, 20);
+        int pad = Ui.dp(c, Kind.TOUCH ? 14 : 20);
 
         box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -175,6 +182,12 @@ public final class Panel extends Dialog {
             box.addView(v, lp);
         }
 
+        if (Kind.TOUCH && top != null) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+            lp.bottomMargin = pad / 2;
+            box.addView(top, lp);
+        }
+
         messageView = new TextView(c);
         messageView.setTextSize(15);
         messageView.setMaxLines(8);
@@ -187,7 +200,8 @@ public final class Panel extends Dialog {
 
         list = new ListView(c);
         list.setDivider(null);
-        list.setSelector(android.R.color.transparent);
+        if (Kind.TOUCH) list.setDrawSelectorOnTop(true); // shows where a finger is
+        else list.setSelector(android.R.color.transparent);
         list.setVerticalScrollBarEnabled(false);
         list.setFocusable(false);
         list.setItemsCanFocus(false);
@@ -197,7 +211,8 @@ public final class Panel extends Dialog {
         box.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
 
         FrameLayout root = new FrameLayout(c);
-        root.addView(box, new FrameLayout.LayoutParams(Ui.dp(c, 440), -1, Gravity.END));
+        root.addView(box, new FrameLayout.LayoutParams(Ui.dp(c, Kind.TOUCH
+                ? Math.min(440, c.getResources().getConfiguration().screenWidthDp - 48) : 440), -1, Gravity.END));
         root.setOnClickListener(v -> cancel());
         // The box needs a focus target that is not the text box, or typing would never end.
         box.setFocusable(true);
@@ -247,7 +262,7 @@ public final class Panel extends Dialog {
         input.setTextSize(18);
         input.setSingleLine();
         input.setSelectAllOnFocus(true);
-        input.setInputType(secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : inputIsAddress
+        input.setInputType(digits ? InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD : secret ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD : inputIsAddress
                 ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setImeOptions(EditorInfo.IME_ACTION_GO | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
@@ -413,7 +428,7 @@ public final class Panel extends Dialog {
         if (selected < 0) return;
         list.post(() -> {
             int first = list.getFirstVisiblePosition(), last = list.getLastVisiblePosition();
-            if (selected <= first || selected >= last) {
+            if (Kind.TOUCH ? selected < first || selected > last : selected <= first || selected >= last) {
                 int rowHeight = list.getChildCount() > 0 ? list.getChildAt(0).getHeight() : 0;
                 int offset = selected <= first ? rowHeight : list.getHeight() - 2 * rowHeight;
                 list.setSelectionFromTop(selected, Math.max(0, offset));
@@ -434,7 +449,7 @@ public final class Panel extends Dialog {
         @Override
         public View getView(int i, View old, ViewGroup parent) {
             RowView v = old instanceof RowView ? (RowView) old : new RowView(getContext());
-            v.bind(rows.get(i), i == selected, onExtra, i);
+            v.bind(rows.get(i), !Kind.TOUCH && i == selected, onExtra, i);
             return v;
         }
     }
@@ -445,13 +460,14 @@ public final class Panel extends Dialog {
         final TextView value = new TextView(getContext());
         final TextView extra = new TextView(getContext());
         final LinearLayout main = new LinearLayout(getContext());
+        final TextView less = Kind.TOUCH ? new TextView(getContext()) : null;
 
         RowView(Context c) {
             super(c);
             int p = Ui.dp(c, 10);
             setPadding(0, Ui.dp(c, 2), 0, Ui.dp(c, 2));
             main.setGravity(Gravity.CENTER_VERTICAL);
-            main.setPadding(p, p, p, p);
+            main.setPadding(p, Kind.TOUCH ? p + p / 4 : p, p, Kind.TOUCH ? p + p / 4 : p);
             LinearLayout texts = new LinearLayout(c);
             texts.setOrientation(VERTICAL);
             title.setTextSize(17);
@@ -472,6 +488,13 @@ public final class Panel extends Dialog {
             extra.setPadding(p + p / 2, 0, p + p / 2, 0);
             LayoutParams lp = new LayoutParams(-2, -1);
             lp.leftMargin = Ui.dp(c, 4);
+            if (Kind.TOUCH) {
+                less.setText("\u2212");
+                less.setTextSize(20);
+                less.setGravity(Gravity.CENTER);
+                less.setPadding(p + p / 2, 0, p + p / 2, 0);
+                addView(less, new LayoutParams(lp));
+            }
             addView(extra, lp);
         }
 
@@ -480,10 +503,20 @@ public final class Panel extends Dialog {
             title.setText(r.title);
             subtitle.setText(r.subtitle);
             subtitle.setVisibility(r.subtitle == null ? GONE : VISIBLE);
-            value.setText(r.adjust != null ? "\u25C2 " + r.value + " \u25B8" : r.value);
+            value.setText(r.adjust != null && !Kind.TOUCH ? "\u25C2 " + r.value + " \u25B8" : r.value);
             value.setVisibility(r.value == null ? GONE : VISIBLE);
-            extra.setText(r.extra);
-            extra.setVisibility(r.extra == null ? GONE : VISIBLE);
+            boolean steps = Kind.TOUCH && r.adjust != null;
+            extra.setText(steps ? "+" : r.extra);
+            extra.setVisibility(r.extra == null && !steps ? GONE : VISIBLE);
+            if (Kind.TOUCH) {
+                less.setVisibility(steps ? VISIBLE : GONE);
+                less.setTextColor(Ui.ink);
+                less.setBackground(Ui.round(getContext(), Ui.rowButton, 6));
+                less.setOnClickListener(v -> {
+                    r.adjust.by(-1);
+                    refresh();
+                });
+            }
             main.setBackground(Ui.round(getContext(), mainSel ? Ui.accent : Ui.row, 6));
             title.setTextColor(mainSel ? Ui.onAccent : Ui.ink);
             subtitle.setTextColor(mainSel ? Theme.mix(Ui.onAccent, Ui.accent, 0.15f) : Ui.soft);

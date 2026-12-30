@@ -14,7 +14,8 @@ button.main{background:#3dff71;color:#08210f}
 button:active{opacity:.7}
 .two{display:flex;gap:12px}
 label{display:block;margin-top:12px;color:#c9c1e6}
-#said{min-height:26px;margin:16px 0 0;color:#3dff71}
+#file{margin-bottom:12px;max-width:100%}
+#said{position:sticky;top:0;min-height:26px;margin:16px 0 0;color:#3dff71}
 details{margin-top:26px;color:#c9c1e6}summary{color:#fff;padding:8px 0}
 .mark{display:inline-block;padding:10px 16px;border-radius:10px;background:#3a2a75;color:#fff;text-decoration:none;margin:6px 0}
 small{color:#a79dcb}
@@ -34,6 +35,10 @@ small{color:#a79dcb}
 <p>Save the button below as a bookmark (hold it, or drag it to your bookmarks). On any page, open that bookmark and the page opens on your TV.</p>
 <a class="mark" id="mark">Send to TV</a>
 <p><small>If your TV gets a new address from your router, save it again.</small></p></details>
+<details><summary>Send bookmarks</summary>
+<p>Choose the bookmarks file of another browser, or paste addresses: one per line, or with commas between them.</p>
+<input type="file" id="file"><textarea id="list" rows="4" placeholder="https://example.com"></textarea>
+<button id="marks">Send bookmarks</button></details>
 <p><small>Works while the browser is open on the TV and both are on the same Wi-Fi. The connection isn't encrypted, so don't use it for passwords on a network you share with strangers.</small></p>
 </div>
 </main>
@@ -58,6 +63,7 @@ small{color:#a79dcb}
   $('text').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();open()}};
   $('type').onclick=function(){send('type',$('text').value)};
   $('enter').onclick=function(){send('enter','')};
+  $('marks').onclick=function(){send('bookmarks',$('file').files[0]||$('list').value)};
   $('hide').onchange=function(){$('text').type=this.checked?'password':'text'};
   $('mark').href="javascript:location.href='"+location.origin+'/'+code+"/send?u='+encodeURIComponent(location.href)";
 })();

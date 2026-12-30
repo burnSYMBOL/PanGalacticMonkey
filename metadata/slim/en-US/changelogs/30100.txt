@@ -1,0 +1,3 @@
+- Import and export bookmarks, folders included, from every common browser
+- A switch that keeps the address bar on screen
+- The mouse wheel scrolls at the right speed

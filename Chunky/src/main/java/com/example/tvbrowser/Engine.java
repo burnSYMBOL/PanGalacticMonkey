@@ -54,8 +54,8 @@ final class Engine {
         EngineColors.want(c, fixesVideoColors(store));
         runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
-                .doubleTapZoomingEnabled(false)
-                .inputAutoZoomEnabled(false)
+                .doubleTapZoomingEnabled(com.example.tvbrowser.core.Kind.TOUCH)
+                .inputAutoZoomEnabled(com.example.tvbrowser.core.Kind.TOUCH)
                 .forceUserScalableEnabled(true)
                 .lowMemoryDetection(true)
                 .extensionsProcessEnabled(true)

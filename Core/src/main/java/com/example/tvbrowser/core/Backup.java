@@ -32,6 +32,8 @@ final class Backup {
                 .put("pictures", images);
     }
 
+    static boolean is(String text) { return text.contains(KIND); }
+
     /** Reads the file without changing anything, so the person can be asked first. */
     static JSONObject parse(String text) throws JSONException {
         JSONObject o = new JSONObject(text);

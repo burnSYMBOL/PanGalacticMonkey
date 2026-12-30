@@ -41,6 +41,45 @@ final class TopBar extends LinearLayout {
         tabs = text("Tabs (1)", a::tabs);
         icon(Icon.MENU, "Menu", a::menu);
         paint();
+        if (Kind.TOUCH) fit();
+    }
+
+    // ---- phones ----
+
+    /** Upright phones only have room for the address, Reload, the tabs and the menu. */
+    boolean small() { return getResources().getConfiguration().screenWidthDp < 600; }
+
+    private boolean stays(View v) { return v == address || v == reload || v == tabs || v == getChildAt(getChildCount() - 1); }
+
+    void fit() {
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            v.setVisibility(v == cursor || small() && !stays(v) ? GONE : VISIBLE);
+        }
+    }
+
+    /** The buttons that didn't fit, for the top of the menu. */
+    View rest(android.app.Dialog menu) {
+        LinearLayout l = new LinearLayout(getContext());
+        for (int i = 0; i < getChildCount(); i++) {
+            View v = getChildAt(i);
+            if (v == cursor || stays(v)) continue;
+            ImageButton b = new ImageButton(getContext());
+            b.setImageDrawable(((ImageButton) v).getDrawable().getConstantState() == null ? ((ImageButton) v).getDrawable()
+                    : ((ImageButton) v).getDrawable().getConstantState().newDrawable());
+            b.setContentDescription(v.getContentDescription());
+            b.setBackground(Ui.buttonBackground(getContext()));
+            b.setImageTintList(ColorStateList.valueOf(Ui.ink));
+            b.setPadding(0, 0, 0, 0);
+            b.setOnClickListener(x -> {
+                menu.dismiss();
+                v.performClick();
+            });
+            LayoutParams lp = new LayoutParams(0, Ui.dp(getContext(), 48), 1);
+            lp.rightMargin = Ui.dp(getContext(), 4);
+            l.addView(b, lp);
+        }
+        return l;
     }
 
     /** Puts on the colours of the current theme. */
@@ -82,7 +121,7 @@ final class TopBar extends LinearLayout {
     private void add(View v, int width, Runnable r) {
         v.setFocusable(true);
         v.setOnClickListener(x -> r.run());
-        LayoutParams lp = new LayoutParams(width, Ui.dp(getContext(), 36));
+        LayoutParams lp = new LayoutParams(width, Ui.dp(getContext(), Kind.TOUCH ? 42 : 36));
         lp.rightMargin = Ui.dp(getContext(), 4);
         addView(v, lp);
     }

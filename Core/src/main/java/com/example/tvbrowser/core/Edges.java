@@ -26,7 +26,8 @@ final class Edges {
         root.setOnApplyWindowInsetsListener((v, in) -> {
             boolean up;
             if (Build.VERSION.SDK_INT >= 30) {
-                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                Insets i = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime()
+                        | (Kind.TOUCH ? WindowInsets.Type.displayCutout() : 0));
                 v.setPadding(i.left, i.top, i.right, i.bottom);
                 up = in.isVisible(WindowInsets.Type.ime());
             } else {

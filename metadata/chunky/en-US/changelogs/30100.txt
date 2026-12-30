@@ -1,0 +1,5 @@
+- Saved passwords, encrypted and filled in after your PIN. Off until you turn them on
+- Import passwords from Bitwarden, Apple, Chrome, Firefox and others
+- Import and export bookmarks, folders included
+- A switch that keeps the address bar on screen
+- The mouse wheel scrolls at the right speed

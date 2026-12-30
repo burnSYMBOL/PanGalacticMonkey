@@ -31,7 +31,7 @@ import java.util.concurrent.TimeUnit;
  */
 final class Phone {
     static final int PORT = 8765;
-    private static final int MOST_TEXT = 8000, MOST_HEAD = 16000;
+    private static final int MOST_TEXT = 8000, MOST_BOOKMARKS = 8_000_000, MOST_HEAD = 16000;
     private static final String LETTERS = "abcdefghjkmnpqrstuvwxyz23456789"; // none that look alike
 
     /** What a phone can do. Called on the main thread; the answer is shown on the phone. */
@@ -39,6 +39,7 @@ final class Phone {
         void open(String text, Tab.Reply answer);
         void type(String text, Tab.Reply answer);
         void enter(Tab.Reply answer);
+        void bookmarks(java.util.List<Store.Link> found, Tab.Reply answer);
     }
 
     private final String page;
@@ -145,13 +146,14 @@ final class Phone {
             for (String line : head) {
                 if (line.regionMatches(true, 0, "Content-Length:", 0, 15)) length = Integer.parseInt(line.substring(15).trim());
             }
-            if (length < 0 || length > MOST_TEXT * 4) {
+            // Only someone who knows the code may send much.
+            if (length < 0 || length > (first[1].equals("/" + code + "/bookmarks") ? MOST_BOOKMARKS : MOST_TEXT * 4)) {
                 answer(s, 413, "text/plain", "That's too long");
                 return;
             }
             byte[] body = new byte[length];
             for (int at = 0, n; at < length; at += n) if ((n = in.read(body, at, length - at)) < 0) return;
-            respond(s, first[0], first[1], new String(body, "UTF-8"));
+            respond(s, first[0], first[1], body);
         } catch (IOException | RuntimeException e) {
             Log.i("Monkey", "phone link: " + e);
         }
@@ -167,7 +169,7 @@ final class Phone {
         return s.toString();
     }
 
-    private void respond(Socket s, String method, String target, String body) throws IOException {
+    private void respond(Socket s, String method, String target, byte[] sent) throws IOException {
         int q = target.indexOf('?');
         String path = q < 0 ? target : target.substring(0, q), query = q < 0 ? "" : target.substring(q + 1);
         String[] parts = path.split("/"); // "", code, action
@@ -187,7 +189,7 @@ final class Phone {
             answer(s, 404, "text/html", page);
             return;
         }
-        String action = parts.length > 2 ? parts[2] : "";
+        String action = parts.length > 2 ? parts[2] : "", body = new String(sent, "UTF-8");
         if (get && action.isEmpty()) answer(s, 200, "text/html", page);
         else if (get && action.equals("send") && query.startsWith("u=")) {
             // From the bookmark, so the person sees this page.
@@ -196,7 +198,10 @@ final class Phone {
         } else if (post && action.equals("open")) answer(s, 200, "text/plain", ask(a -> screen.open(body, a)));
         else if (post && action.equals("type")) answer(s, 200, "text/plain", ask(a -> screen.type(body, a)));
         else if (post && action.equals("enter")) answer(s, 200, "text/plain", ask(screen::enter));
-        else answer(s, 404, "text/plain", "Not found");
+        else if (post && action.equals("bookmarks")) {
+            java.util.List<Store.Link> found = BookmarkFile.read(BookmarkFile.text(sent));
+            answer(s, 200, "text/plain", ask(a -> screen.bookmarks(found, a)));
+        } else answer(s, 404, "text/plain", "Not found");
     }
 
     private interface Job { void run(Tab.Reply answer) throws IOException; }

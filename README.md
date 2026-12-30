@@ -3,7 +3,7 @@
 <img src="docs/art/hero.svg" width="100%" alt="PanGalactic Monkey, the world's smallest modern Android TV web browser and the first TV browser with Chrome extensions, for Fire TV and Android TV"/>
 
 [![Download](https://img.shields.io/github/v/release/burnSYMBOL/PanGalacticMonkey?style=for-the-badge&label=Download&color=03c95a&logo=android&logoColor=white)](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)
-![Platform](https://img.shields.io/badge/Platform-Fire%20TV%20%7C%20Android%20TV-6a0dad?style=for-the-badge&logo=androidtv&logoColor=white)
+![Platform](https://img.shields.io/badge/Platform-Fire%20TV%20%7C%20Android%20TV%20%7C%20Phones-6a0dad?style=for-the-badge&logo=androidtv&logoColor=white)
 ![Core](https://img.shields.io/badge/Core-WebView%20%7C%20GeckoView%20%7C%20Chromium-1a1a2e?style=for-the-badge&logo=googlechrome&logoColor=white)
 
 </div>
@@ -12,7 +12,7 @@
 
 # 🐒 The world's smallest modern Android TV web browser\*
 
-**Slim is 113 KB, about 36 times smaller than TV Bro. It blocks ads, on YouTube too, and works with just your remote.**
+**Slim is 116 KB, about 35 times smaller than TV Bro. It blocks ads, on YouTube too, and works with just your remote.**
 
 ### 🏋️ The world's first TV browser with Chrome extensions\*\*
 
@@ -26,20 +26,21 @@
 
 </div>
 
-**PanGalactic Monkey is a free, open-source web browser for Fire TV, Firestick, Google TV and Android TV. No mouse, no keyboard. Just your remote.**
+**PanGalactic Monkey is a free, open-source web browser for Fire TV, Firestick, Google TV and Android TV. No mouse, no keyboard. Just your remote. There are touch versions for Android phones and tablets too.**
 
 | At a glance | |
 |:--|:--|
 | **What it is** | A web browser app for TVs, controlled with the TV remote |
 | **Works on** | Amazon Fire TV and Fire TV Stick (Firestick), Google TV, Android TV, Nvidia Shield |
-| **Smallest edition** | Slim: 113 KB, as far as we know the smallest modern Android TV web browser |
+| **Phones and tablets** | Yes: touch versions of Slim and Chunky, and Hefty works with both |
+| **Smallest edition** | Slim: 116 KB, as far as we know the smallest modern Android TV web browser |
 | **Chrome extensions on TV** | Hefty: installs them from the Chrome Web Store |
 | **Firefox add-ons on TV** | Chunky: installs them from addons.mozilla.org |
 | **Ad blocking** | All three editions, on YouTube too |
 | **Price** | Free, open source, no account, no data collected by the app |
-| **Latest version** | Slim and Chunky 3.0.0, Hefty 0.1.0 (December 2026) |
+| **Latest version** | Slim and Chunky 3.1.0, Hefty 0.1.0 (December 2026) |
 
-<img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 113 KB), first TV browser with Chrome extensions (Hefty), as far as we know, and Firefox add-ons (Chunky)"/>
+<img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 116 KB), first TV browser with Chrome extensions (Hefty), as far as we know, and Firefox add-ons (Chunky)"/>
 
 ## Three editions. Three ways to power them.
 
@@ -47,26 +48,43 @@
 |:--|:--|:--|:--|
 | **Powered by** | Android WebView | Firefox's GeckoView | Our own Chromium build |
 | **Add-ons** | Userscripts | **Firefox add-ons** | **Chrome extensions** |
-| **Size** | **0.11 MB (113 KB)** | About 90 MB | About 175 MB |
+| **Size** | **0.12 MB (116 KB)** | About 90 MB | About 175 MB |
 | **Best for** | Any Fire TV | Add-on fans | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
 
-**Use F-Droid?** [Add our catalog](https://burnsymbol.github.io/PanGalacticMonkey/) once, and it installs and updates all three.
+**On a phone or tablet?** Take a file that starts with **Mobile-** ([Slim or Chunky](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)). You tap and swipe instead of using a remote. Hefty is one app for both.
+
+**Use F-Droid?** [Add our catalog](https://burnsymbol.github.io/PanGalacticMonkey/) once, and it installs and updates all of them.
 
 **We know of no other browser today, on TV or anywhere else, that comes in all three.**
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
-## 🚀 New in 3.0.0
+## 🚀 New in 3.1.0
+
+<img src="docs/art/release-3.1.0.svg" width="100%" alt="PanGalactic Monkey 3.1.0: touch versions for phones and tablets, saved passwords with a PIN in Chunky, bookmark import from every common browser"/>
+
+- **Phones and tablets:** touch versions of Slim and Chunky. The bar and menus fit any screen, upright or sideways  
+- **Passwords in Chunky:** encrypted, filled in after your PIN, with an own PIN for single sites if you like. Off until you turn them on  
+- **Bring your passwords:** import from Bitwarden, Apple Passwords, Chrome, Edge, Firefox, 1Password, LastPass, Dashlane, NordPass, Proton Pass and KeePass  
+- **Bring your bookmarks:** from Chrome, Edge, Firefox, Safari, Opera, Brave, Internet Explorer or a plain list, folders included. Export them too  
+- **Mouse wheel fixed**, and a switch that keeps the address bar on screen  
+- **Slim is still tiny:** 116 KB with all of this except passwords
+
+<details>
+<summary><b>New in 3.0.0: Slim 60% smaller, smooth blue video fix, Hefty</b></summary>
+<br>
 
 <img src="docs/art/release-3.0.0.svg" width="100%" alt="PanGalactic Monkey 3.0.0: Slim is 113 KB, 60% smaller. Chunky's blue video fix is 2.5 times smoother. Hefty brings Chrome extensions to TV"/>
 
-- **Slim is 60% smaller:** 113 KB, down from 280 KB, with every feature kept  
+- **Slim got 60% smaller:** 113 KB, down from 280 KB, with every feature kept  
 - **Chunky fixes blue videos with almost no frames lost:** 29 pictures a second instead of 11 for a 30 fps video in a page  
 - **Chunky needs less memory:** about 49 MB less on Wikipedia and 38 MB less on YouTube  
 - **Hefty is here:** Chrome extensions on your TV, [ready to download](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)
 
 <sub>Measured on an Android TV emulator on a Mac. A real Fire TV will give different numbers.</sub>
+
+</details>
 
 <details>
 <summary><b>New in 2.3.0: smoother video and themes</b></summary>
@@ -126,15 +144,15 @@ Both editions were rewritten from scratch.
 
 ## 🐒 Slim
 
-**The world's smallest modern Android TV web browser\*: a whole TV browser in 113 KB**, down from 280 KB, with every feature kept: ad blocker, YouTube without ads, userscripts, tabs, themes, downloads and typing from your phone.
+**The world's smallest modern Android TV web browser\*: a whole TV browser in 116 KB**: ad blocker, YouTube without ads, userscripts, tabs, themes, downloads and typing from your phone.
 
-<img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 113 KB Android TV and Fire TV browser with ad blocker, userscripts and YouTube without ads"/>
+<img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 116 KB Android TV and Fire TV browser with ad blocker, userscripts and YouTube without ads"/>
 
 ### How the sizes compare
 
 | Browser for Android TV, current version | APK size |
 |:--|--:|
-| **PanGalactic Monkey Slim** | **113 KB** |
+| **PanGalactic Monkey Slim** | **116 KB** |
 | [tv-translate 2.17](https://github.com/liyang2077/tv-translate/releases) | 121 KB |
 | [viyiviyi tv-browser 1.1.2](https://github.com/viyiviyi/tv-browser/releases) | 126 KB |
 | Beesh TV Browser 2.14 | 418 KB |
@@ -195,6 +213,7 @@ Both editions were rewritten from scratch.
 - **Cursor Mode** — on-screen cursor controlled with the D-pad  
 - **Tab Navigation Mode** — highlight-based navigation without a cursor  
 - Instant toggle via **Play/Pause** or the top bar  
+- Menu → **Always show the address bar** keeps the bar in place while you scroll  
 - Smooth GPU-accelerated cursor movement with natural velocity ramping  
 - Continuous movement system using `Choreographer.FrameCallback`  
 - Cursor speed and scroll speed controls in the menu (Slim & Chunky)  
@@ -213,6 +232,15 @@ Both editions were rewritten from scratch.
 - Full bookmark manager with folders you can name  
 - Rename, reorder, or change the address of any bookmark  
 - Add from menu or top bar  
+- **Import and export:** Menu → **Bookmarks** → **Import and export…** reads the bookmark files of other browsers, plain lists and Safari's zip file from an iPhone, or a file sent from your phone  
+
+**🔑 Saved Passwords (Chunky Only)**
+
+- Off at first: Menu → **Passwords…**  
+- Stored encrypted on the device and only filled in after your PIN, only on the site they belong to  
+- Give single sites their own PIN  
+- Import from other password apps and browsers  
+- Nobody can recover a forgotten PIN, and passwords are not part of backups  
 
 **🕘 History**
 
@@ -359,7 +387,9 @@ Both editions were rewritten from scratch.
 | Feature | **Slim (WebView)** | **Chunky (GeckoView)** | **Hefty (Chromium)** |
 |--------|---------------------|-------------------------|---|
 | Engine | WebView | GeckoView | Chromium 159 |
-| Size | ~0.3MB | ~90MB | ~175MB |
+| Size | ~0.12 MB | ~90MB | ~175MB |
+| Phones and tablets | ✅ Touch version | ✅ Touch version | ✅ Same app |
+| Saved passwords | ❌ | ✅ With PIN | ✅ Chromium's own |
 | Extensions | ❌ None | ✅ Full Firefox (.xpi) | ✅ Chrome extensions |
 | Ad-Block | ✅ Built-in (EasyList) | ✔️ Use uBlock Origin extension | ✅ uBlock Origin included |
 | YouTube without ads | ✅ Built-in | ✅ Built-in | ✅ Through uBlock Origin |
@@ -384,7 +414,7 @@ Slim and Chunky share one code base:
 
 Version 2.0 has new app IDs: it installs next to 1.x instead of replacing it, and Slim and Chunky can both be installed. Bookmarks from 1.x don't carry over.
 
-Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:assembleRelease`
+Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:assembleRelease`. That makes the TV and the touch versions. A job on GitHub looks for new Firefox and Chromium engines every day and builds with them for testing
 
 </details>
 
@@ -394,16 +424,16 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 
 | Key | Value |
 |:---|:---|
-| **Package** | `com.burnsymbol.pangalacticmonkey.slim` / `com.burnsymbol.pangalacticmonkey.chunky` / `com.burnsymbol.pangalacticmonkey.hefty` |
+| **Package** | `com.burnsymbol.pangalacticmonkey.slim` / `com.burnsymbol.pangalacticmonkey.chunky` / `com.burnsymbol.pangalacticmonkey.hefty`. The touch versions of Slim and Chunky end in `.mobile` |
 | **Min Android** | Slim 5.0 (API 21) / Chunky 8.0 (API 26) / Hefty 10 (API 29) |
-| **Platform** | Fire TV / Android TV |
+| **Platform** | Fire TV / Android TV / Android phones and tablets |
 
 </details>
 
 ## ❓ Questions
 
 ### What is the smallest web browser for Android TV and Fire TV?
-As far as we know, PanGalactic Monkey Slim. Its APK is 113 KB (0.11 MB), smaller than the current version of every other general-purpose TV browser we found in December 2026. [See the sizes](#how-the-sizes-compare). Versions 1.x were about 3 MB, so some older pages still give that size.
+As far as we know, PanGalactic Monkey Slim. Its APK is 116 KB (0.12 MB), smaller than the current version of every other general-purpose TV browser we found in December 2026. [See the sizes](#how-the-sizes-compare). Versions 1.x were about 3 MB, so some older pages still give that size.
 
 ### Which TV browser supports Chrome extensions?
 PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).
@@ -417,6 +447,12 @@ All three editions. Slim and Chunky block ads and trackers on web pages and vide
 ### Does it work with a Fire TV Stick remote?
 Yes. In Slim and Chunky a pointer moves with the arrow buttons, or you can jump from link to link. You don't need a mouse, a keyboard or an air mouse.
 
+### Is there a version for Android phones and tablets?
+Yes. Download the Slim or Chunky file whose name starts with **Mobile-**. They work by touch and have their own bar and menus for small screens. Chunky brings Firefox add-ons and saved passwords, and Hefty runs Chrome extensions on phones too.
+
+### Can I import my bookmarks and passwords?
+Bookmarks: yes, in Slim and Chunky, from the file that Chrome, Edge, Firefox, Safari, Opera, Brave or Internet Explorer exports, or from a plain list of addresses. Passwords: yes, in Chunky, from Bitwarden, Apple Passwords, Chrome, Firefox and others.
+
 ### How do I install it on a Fire TV Stick or Android TV?
 Download the APK for your device from [Releases](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) and open it on the TV. Your TV asks you to allow apps from unknown sources the first time.
 
@@ -427,9 +463,9 @@ You can install and update Slim, Chunky and Hefty with the F-Droid app through o
 Start with Slim: it runs on almost any Fire TV or Android TV. Pick Chunky for Firefox add-ons, or Hefty for Chrome extensions on a newer device with 2 GB of memory.
 
 ### Is it an alternative to Amazon Silk, TV Bro or Puffin TV?
-Yes. Like them, it is a web browser for the TV. Slim is about 36 times smaller than TV Bro, and Chunky and Hefty add Firefox add-ons and Chrome extensions.
+Yes. Like them, it is a web browser for the TV. Slim is about 35 times smaller than TV Bro, and Chunky and Hefty add Firefox add-ons and Chrome extensions.
 
-### How can a whole browser fit in 113 KB?
+### How can a whole browser fit in 116 KB?
 Slim shows pages with the web engine that is already on your TV, and uses no libraries. Its icons are drawn from a few lines of code, and its files are packed with a slower, tighter method.
 
 ### Is it free?

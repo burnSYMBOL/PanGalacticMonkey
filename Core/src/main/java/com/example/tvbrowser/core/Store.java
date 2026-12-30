@@ -71,7 +71,7 @@ public final class Store {
 
     public String home, search, agent, customAgent;
     public float cursorSpeed, scrollSpeed;
-    public boolean javascript, desktop, cursorMode, cursorAutoHide;
+    public boolean javascript, desktop, cursorMode, cursorAutoHide, keepBar;
     public float zoom;
     public String downloadDir;
     /** Settings by site, under the host name without "www." */
@@ -102,11 +102,12 @@ public final class Store {
         desktop = prefs.getBoolean("desktop", false);
         cursorMode = prefs.getBoolean("cursor_mode", true);
         cursorAutoHide = prefs.getBoolean("cursor_auto_hide", true);
+        keepBar = prefs.getBoolean("keep_bar", Kind.TOUCH);
         zoom = prefs.getFloat("zoom", 1f);
         light = prefs.getBoolean("light", false);
         accent = prefs.getInt("accent", Theme.DEFAULT_ACCENT);
         search = prefs.getString("search", SearchEngines.DEFAULT);
-        agent = prefs.getString("agent", UserAgents.SILK);
+        agent = prefs.getString("agent", Kind.TOUCH ? UserAgents.OWN : UserAgents.SILK);
         customAgent = prefs.getString("custom_agent", "");
         downloadDir = prefs.getString("download_dir", null);
         // Chunky's engine is the heavy one, so there it is on until the person turns it off.
@@ -143,6 +144,7 @@ public final class Store {
                 .putBoolean("desktop", desktop)
                 .putBoolean("cursor_mode", cursorMode)
                 .putBoolean("cursor_auto_hide", cursorAutoHide)
+                .putBoolean("keep_bar", keepBar)
                 .putFloat("zoom", zoom)
                 .putBoolean("light", light)
                 .putInt("accent", accent)
@@ -157,17 +159,21 @@ public final class Store {
                 .apply();
     }
 
+    /** Phones only: what was open when the app was last left. */
+    List<Link> openTabs() { return readLinks(prefs.getString("open_tabs", "[]")); }
+
+    void openTabs(List<Link> open) { prefs.edit().putString("open_tabs", linksToJson(open).toString()).apply(); }
+
     void setLowMemory(boolean on) {
         lowMemory = on;
         prefs.edit().putBoolean("low_memory", on).apply();
     }
 
-    /** Off until the person turns it on, on every device: it costs frames. */
     /** Until the person chooses, it is as given. */
     public boolean fixVideoColors(boolean otherwise) { return prefs.getBoolean("fix_video_colors", otherwise); }
 
-    /** On until the person turns it off: no 4K, no 60 frames a second and no AV1. */
-    public boolean smootherVideos() { return prefs.getBoolean("smoother_videos", true); }
+    /** On until the person turns it off, except on phones: no 4K, no 60 frames a second and no AV1. */
+    public boolean smootherVideos() { return prefs.getBoolean("smoother_videos", !Kind.TOUCH); }
 
     public void setSmootherVideos(boolean on) { prefs.edit().putBoolean("smoother_videos", on).apply(); }
 
@@ -257,7 +263,7 @@ public final class Store {
         return new JSONObject().put("home", home).put("search", search).put("agent", agent)
                 .put("custom_agent", customAgent).put("cursor_speed", cursorSpeed).put("scroll_speed", scrollSpeed)
                 .put("javascript", javascript).put("desktop", desktop).put("cursor_mode", cursorMode)
-                .put("cursor_auto_hide", cursorAutoHide).put("zoom", zoom)
+                .put("cursor_auto_hide", cursorAutoHide).put("keep_bar", keepBar).put("zoom", zoom)
                 .put("light", light).put("accent", Theme.code(accent))
                 .put("sites", sitesToJson());
     }
@@ -275,6 +281,7 @@ public final class Store {
         desktop = o.optBoolean("desktop", desktop);
         cursorMode = o.optBoolean("cursor_mode", cursorMode);
         cursorAutoHide = o.optBoolean("cursor_auto_hide", cursorAutoHide);
+        keepBar = o.optBoolean("keep_bar", keepBar);
         zoom = clamp((float) o.optDouble("zoom", zoom), 0.5f, 3f);
         light = o.optBoolean("light", light);
         Integer color = Theme.parse(o.optString("accent"));

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The edition first: phones cut long names off. -->
+    <string name="app_name">Slim PanGalactic Monkey</string>
+    <color name="night">#160F2E</color>
+</resources>

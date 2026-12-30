@@ -32,7 +32,7 @@ final class StartPage extends ScrollView {
         void addTile();
     }
 
-    private static final int COLUMNS = 5;
+    private int columns = 5;
     private static final int[] COLOURS = {0xFF7B3FE4, 0xFF0077C2, 0xFF00897B, 0xFFD84315, 0xFFC2185B, 0xFF5D6D00, 0xFF455A9C};
 
     private final Store store;
@@ -53,8 +53,6 @@ final class StartPage extends ScrollView {
         setDefaultFocusHighlight();
         box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        int side = Ui.dp(c, 48);
-        box.setPadding(side, Ui.dp(c, 28), side, Ui.dp(c, 60));
         addView(box);
     }
 
@@ -65,6 +63,10 @@ final class StartPage extends ScrollView {
     /** Builds everything again after bookmarks or settings changed. */
     void refresh() {
         setBackgroundColor(Ui.startPage);
+        int wide = getResources().getConfiguration().screenWidthDp;
+        if (Kind.TOUCH) columns = Math.max(3, Math.min(7, wide / 130));
+        int side = Kind.TOUCH && wide < 600 ? 12 : 48;
+        box.setPadding(Ui.dp(getContext(), side), Ui.dp(getContext(), 28), Ui.dp(getContext(), side), Ui.dp(getContext(), 60));
         int[] at = where(lit);
         box.removeAllViews();
         lines.clear();
@@ -87,7 +89,7 @@ final class StartPage extends ScrollView {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, Ui.dp(c, 48));
         lp.leftMargin = Ui.dp(c, 8);
         bar.addView(pick, lp);
-        lp = new LinearLayout.LayoutParams(Ui.dp(c, 620), -2);
+        lp = new LinearLayout.LayoutParams(Ui.dp(c, Kind.TOUCH ? Math.min(620, wide - 2 * side - 12) : 620), -2);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.topMargin = Ui.dp(c, 14);
         lp.bottomMargin = Ui.dp(c, 18);
@@ -111,21 +113,22 @@ final class StartPage extends ScrollView {
         }
         tiles.add(tile("Add a tile", "+", Ui.folder, null, actions::addTile, null));
         LinearLayout row = null;
-        for (int i = 0; i < tiles.size(); i++) {
-            if (i % COLUMNS == 0) {
+        // Empty places at the end keep the last row's tiles as wide as the others.
+        for (int i = 0; i < tiles.size() || i % columns != 0; i++) {
+            if (i % columns == 0) {
                 row = new LinearLayout(c);
-                row.setWeightSum(COLUMNS);
+                row.setWeightSum(columns);
                 box.addView(row, new LinearLayout.LayoutParams(-1, -2));
                 lines.add(new ArrayList<>());
             }
             LinearLayout.LayoutParams t = new LinearLayout.LayoutParams(0, Ui.dp(c, 112), 1);
             int m = Ui.dp(c, 6);
             t.setMargins(m, m, m, m);
-            row.addView(tiles.get(i), t);
-            lines.get(lines.size() - 1).add(tiles.get(i));
+            row.addView(i < tiles.size() ? tiles.get(i) : new View(c), t);
+            if (i < tiles.size()) lines.get(lines.size() - 1).add(tiles.get(i));
         }
         TextView hint = new TextView(c);
-        hint.setText("Hold OK on a tile to rename it, change its picture or move it");
+        hint.setText(Kind.TOUCH ? "Hold a tile to rename it, change its picture or move it" : "Hold OK on a tile to rename it, change its picture or move it");
         hint.setTextColor(Ui.faint);
         hint.setTextSize(13);
         hint.setGravity(Gravity.CENTER);

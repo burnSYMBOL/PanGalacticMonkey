@@ -1,0 +1,98 @@
+name: New engines
+
+# Looks every day for a newer GeckoView (Chunky) and a newer stable Chromium (Hefty). Each one it finds gets a branch
+# of its own with the new version in it, and a build. Nothing is merged or published: a person tests it first.
+# Slim needs none of this. Its engine is the WebView of the device, which the device keeps up to date.
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: engines
+  cancel-in-progress: false
+
+env:
+  GH_TOKEN: ${{ github.token }}
+
+jobs:
+  gecko:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with Mozilla's newest
+        id: look
+        run: |
+          now=$(grep -oP "geckoview:geckoview:\K[0-9.]+" Chunky/build.gradle)
+          new=$(curl -fsS --retry 3 https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/maven-metadata.xml | grep -oP '<version>\K[0-9.]+' | sort -V | tail -1)
+          [[ "$new" =~ ^[0-9]+\.[0-9]+\.[0-9]{14}$ ]]
+          echo "GeckoView: have $now, newest $new" | tee -a "$GITHUB_STEP_SUMMARY"
+          branch="engine/gecko-$new"
+          if [ "$new" != "$now" ] && [ "$(printf '%s\n' "$now" "$new" | sort -V | tail -1)" = "$new" ] && ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+            sed -i "s/geckoview:geckoview:$now/geckoview:geckoview:$new/" Chunky/build.gradle
+            echo "new=$new" >> "$GITHUB_OUTPUT"; echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.look.outputs.new
+        with: { distribution: temurin, java-version: 21 }
+      - name: Build and run the tests
+        if: steps.look.outputs.new
+        run: |
+          chmod +x gradlew
+          ./gradlew -q :Core:testTvDebugUnitTest :Chunky:assembleTvRelease :Chunky:assembleMobileRelease
+      - name: Keep the change on its own branch
+        if: steps.look.outputs.new
+        run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git switch -c "${{ steps.look.outputs.branch }}"
+          git commit -qm "Chunky: GeckoView ${{ steps.look.outputs.new }}" Chunky/build.gradle
+          git push -q origin HEAD
+          echo "It builds and passes the tests. Branch: ${{ steps.look.outputs.branch }}" >> "$GITHUB_STEP_SUMMARY"
+      # These are signed with a throwaway key, so they are for looking at and can't replace an installed Chunky.
+      - uses: actions/upload-artifact@v4
+        if: steps.look.outputs.new
+        with:
+          name: chunky-new-engine
+          path: Chunky/build/outputs/apk/*/release/*.apk
+          compression-level: 0
+          retention-days: 14
+
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare with Google's newest
+        id: look
+        run: |
+          now=$(tr -d '[:space:]' < Hefty/chromium.pin)
+          # Google gives a new version to a few phones first. Wait until most have it.
+          new=$(curl -fsS --retry 3 'https://versionhistory.googleapis.com/v1/chrome/platforms/android/channels/stable/versions/all/releases?filter=endtime=none' | jq -r '.releases[] | select(.fraction >= 0.5) | .version' | sort -V | tail -1)
+          curl -fsS --retry 3 'https://chromiumdash.appspot.com/fetch_releases?channel=Stable&platform=Android&num=30' > r.json
+          commit=$(jq -r --arg v "$new" 'map(select(.version == $v))[0].hashes.chromium' r.json)
+          [[ "$new" =~ ^[0-9]+(\.[0-9]+){3}$ && "$commit" =~ ^[0-9a-f]{40}$ ]]
+          echo "Chromium: have $now, newest $new" | tee -a "$GITHUB_STEP_SUMMARY"
+          branch="engine/chromium-$new"
+          if [ "$new" != "$now" ] && [ "$(printf '%s\n' "$now" "$new" | sort -V | tail -1)" = "$new" ] && ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
+            echo "$new" > Hefty/chromium.pin; echo "$commit" > Hefty/chromium.commit
+            # Android only installs an update with a higher number.
+            p=$(sed -n 's/^PATCH=//p' Hefty/VERSION); sed -i "s/^PATCH=.*/PATCH=$((p + 1))/" Hefty/VERSION
+            echo "new=$new" >> "$GITHUB_OUTPUT"; echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          fi
+      - name: See whether our changes still fit
+        if: steps.look.outputs.new
+        run: Hefty/ci/check-patches.sh "$RUNNER_TEMP/check"
+      - name: Keep the change on its own branch and build it
+        if: steps.look.outputs.new
+        run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git switch -c "${{ steps.look.outputs.branch }}"
+          git commit -qm "Hefty: Chromium ${{ steps.look.outputs.new }}" Hefty/chromium.pin Hefty/chromium.commit Hefty/VERSION
+          git push -q origin HEAD
+          for arch in arm arm64; do gh workflow run hefty-build.yml --ref "${{ steps.look.outputs.branch }}" -f arch=$arch; done
+          echo "Our changes fit. Both builds have started from ${{ steps.look.outputs.branch }}." >> "$GITHUB_STEP_SUMMARY"

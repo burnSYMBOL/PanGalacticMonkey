@@ -3,12 +3,15 @@ package com.example.tvbrowser;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.InputType;
+import android.view.MotionEvent;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
 import com.example.tvbrowser.core.BrowserActivity;
 import com.example.tvbrowser.core.Downloads;
+import com.example.tvbrowser.core.Kind;
 import com.example.tvbrowser.core.Panel;
+import com.example.tvbrowser.core.PasswordKeeper;
 import com.example.tvbrowser.core.Tab;
 import com.example.tvbrowser.core.VideoColors;
 
@@ -28,6 +31,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     private PageView view;
     private Prompts prompts;
     private Extensions extensions;
+    private PasswordKeeper passwords;
 
     interface EachTab { void on(GeckoTab t); }
 
@@ -47,7 +51,26 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         view.setAutofillEnabled(false);
         prompts = new Prompts(this);
         extensions = new Extensions(this, runtime.getWebExtensionController());
+        passwords = new PasswordKeeper(this);
         super.onCreate(state);
+    }
+
+    @Override
+    protected void onDestroy() {
+        passwords.close();
+        super.onDestroy();
+    }
+
+    @Override protected void pageDone() { passwords.pageDone(); }
+    @Override protected void pressed() { passwords.pressed(); }
+    @Override protected void keyboardChanged(boolean up) { passwords.keyboard(up); }
+    @Override protected void passwordsPicked(android.net.Uri file) { passwords.read(file); }
+
+    /** A real mouse. The remote's presses go straight to the page. */
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent e) {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) passwords.pressed();
+        return super.dispatchTouchEvent(e);
     }
 
     private boolean onExtensionPage() {
@@ -73,7 +96,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     }
 
     /** Both kinds of Chunky can be installed on a 64-bit device, so this asks which one is running. */
-    @Override protected String updateFile() { return android.os.Process.is64Bit() ? "ARM64-Chunky" : "ARM32-Chunky"; }
+    @Override protected String updateFile() { return (Kind.TOUCH ? "Mobile-" : "") + (android.os.Process.is64Bit() ? "ARM64-Chunky" : "ARM32-Chunky"); }
 
     @Override
     protected void clearEngine(boolean cookies, boolean cache, Runnable done) {
@@ -130,9 +153,10 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void addEditionMenu(List<Panel.Row> rows) {
+        rows.add(new Panel.Row("Passwords\u2026", passwords::list).value(PasswordKeeper.count()));
         rows.add(new Panel.Row("Block YouTube ads", () ->
                 Engine.blockYoutubeAds(!Engine.blocksYoutubeAds(), this::reloadPage)).value(onOff(Engine.blocksYoutubeAds())));
-        rows.add(new Panel.Row("Fix blue videos", () -> {
+        if (!Kind.TOUCH) rows.add(new Panel.Row("Fix blue videos", () -> {
             boolean on = !Engine.fixesVideoColors(store);
             store.setFixVideoColors(on);
             Engine.fixVideoColors(this, on, this::reloadPage);
@@ -144,7 +168,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
             store.setSmootherVideos(on);
             Engine.turnHelper(Engine.SMOOTH, on, this::reloadPage);
         }).subtitle("Skips 4K, 60 fps and AV1").value(onOff(Engine.isOn(Engine.SMOOTH))));
-        rows.add(new Panel.Row("Match TV to video", () -> {
+        if (!Kind.TOUCH) rows.add(new Panel.Row("Match TV to video", () -> {
             boolean on = !Engine.isOn(Engine.MATCH);
             store.setMatchRate(on);
             Engine.turnHelper(Engine.MATCH, on, this::reloadPage);
