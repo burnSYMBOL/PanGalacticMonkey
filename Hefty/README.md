@@ -4,7 +4,7 @@
 
 A Chromium browser for Fire TV that runs Chrome extensions. The big sibling of PanGalactic Monkey's Slim and Chunky.
 
-**[Download Hefty 0.1.0](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/Hefty-v0.1.0).** Checked in an Android emulator with the ARM64 file. The ARM32 file and a real remote are still to be tried.
+**[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).** Checked in an Android emulator with the ARM64 file. The ARM32 file and a real remote are still to be tried.
 
 ## What it is
 
@@ -32,7 +32,7 @@ Then, on the Mac: `./sign.sh Hefty-arm-unsigned.apk`. The signing key never leav
 
 ## Releasing
 
-Tag Hefty's releases `Hefty-v0.1.0` and never mark them as the latest release: Slim and Chunky look there for their own updates, and Hefty looks for its own tag. Add Hefty's files to the latest release as well, so people find all three in one place.
+Hefty comes out together with Slim and Chunky, in the same release (`V3.3.0`) and with the same version. If Hefty didn't change, `./sign.sh Hefty-arm-unsigned.apk 3.4.0` gives the last one the new number without a new build. Any signed Hefty works too, once its name ends in `-unsigned.apk`.
 
 Then run `tools/catalog.sh` from the top folder and push what it changes, so that the F-Droid catalog offers the new version too.
 

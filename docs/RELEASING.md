@@ -17,6 +17,8 @@ A new Chrome engine takes about 12 hours to build, a new Firefox engine about 15
 2. Write in a sentence what is new. Leave the version empty for the next number.
 3. After about 15 minutes the issue arrives.
 
+Slim, Chunky and Hefty always have the same version. If Hefty didn't change, the last one comes out again under the new number, without a new build.
+
 For a new Hefty, first run **Actions → Build Hefty** twice, once with `arm` and once with `arm64`, on the branch with your change. When both are done, run **Make a release** with that branch as *hefty_branch*.
 
 ## The signing key

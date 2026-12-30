@@ -87,6 +87,7 @@ jobs:
           if [ "$new" != "$now" ] && [ "$(printf '%s\n' "$now" "$new" | sort -V | tail -1)" = "$new" ] && ! git ls-remote --exit-code origin "refs/heads/$branch" >/dev/null; then
             echo "$new" > Hefty/chromium.pin; echo "$commit" > Hefty/chromium.commit
             # Android only installs an update with a higher number.
+            # "Make a release" puts the shared version in later.
             p=$(sed -n 's/^PATCH=//p' Hefty/VERSION); sed -i "s/^PATCH=.*/PATCH=$((p + 1))/" Hefty/VERSION
             echo "new=$new" >> "$GITHUB_OUTPUT"; echo "branch=$branch" >> "$GITHUB_OUTPUT"
           fi

@@ -291,6 +291,7 @@ fi
 # Ninja decides what to rebuild from mtimes. Restored objects stay valid if the
 # freshly-checked-out sources look older than them; files touched by the patch
 # series are made newer so ninja rebuilds exactly those (and their dependents).
+bash "$ROOT/ci/get-profiles.sh" "$SRC" "$ARCH" || fail fetch "speed profiles"
 HAD_OBJ=0
 [ -d "$OUT/obj" ] && HAD_OBJ=1
 CKPT_PATCHES="$(cat "$BUILD/.ckpt-patches" 2>/dev/null || true)"
@@ -366,7 +367,10 @@ else
   STALL_SECONDS="${STALL_SECONDS:-1500}"
   DEADLINE=$(( $(date +%s) + REMAIN ))
   log "stall watchdog: no output for $((STALL_SECONDS/60)) min fails the stage"
-  autoninja -C "$OUT" -j "$NINJA_JOBS" chrome_public_apk &
+  # Hefty's own changes to the engine first, so that a mistake there shows within the first stage.
+  OWN="$(sed -n 's#^+++ b/\(.*\.cc\)$#../../\1^#p' "$ROOT"/patches/hefty/*.patch | sort -u)"
+  # shellcheck disable=SC2086
+  { autoninja -C "$OUT" -j "$NINJA_JOBS" $OWN && autoninja -C "$OUT" -j "$NINJA_JOBS" chrome_public_apk; } &
   NINJA_PID=$!
   last_size=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
   last_change=$(date +%s)

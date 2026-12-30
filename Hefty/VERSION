@@ -1,5 +1,6 @@
+# The same version as Slim and Chunky.
 # Raise BUILD (0-9) for every build that people install; Android only looks at the number made from these.
-MAJOR=0
-MINOR=1
+MAJOR=3
+MINOR=3
 PATCH=0
 BUILD=0

@@ -1,0 +1,215 @@
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index 72526af7..dfa2512f 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -145,6 +145,8 @@ found in the LICENSE file.
+     <string name="bare_tv_cursor_summary">Hold the center button on a page to move a pointer. Hold it again to go back to links</string>
+     <string name="bare_tv_smooth_video_title">Smoother video</string>
+     <string name="bare_tv_smooth_video_summary">Skips 4K, 60 fps and AV1. Takes effect after a restart</string>
++    <string name="bare_tv_fix_blue_video_title">Fix blue videos</string>
++    <string name="bare_tv_fix_blue_video_summary">For Fire TVs that turn faces blue. Takes effect after a restart</string>
+     <string name="bare_welcome_opt_notifications">Allow notifications</string>
+     <string name="bare_welcome_hint_notifications">Download progress, and sites you let notify you. Android asks you to confirm.</string>
+     <string name="bare_welcome_hint_notifications_on">Allowed. To turn them off, use Android\'s settings for Bare.</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvVideo.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvVideo.java
+index 6f8f5276..e47bfb61 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvVideo.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvVideo.java
+@@ -13,7 +13,8 @@ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ @NullMarked
+ public final class BareTvVideo {
+     private static final String ENABLE_FEATURES = "enable-features";
+-    private static final String FEATURE = "HeftySmoothVideo";
++    private static final String SMOOTH = "HeftySmoothVideo";
++    private static final String FIX_BLUE = "HeftyFixBlueVideo";
+ 
+     private BareTvVideo() {}
+ 
+@@ -27,13 +28,28 @@ public final class BareTvVideo {
+                 .writeBoolean(ChromePreferenceKeys.BARE_TV_SMOOTH_VIDEO, smooth);
+     }
+ 
++    /** For Fire TVs whose graphics chip swaps the colors of videos. Costs nothing while it is off. */
++    public static boolean fixesBlue() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.BARE_TV_FIX_BLUE_VIDEO, false);
++    }
++
++    public static void setFixesBlue(boolean fix) {
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.BARE_TV_FIX_BLUE_VIDEO, fix);
++    }
++
+     /** Must run before the native side starts, which reads its features only once. */
+     public static void appendSwitches() {
+-        if (!isSmooth()) return;
++        if (isSmooth()) enable(SMOOTH);
++        if (fixesBlue()) enable(FIX_BLUE);
++    }
++
++    private static void enable(String feature) {
+         CommandLine commandLine = CommandLine.getInstance();
+         String others = commandLine.getSwitchValue(ENABLE_FEATURES);
+         commandLine.appendSwitchWithValue(
+                 ENABLE_FEATURES,
+-                others == null || others.isEmpty() ? FEATURE : others + "," + FEATURE);
++                others == null || others.isEmpty() ? feature : others + "," + feature);
+     }
+ }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+index cfcbd85e..c606e1c6 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+@@ -69,6 +69,20 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+                     return true;
+                 });
+         getPreferenceScreen().addPreference(smooth);
++
++        ChromeSwitchPreference blue = new ChromeSwitchPreference(getContext(), null);
++        blue.setKey("bare_tv_fix_blue_video");
++        blue.setPersistent(false);
++        blue.setOrder(-1);
++        blue.setTitle(R.string.bare_tv_fix_blue_video_title);
++        blue.setSummary(R.string.bare_tv_fix_blue_video_summary);
++        blue.setChecked(BareTvVideo.fixesBlue());
++        blue.setOnPreferenceChangeListener(
++                (preference, newValue) -> {
++                    BareTvVideo.setFixesBlue((boolean) newValue);
++                    return true;
++                });
++        getPreferenceScreen().addPreference(blue);
+     }
+ 
+     @Override
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index 265afce0..96dcc6f2 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -578,6 +578,9 @@ public final class ChromePreferenceKeys {
+     /** Whether players on a TV are kept to 1080p, 30 frames a second and no AV1. On unless turned off. */
+     public static final String BARE_TV_SMOOTH_VIDEO = "Bare.Tv.SmoothVideo";
+ 
++    /** Whether a TV's videos get their two color channels swapped. Off unless turned on. */
++    public static final String BARE_TV_FIX_BLUE_VIDEO = "Bare.Tv.FixBlueVideo";
++
+     /** Whether panels are frosted glass where the system allows it. On unless turned off. */
+     public static final String BARE_GLASS = "Bare.Glass";
+ 
+@@ -1580,6 +1583,7 @@ public final class ChromePreferenceKeys {
+                 BARE_HAPTICS,
+                 BARE_TV_CURSOR,
+                 BARE_TV_SMOOTH_VIDEO,
++                BARE_TV_FIX_BLUE_VIDEO,
+                 BARE_GLASS,
+                 BARE_STARTUP_PROGRESS,
+                 BARE_SCROLL_HANDLE,
+diff --git a/components/viz/service/display/overlay_processor_surface_control.cc b/components/viz/service/display/overlay_processor_surface_control.cc
+index 147ac7fb..0a7247e4 100644
+--- a/components/viz/service/display/overlay_processor_surface_control.cc
++++ b/components/viz/service/display/overlay_processor_surface_control.cc
+@@ -16,6 +16,7 @@
+ #include "components/viz/common/features.h"
+ #include "components/viz/service/display/overlay_strategy_single_on_top.h"
+ #include "components/viz/service/display/overlay_strategy_underlay.h"
++#include "media/base/media_switches.h"
+ #include "ui/gfx/android/android_surface_control_compat.h"
+ #include "ui/gfx/geometry/rect_conversions.h"
+ #include "ui/gfx/overlay_transform_utils.h"
+@@ -92,6 +93,14 @@ void OverlayProcessorSurfaceControl::CheckOverlaySupportImpl(
+       }
+     }
+ 
++    // Hefty: SkiaRenderer puts right the colors of videos, so it has to draw
++    // them. Protected ones can only be shown in an overlay.
++    if (base::FeatureList::IsEnabled(media::kHeftyFixBlueVideo) &&
++        !candidate.requires_overlay) {
++      candidate.overlay_handled = false;
++      return;
++    }
++
+     if (auto override_color_space = GetOverrideColorSpace()) {
+       candidate.color_space = override_color_space.value();
+       candidate.hdr_metadata = gfx::HDRMetadata();
+diff --git a/components/viz/service/display/skia_renderer.cc b/components/viz/service/display/skia_renderer.cc
+index 3eb7c878..5a6c5107 100644
+--- a/components/viz/service/display/skia_renderer.cc
++++ b/components/viz/service/display/skia_renderer.cc
+@@ -391,6 +391,24 @@ void LogSrcRectConstraintUMA(SkCanvas::SrcRectConstraint constraint,
+ }
+ 
+ // Return a color filter that multiplies the incoming color by the fixed alpha
++// Hefty: some Fire TVs show videos with their two color channels (Cb and Cr)
++// swapped, which makes faces blue. Swapping them again is a plain sum on red,
++// green and blue, here for BT.709.
++sk_sp<SkColorFilter> MakeSwapChromaFilter() {
++  constexpr float kr = 0.2126f, kb = 0.0722f, kg = 1 - kr - kb;
++  // Red and blue as made from the wrong channel, and green from both.
++  constexpr float r = (1 - kr) / (1 - kb), b = (1 - kb) / (1 - kr);
++  constexpr float gr = -kr * r / kg, gb = -kb * b / kg;
++  constexpr float matrix[20] = {
++      kr - r * kr,       kg - r * kg,       kb + r * (1 - kb), 0, 0,
++      // Green: Y + gr * (B - Y) + gb * (R - Y).
++      kr - gr * kr + gb * (1 - kr), kg - (gr + gb) * kg,
++      kb + gr * (1 - kb) - gb * kb, 0, 0,
++      kr + b * (1 - kr), kg - b * kg,       kb - b * kb,       0, 0,
++      0,                 0,                 0,                 1, 0};
++  return SkColorFilters::Matrix(matrix);
++}
++
+ sk_sp<SkColorFilter> MakeOpacityFilter(float alpha, sk_sp<SkColorFilter> in) {
+   SkColor4f alpha_as_color = {1.0, 1.0, 1.0, alpha};
+   // MakeModeFilter treats fixed color as src, and input color as dst.
+@@ -2827,7 +2845,11 @@ void SkiaRenderer::DrawTextureQuad(const TextureDrawQuad* quad,
+   const bool blend_background =
+       quad->background_color != SkColors::kTransparent && !image->isOpaque();
+ 
+-  if (!blend_background && !needs_tone_map && !rpdq_params) {
++  const bool swap_chroma =
++      quad->is_video_frame &&
++      base::FeatureList::IsEnabled(media::kHeftyFixBlueVideo);
++
++  if (!blend_background && !needs_tone_map && !rpdq_params && !swap_chroma) {
+     // This is a simple texture draw and can go into the batching system
+     DCHECK(!MustFlushBatchedQuads(quad, rpdq_params, *params));
+     AddQuadToBatch(image, valid_texel_bounds, params);
+@@ -2852,6 +2874,14 @@ void SkiaRenderer::DrawTextureQuad(const TextureDrawQuad* quad,
+     params->opacity = 1.f;
+   }
+ 
++  if (swap_chroma) {
++    // First of all, so that everything after it starts from the right colors.
++    sk_sp<SkColorFilter> swap = MakeSwapChromaFilter();
++    paint.setColorFilter(paint.getColorFilter()
++                             ? paint.refColorFilter()->makeComposed(swap)
++                             : swap);
++  }
++
+   // Auto-restore canvas state after applying clipShader and draw.
+   SkAutoCanvasRestore acr(current_canvas_, /*do_save=*/true);
+ 
+diff --git a/media/base/media_switches.cc b/media/base/media_switches.cc
+index 3c5b8bb2..ef49d961 100644
+--- a/media/base/media_switches.cc
++++ b/media/base/media_switches.cc
+@@ -373,6 +373,9 @@ namespace media {
+ // with. Turned on from Java, on TVs.
+ BASE_FEATURE(kHeftySmoothVideo, base::FEATURE_DISABLED_BY_DEFAULT);
+ 
++// Hefty: puts right the colors of videos on Fire TVs that show them blue.
++BASE_FEATURE(kHeftyFixBlueVideo, base::FEATURE_DISABLED_BY_DEFAULT);
++
+ // Whether we should allow color space changes to flush AcceleratedVideoDecoder.
+ BASE_FEATURE(kAVDColorSpaceChanges, base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+diff --git a/media/base/media_switches.h b/media/base/media_switches.h
+index 2bb3920c..d7b9be03 100644
+--- a/media/base/media_switches.h
++++ b/media/base/media_switches.h
+@@ -354,6 +354,7 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kOpenH264SoftwareEncoder);
+ #endif  // BUILDFLAG(ENABLE_OPENH264)
+ 
+ MEDIA_EXPORT BASE_DECLARE_FEATURE(kHeftySmoothVideo);
++MEDIA_EXPORT BASE_DECLARE_FEATURE(kHeftyFixBlueVideo);
+ 
+ #if BUILDFLAG(ENABLE_PLATFORM_ENCRYPTED_DOLBY_VISION)
+ MEDIA_EXPORT BASE_DECLARE_FEATURE(

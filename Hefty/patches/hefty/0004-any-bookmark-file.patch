@@ -1,0 +1,335 @@
+diff --git a/chrome/browser/bookmarks/android/BUILD.gn b/chrome/browser/bookmarks/android/BUILD.gn
+index ec0d4d7..8000d97 100644
+--- a/chrome/browser/bookmarks/android/BUILD.gn
++++ b/chrome/browser/bookmarks/android/BUILD.gn
+@@ -75,6 +75,7 @@ android_library("java") {
+     "java/src/org/chromium/chrome/browser/bookmarks/BookmarkFolderPickerMetrics.java",
+     "java/src/org/chromium/chrome/browser/bookmarks/BookmarkFolderPickerProperties.java",
+     "java/src/org/chromium/chrome/browser/bookmarks/BookmarkFolderPickerViewBinder.java",
++    "java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java",
+     "java/src/org/chromium/chrome/browser/bookmarks/BookmarkHtmlBridge.java",
+     "java/src/org/chromium/chrome/browser/bookmarks/BookmarkHtmlTransferCoordinator.java",
+     "java/src/org/chromium/chrome/browser/bookmarks/BookmarkImageFetcher.java",
+diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java
+new file mode 100644
+index 0000000..c3feee4
+--- /dev/null
++++ b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkFileText.java
+@@ -0,0 +1,154 @@
++// Copyright 2026 burnSYMBOL
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bookmarks;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.ByteArrayInputStream;
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.nio.charset.Charset;
++import java.nio.charset.StandardCharsets;
++import java.util.ArrayList;
++import java.util.Iterator;
++import java.util.List;
++import java.util.Locale;
++import java.util.regex.Matcher;
++import java.util.regex.Pattern;
++import java.util.zip.ZipEntry;
++import java.util.zip.ZipInputStream;
++
++/**
++ * Hefty: turns the other kinds of bookmark file into the HTML that the importer reads. These are
++ * the zip that Safari on an iPhone makes, the JSON that Chrome and Firefox keep, and plain lists of
++ * addresses.
++ */
++public final class BookmarkFileText {
++    private static final int MOST_BYTES = 60_000_000;
++    private static final Pattern LINK =
++            Pattern.compile("<a\\s[^>]*?href=", Pattern.CASE_INSENSITIVE);
++
++    /** A comma ends an address unless a digit follows, as in some news addresses. */
++    private static final Pattern ADDRESS =
++            Pattern.compile(
++                    "https?://(?:[^\\s,;\"<>|]|[,;](?=[0-9]))+", Pattern.CASE_INSENSITIVE);
++
++    private static final Pattern SITE =
++            Pattern.compile(
++                    "(?:[a-z0-9-]+\\.)+[a-z]{2,}(?::[0-9]+)?(?:/.*)?", Pattern.CASE_INSENSITIVE);
++
++    private BookmarkFileText() {}
++
++    /** Reads a whole file, or fails if it is too large to be bookmarks. */
++    public static byte[] read(InputStream in) throws IOException {
++        ByteArrayOutputStream out = new ByteArrayOutputStream();
++        byte[] part = new byte[16384];
++        for (int n = in.read(part); n > 0; n = in.read(part)) {
++            out.write(part, 0, n);
++            if (out.size() > MOST_BYTES) throw new IOException("too large");
++        }
++        return out.toByteArray();
++    }
++
++    /** The same bookmarks as HTML. */
++    public static String toHtml(byte[] file) throws IOException {
++        String text = text(file);
++        if (LINK.matcher(text).find()) return text;
++        StringBuilder out = new StringBuilder("<!DOCTYPE NETSCAPE-Bookmark-file-1>\n");
++        out.append("<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\n");
++        out.append("<TITLE>Bookmarks</TITLE>\n<H1>Bookmarks</H1>\n<DL><p>\n");
++        if (text.trim().startsWith("{")) {
++            try {
++                json(new JSONObject(text), /* place= */ true, out);
++            } catch (JSONException e) {
++                throw new IOException(e);
++            }
++        } else {
++            plain(text, out);
++        }
++        return out.append("</DL><p>\n").toString();
++    }
++
++    private static String text(byte[] file) throws IOException {
++        if (file.length > 3 && file[0] == 'P' && file[1] == 'K' && file[2] == 3) {
++            ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(file));
++            for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
++                String name = e.getName().toLowerCase(Locale.ROOT);
++                if (name.matches("(?!__macosx).*bookmark[^/]*\\.html?")) return text(read(zip));
++            }
++            return "";
++        }
++        // Some Windows programs write two bytes for every letter.
++        boolean wide =
++                file.length > 1
++                        && ((file[0] == -1 && file[1] == -2) || (file[0] == -2 && file[1] == -1));
++        Charset charset = wide ? StandardCharsets.UTF_16 : StandardCharsets.UTF_8;
++        return new String(file, charset);
++    }
++
++    /** Chrome's own Bookmarks file and Firefox's backup. The outermost folders are left out. */
++    private static void json(JSONObject o, boolean place, StringBuilder out) {
++        String title = o.optString("name", o.optString("title"));
++        String url = o.optString("url", o.optString("uri"));
++        JSONObject roots = o.optJSONObject("roots");
++        JSONArray inside = o.optJSONArray("children");
++        if (roots != null) {
++            for (Iterator<String> i = roots.keys(); i.hasNext(); ) {
++                JSONObject root = roots.optJSONObject(i.next());
++                if (root != null) json(root, true, out);
++            }
++        } else if (inside != null) {
++            boolean folder = !place && !o.has("root") && !title.isEmpty();
++            if (folder) out.append("<DT><H3>").append(safe(title)).append("</H3>\n<DL><p>\n");
++            for (int i = 0; i < inside.length(); i++) {
++                JSONObject child = inside.optJSONObject(i);
++                if (child != null) json(child, false, out);
++            }
++            if (folder) out.append("</DL><p>\n");
++        } else if (url.startsWith("http")) {
++            link(title, url, out);
++        }
++    }
++
++    /** Addresses one per line or with commas between them, with or without names. */
++    private static void plain(String text, StringBuilder out) {
++        for (String line : text.split("[\\r\\n]+", -1)) {
++            List<String> found = new ArrayList<>();
++            for (Matcher m = ADDRESS.matcher(line); m.find(); ) found.add(m.group());
++            String name = "";
++            if (found.size() == 1) {
++                name =
++                        line.replace(found.get(0), " ")
++                                .replaceAll("^[\\s,;|\"]+|[\\s,;|\":=-]+$", "");
++            } else if (found.isEmpty()) {
++                for (String word : line.split("[\\s,;\"]+", -1)) {
++                    if (SITE.matcher(word).matches()) found.add("https://" + word);
++                }
++            }
++            for (String url : found) {
++                link(name.isEmpty() || name.equals("URL") ? site(url) : name, url, out);
++            }
++        }
++    }
++
++    private static String site(String url) {
++        return url.replaceAll("^(?i:https?://)(?:www\\.)?|[/?#].*$", "");
++    }
++
++    private static void link(String title, String url, StringBuilder out) {
++        out.append("<DT><A HREF=\"").append(safe(url)).append("\">");
++        out.append(safe(title)).append("</A>\n");
++    }
++
++    private static String safe(String s) {
++        return s.replace("&", "&amp;")
++                .replace("<", "&lt;")
++                .replace(">", "&gt;")
++                .replace("\"", "&quot;");
++    }
++}
+diff --git a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkHtmlTransferCoordinator.java b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkHtmlTransferCoordinator.java
+index ba2f74a..7e08ad1 100644
+--- a/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkHtmlTransferCoordinator.java
++++ b/chrome/browser/bookmarks/android/java/src/org/chromium/chrome/browser/bookmarks/BookmarkHtmlTransferCoordinator.java
+@@ -8,7 +8,11 @@ import android.app.Activity;
+ import android.content.Context;
+ import android.content.Intent;
+ import android.net.Uri;
++import android.os.Environment;
+ 
++import org.chromium.base.Log;
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.profiles.Profile;
+@@ -16,6 +20,14 @@ import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
+ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
+ import org.chromium.ui.base.WindowAndroid;
+ 
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.FileOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.nio.charset.StandardCharsets;
++import java.util.Locale;
++
+ /**
+  * Asks the system where a bookmarks file should be read from or written to, and reports what
+  * happened.
+@@ -29,11 +41,24 @@ import org.chromium.ui.base.WindowAndroid;
+  */
+ @NullMarked
+ public class BookmarkHtmlTransferCoordinator {
++    private static final String TAG = "BookmarkTransfer";
++
+     // Both are used rather than one, because pickers disagree about which they honour: some file
+     // providers filter on the MIME type and ignore the extension, others only understand the
+     // extension. Offering both is what makes a bookmarks file selectable in either.
+     private static final String HTML_MIME_TYPE = "text/html";
+-    private static final String[] ACCEPTED_MIME_TYPES = {"text/html", "application/xhtml+xml"};
++    // Hefty: the rest are the files that BookmarkFileText understands.
++    private static final String[] ACCEPTED_MIME_TYPES = {
++        "text/html",
++        "application/xhtml+xml",
++        "text/plain",
++        "text/csv",
++        "text/comma-separated-values",
++        "application/json",
++        "application/zip",
++        "application/x-zip-compressed",
++        "application/octet-stream"
++    };
+ 
+     private final Context mContext;
+     private final Profile mProfile;
+@@ -55,11 +80,13 @@ public class BookmarkHtmlTransferCoordinator {
+     public void startImport() {
+         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+         intent.addCategory(Intent.CATEGORY_OPENABLE);
+-        intent.setType(HTML_MIME_TYPE);
++        intent.setType("*/*");
+         intent.putExtra(Intent.EXTRA_MIME_TYPES, ACCEPTED_MIME_TYPES);
+ 
+         if (!mWindowAndroid.showIntent(intent, this::onImportDocumentChosen, null)) {
+-            showSnackbar(mContext.getString(R.string.bare_bookmarks_import_failed));
++            // Hefty: many TVs have no document picker, so take the newest bookmarks file from the
++            // downloads there.
++            importFrom(null);
+         }
+     }
+ 
+@@ -72,7 +99,12 @@ public class BookmarkHtmlTransferCoordinator {
+                 Intent.EXTRA_TITLE, mContext.getString(R.string.bare_bookmarks_export_filename));
+ 
+         if (!mWindowAndroid.showIntent(intent, this::onExportDocumentChosen, null)) {
+-            showSnackbar(mContext.getString(R.string.bare_bookmarks_export_failed));
++            // Hefty: without a document picker, the file goes into the downloads.
++            File place =
++                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
++            String name = "bookmarks-" + System.currentTimeMillis() + ".html";
++            BookmarkHtmlBridge.exportToUri(
++                    mProfile, new File(place, name).getPath(), this::onExportFinished);
+         }
+     }
+ 
+@@ -81,11 +113,73 @@ public class BookmarkHtmlTransferCoordinator {
+         // Cancelling is an answer, not a failure. Nothing is said about it.
+         if (uri == null) return;
+ 
++        importFrom(uri);
++    }
++
++    /** Hefty: any kind of bookmarks file becomes HTML first, away from the UI thread. */
++    private void importFrom(@Nullable Uri uri) {
++        File copy = new File(mContext.getCacheDir(), "bookmarks-import.html");
++        PostTask.postTask(
++                TaskTraits.USER_VISIBLE_MAY_BLOCK,
++                () -> {
++                    boolean written = writeAsHtml(uri, copy);
++                    PostTask.postTask(TaskTraits.UI_DEFAULT, () -> importHtml(written, copy));
++                });
++    }
++
++    private void importHtml(boolean written, File copy) {
++        if (!written) {
++            onImportFinished(BookmarkHtmlBridge.IMPORT_FAILED);
++            return;
++        }
+         BookmarkHtmlBridge.importFromUri(
+                 mProfile,
+-                uri.toString(),
++                copy.getPath(),
+                 mContext.getString(R.string.bare_bookmarks_imported_folder),
+-                this::onImportFinished);
++                added -> {
++                    PostTask.postTask(TaskTraits.USER_VISIBLE_MAY_BLOCK, () -> discard(copy));
++                    onImportFinished(added);
++                });
++    }
++
++    private static void discard(File file) {
++        if (!file.delete()) Log.w(TAG, "The copy of the bookmarks file is still there");
++    }
++
++    private boolean writeAsHtml(@Nullable Uri uri, File copy) {
++        try (InputStream in = open(uri)) {
++            if (in == null) return false;
++            String html = BookmarkFileText.toHtml(BookmarkFileText.read(in));
++            try (FileOutputStream out = new FileOutputStream(copy)) {
++                out.write(html.getBytes(StandardCharsets.UTF_8));
++            }
++            return true;
++        } catch (IOException | SecurityException e) {
++            Log.w(TAG, "The bookmarks file could not be read", e);
++            return false;
++        }
++    }
++
++    private @Nullable InputStream open(@Nullable Uri uri) throws IOException {
++        if (uri != null) return mContext.getContentResolver().openInputStream(uri);
++        File newest = null;
++        File[] places = {
++            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
++            mContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)
++        };
++        for (File place : places) {
++            File[] files = place == null ? null : place.listFiles();
++            if (files == null) continue;
++            for (File file : files) {
++                String name = file.getName().toLowerCase(Locale.ROOT);
++                if (!name.matches(".*(bookmark|favou?rite|safari).*\\.(html?|json|txt|csv|zip)")) {
++                    continue;
++                }
++                if (!file.canRead()) continue;
++                if (newest == null || file.lastModified() > newest.lastModified()) newest = file;
++            }
++        }
++        return newest == null ? null : new FileInputStream(newest);
+     }
+ 
+     private void onExportDocumentChosen(int resultCode, @Nullable Intent data) {

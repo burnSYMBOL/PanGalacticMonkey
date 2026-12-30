@@ -109,13 +109,17 @@ for path, old, new in [
     # Without this, Hefty would offer Bare's releases as its own updates.
     (J + "bare/BareUpdateCheck.java", '"https://github.com/BareBrowser/bare-browser"', '"%s"' % REPO),
     (J + "bare/BareUpdateCheck.java", 'version == null ? "Bare" : "Bare/" + version', 'version == null ? "Hefty" : "Hefty/" + version'),
-    # Slim, Chunky and Hefty share one list of releases. Hefty's tags are Hefty-v0.1.0 and so on.
+    # Slim, Chunky and Hefty have the same version and come out together, under tags such as V3.3.0.
     (J + "bare/BareUpdateCheck.java", 'REPO + "/releases/latest"', 'REPO + "/releases"'),
-    (J + "bare/BareUpdateCheck.java", 'return REPO + "/releases/tag/" + tag;', 'return REPO + "/releases/tag/Hefty-" + tag;'),
-    (J + "bare/BareUpdateCheck.java", '"/releases/tag/(" + TAG', '"/releases/tag/Hefty-(" + TAG'),
+    (J + "bare/BareUpdateCheck.java", 'return REPO + "/releases/tag/" + tag;', # Straight to the file for this device. Phones and TVs share it, since Hefty adapts to the screen by itself.
+     'return REPO + "/releases/download/" + tag + "/" + (android.os.Process.is64Bit() ? "ARM64" : "ARM32")'
+     ' + "-HeftyPanGalacticMonkey" + tag.substring(1) + ".apk";'),
+    (J + "bare/BareUpdateCheck.java", r'Pattern.compile("v\\d', r'Pattern.compile("V\\d'),
+    (J + "bare/BareUpdateCheck.java", r'"v?(\\d{1,9})', r'"[vV]?(\\d{1,9})'),
     (J + "feedback/HelpAndFeedbackLauncherImpl.java", '"https://github.com/BareBrowser/bare-browser"', '"%s"' % REPO),
     (J + "bare/backup/BareAutoBackup.java", '"Bare backup.bare"', '"Hefty backup.bare"'),
     (J + "bare/backup/BareAutoBackup.java", '"Bare backup.bare.tmp"', '"Hefty backup.bare.tmp"'),
+    ("chrome/browser/ui/android/extensions/extension_install_dialog_view_android.cc", 'u"Bare can\'t check', 'u"Hefty can\'t check'),
     (J + "bare/passwords/BarePasswordsClipboard.java", '"Bare Passwords"', '"Hefty Passwords"'),
     (J + "bare/passwords/BarePasswordsImportExportFragment.java", '"Bare passwords.csv"', '"Hefty passwords.csv"'),
 ]:

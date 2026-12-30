@@ -3,7 +3,7 @@
 # them online together with the apps, which it takes from the releases.
 #
 # Usage, on the owner's computer, after publishing a release:
-#   tools/catalog.sh V3.0.0 folder-with-its-apks [Hefty-v0.1.0 folder-with-its-apks]
+#   tools/catalog.sh V3.3.0 folder-with-its-apks
 # Needs F-Droid's own tool: uv tool install fdroidserver
 # The catalog's key and its password stay in ~/.android. Losing them means everyone has to add the catalog again.
 set -euo pipefail

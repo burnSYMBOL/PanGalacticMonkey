@@ -65,6 +65,9 @@ jobs:
           done
           sed -i -E "s/(monkeyVersionCode = )[0-9]+/\1$CODE/; s/(findProperty\('monkeyVersion'\) \?: ')[0-9.]+/\1$V/" build.gradle
           grep -q "= $CODE$" build.gradle; grep -q "'$V'" build.gradle
+          # Hefty has the same version, and a number of its own for each processor.
+          IFS=. read -r major minor patch <<< "$V"; sed -i "s/^MAJOR=.*/MAJOR=$major/; s/^MINOR=.*/MINOR=$minor/; s/^PATCH=.*/PATCH=$patch/" Hefty/VERSION
+          for d in 0 5; do printf '%s\n' "$NOTE" > "metadata/hefty/en-US/changelogs/$((100000000 + major * 1000000 + minor * 10000 + patch * 100 + d)).txt"; done
           for e in slim chunky slim.mobile chunky.mobile; do printf '%s\n' "$NOTE" > "metadata/$e/en-US/changelogs/$CODE.txt"; done
           git add -A; git commit -qm "Version $V"
       - name: The signing key
@@ -96,20 +99,21 @@ jobs:
           cp $C/mobile/release/Chunky-mobile-armeabi-v7a-release.apk "out/Mobile-ARM32-Chunky$N"
           cp $C/mobile/release/Chunky-mobile-arm64-v8a-release.apk "out/Mobile-ARM64-Chunky$N"
       - name: Add Hefty
+        env: { V: '${{ steps.v.outputs.v }}' }
         run: |
+          # Every edition has the same version, so a Hefty that didn't change comes out again under the new number.
+          add() { bash Hefty/sign.sh "$1" "$V" < /dev/null; mv "${1%-unsigned.apk}.apk" "out/$2-HeftyPanGalacticMonkey$V.apk"; }
           if [ -n "$HEFTY_BRANCH" ]; then
-            eval "$(grep -E '^(MAJOR|MINOR|PATCH)=[0-9]+$' Hefty/VERSION)"
             for arch in arm arm64; do
               id=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=apk-$arch&per_page=50" | jq -r --arg b "$HEFTY_BRANCH" '[.artifacts[] | select(.expired | not) | select(.workflow_run.head_branch == $b)][0].id')
               gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/$arch.zip"
               unzip -qo "$RUNNER_TEMP/$arch.zip" -d "$RUNNER_TEMP/$arch"
-              f=$(find "$RUNNER_TEMP/$arch" -name '*-unsigned.apk' | head -1); bash Hefty/sign.sh "$f"
-              mv "${f%-unsigned.apk}.apk" "out/$([ $arch = arm ] && echo ARM32 || echo ARM64)-HeftyPanGalacticMonkey$MAJOR.$MINOR.$PATCH.apk"
+              add "$(find "$RUNNER_TEMP/$arch" -name '*-unsigned.apk' | head -1)" "$([ $arch = arm ] && echo ARM32 || echo ARM64)"
             done
           else
             # The newest release that has it, drafts included.
             jq -r '[.[] | select(.tag_name | startswith("V")) | select(any(.assets[]; .name | contains("-Hefty")))][0].assets[] | select(.name | contains("-Hefty")) | "\(.id) \(.name)"' "$RUNNER_TEMP/releases.json" |
-              while read -r id name; do gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "out/$name"; done
+              while read -r id name; do gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "$RUNNER_TEMP/${name%%-*}-unsigned.apk"; add "$RUNNER_TEMP/${name%%-*}-unsigned.apk" "${name%%-*}"; done
           fi
           ls -l out; [ "$(ls out/*-Hefty* | wc -l)" = 2 ]
       - name: Compare the signature with that of the last release
