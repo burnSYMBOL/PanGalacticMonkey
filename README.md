@@ -69,7 +69,7 @@
 - **Keep your tabs** for the next start, on TV too if you like  
 - **Say it…** in the address panel searches by voice, on devices with a speech service  
 - **On phones and tablets:** address bar at the bottom if you like, swipe over it to change tabs, pull down to reload, share pages and links  
-- **YouTube videos inside other websites:** if one stops loading, one press goes on at the same second on YouTube  
+- **YouTube videos inside other websites:** if one stops loading, one press on **Keep watching on YouTube** goes on at the same second  
 
 **Chunky**
 - **Reader view:** only the article, in large text  

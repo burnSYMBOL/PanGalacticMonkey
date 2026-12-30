@@ -272,7 +272,7 @@
       var id = p.getVideoData && p.getVideoData().video_id;
       if (!id) return;
       offer = document.createElement('a');
-      offer.href = 'https://www.youtube.com/watch?v=' + id + '&t=' + Math.floor(reached) + 's';
+      offer.href = 'https://www.youtube.com/watch?v=' + id + '&t=' + Math.floor(reached) + 's#go';
       offer.target = '_blank';
       offer.textContent = '\u25B6 Keep watching on YouTube';
       offer.style.cssText = 'position:fixed;z-index:2147483647;left:50%;top:50%;transform:translate(-50%,-50%);padding:14px 22px;'
@@ -290,5 +290,14 @@
         check = setTimeout(stuck, 500, Date.now());
       }, true);
     });
+  }
+
+  // The page that button opens, so that one press is enough.
+  if (location.hash === '#go') {
+    var tries = 0, go = setInterval(function () {
+      var p = document.getElementById('movie_player'), v = document.querySelector('video');
+      if (++tries > 60 || v && v.currentTime > 0 && !v.paused) clearInterval(go);
+      else if (p && p.playVideo) p.playVideo();
+    }, 500);
   }
 })();
