@@ -44,16 +44,17 @@ sh_ am force-stop $C
 sh_ "echo '_ --no-sandbox' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; settings put global debug_app $H"
 say HEFTY; m=$H/com.google.android.apps.chrome.Main
 sh_ am start -W -n $m | grep Status | tee -a out/log.txt; sleep 25; shot hefty-1-first; hit "Quick start"; shot hefty-2-ready; hit "Start"; alive $H "the first start"
-open $m https://en.wikipedia.org/wiki/Gold; sleep 20; shot hefty-3-page; alive $H "a page"
+open $m https://en.wikipedia.org/wiki/Gold; sleep 60; shot hefty-3-page; alive $H "a page"
 key 20; sleep 1; key 20; sleep 1; hold 23; sleep 2; shot hefty-4-pointer
 for i in $(seq 1 30); do key 20; done; sleep 1; shot hefty-5-scrolled
 open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot hefty-6-youtube; alive $H "YouTube"
 open $m 'https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh?hl=en'; sleep 20; shot hefty-8-store; alive $H "the Chrome Web Store"
-if [ "$on" = phone ]; then
-  sh_ input tap 540 2016; sleep 12; shot hefty-8a-add; hit "I understand the risk, add"; sleep 25; shot hefty-8b-added
-  open $m https://en.wikipedia.org/wiki/Iron; sleep 25; shot hefty-8c-dark-reader; alive $H "adding Dark Reader"
-fi
-open $m $video; sleep 25; shot hefty-9-video; sleep 15; shot hefty-9-video-later; alive $H "a video"
+# The page itself can't be read from outside, so these are positions. "Don't use Chrome" first, where the store asks
+sleep 50; shot hefty-8a-loaded
+if [ "$on" = tv ]; then sh_ input tap 1416 494; sleep 4; sh_ input tap 1740 562; else sh_ input tap 540 2016; fi
+sleep 15; shot hefty-8b-add; hit "I understand the risk, add"; sleep 40; shot hefty-8c-added
+open $m https://en.wikipedia.org/wiki/Iron; sleep 40; shot hefty-8d-dark-reader; alive $H "adding Dark Reader"
+open $m $video; sleep 20; if [ "$on" = tv ]; then sh_ input tap 960 436; else sh_ input tap 540 1056; fi; sleep 25; shot hefty-9-video; sleep 10; shot hefty-9-video-later; alive $H "a video"
 
 timeout 60 "$A" logcat -d > out/logcat.txt; timeout 60 "$A" logcat -b crash -d > out/crashes.txt
 n=$(grep -cE "(Process: |>>> ).*pangalacticmonkey" out/crashes.txt); say "Crashes of ours: $n"; [ "$n" = 0 ] || bad=1
