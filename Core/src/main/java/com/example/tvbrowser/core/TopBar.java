@@ -11,13 +11,14 @@ import android.widget.TextView;
 
 /** The row of buttons above the page. */
 final class TopBar extends LinearLayout {
-    final TextView address, cursor, tabs;
-    final ImageButton star, reload;
+    final TextView address, tabs;
+    /** The last two have a soft background while they are on. The very last is only there where this edition makes pages dark. */
+    final ImageButton star, reload, cursor, dark;
     private View hovered;
 
     interface Actions {
         void home(); void address(); void star(); void back(); void forward(); void reload();
-        void edition(); void cursorMode(); void tabs(); void menu(); void nextTab(int by);
+        void edition(); void dark(); void cursorMode(); void tabs(); void menu(); void nextTab(int by);
     }
 
     private final Actions actions;
@@ -46,7 +47,7 @@ final class TopBar extends LinearLayout {
         return Kind.TOUCH || super.onTouchEvent(e);
     }
 
-    TopBar(Context c, Actions a, String editionIcon, String editionLabel) {
+    TopBar(Context c, Actions a, String editionIcon, String editionLabel, boolean darkens) {
         super(c);
         actions = a;
         setGravity(Gravity.CENTER_VERTICAL);
@@ -64,8 +65,11 @@ final class TopBar extends LinearLayout {
         icon(Icon.FORWARD, "Forward", a::forward);
         reload = icon(Icon.RELOAD, "Reload", a::reload);
         icon(editionIcon, editionLabel, a::edition);
-        cursor = text("Cursor: ON", a::cursorMode);
-        tabs = text("Tabs (1)", a::tabs);
+        dark = darkens ? icon(Icon.CONTRAST, "Dark pages", a::dark) : null;
+        cursor = icon(Icon.CURSOR, "Cursor", a::cursorMode);
+        tabs = text("1", a::tabs);
+        tabs.setContentDescription("Tabs");
+        tabs.setMinWidth(Ui.dp(c, 44));
         icon(Icon.MENU, "Menu", a::menu);
         paint();
         if (Kind.TOUCH) fit();
@@ -95,8 +99,9 @@ final class TopBar extends LinearLayout {
             b.setImageDrawable(((ImageButton) v).getDrawable().getConstantState() == null ? ((ImageButton) v).getDrawable()
                     : ((ImageButton) v).getDrawable().getConstantState().newDrawable());
             b.setContentDescription(v.getContentDescription());
-            b.setBackground(Ui.buttonBackground(getContext()));
-            b.setImageTintList(ColorStateList.valueOf(Ui.ink));
+            b.setBackground(Ui.buttonBackground(getContext(), 0));
+            b.setImageTintList(((ImageButton) v).getImageTintList());
+            b.setSelected(v.isSelected());
             b.setPadding(0, 0, 0, 0);
             b.setOnClickListener(x -> {
                 menu.dismiss();
@@ -117,7 +122,7 @@ final class TopBar extends LinearLayout {
                 new int[]{Ui.onAccent, Ui.onAccent, Ui.ink});
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            v.setBackground(Ui.buttonBackground(getContext()));
+            v.setBackground(Ui.buttonBackground(getContext(), v == address ? Ui.button : v == tabs ? 1 : 0));
             if (v instanceof ImageButton) ((ImageButton) v).setImageTintList(ink);
             else ((TextView) v).setTextColor(ink);
         }
@@ -139,7 +144,7 @@ final class TopBar extends LinearLayout {
         t.setTextSize(14);
         t.setSingleLine();
         t.setGravity(Gravity.CENTER);
-        int p = Ui.dp(getContext(), 10);
+        int p = Ui.dp(getContext(), 14);
         t.setPadding(p, 0, p, 0);
         add(t, LayoutParams.WRAP_CONTENT, r);
         return t;

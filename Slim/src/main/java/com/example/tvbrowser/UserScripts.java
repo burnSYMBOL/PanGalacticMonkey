@@ -50,6 +50,8 @@ final class UserScripts {
         boolean atStart, noFrames;
         final JSONArray match = new JSONArray(), exclude = new JSONArray();
         final List<String> require = new ArrayList<>();
+        /** Name to address while installing, then name to content as a data: address. */
+        JSONObject resources = new JSONObject();
     }
 
     private static final Pattern HEADER =
@@ -83,6 +85,8 @@ final class UserScripts {
             s.id = f.getName();
             s.enabled = o.optBoolean("enabled", true);
             s.libraries = o.optString("libraries");
+            JSONObject saved = o.optJSONObject("resources");
+            s.resources = saved == null ? new JSONObject() : saved;
             scripts.add(s);
         } catch (Exception e) {
             Log.w("Monkey", "script " + f, e);
@@ -92,7 +96,7 @@ final class UserScripts {
     private void write(Script s) {
         try (FileOutputStream out = new FileOutputStream(new File(dir, s.id))) {
             out.write(new JSONObject().put("url", s.url).put("code", s.code).put("enabled", s.enabled)
-                    .put("libraries", s.libraries).toString().getBytes("UTF-8"));
+                    .put("libraries", s.libraries).put("resources", s.resources).toString().getBytes("UTF-8"));
         } catch (IOException | JSONException e) {
             Log.w("Monkey", "save script", e);
         }
@@ -122,6 +126,12 @@ final class UserScripts {
                     case "run-at": s.atStart = v.equals("document-start"); break;
                     case "noframes": s.noFrames = true; break;
                     case "require": s.require.add(v); break;
+                    case "resource":
+                        String[] r = v.split("\\s+", 2);
+                        try {
+                            if (r.length > 1) s.resources.put(r[0], r[1]);
+                        } catch (JSONException ignored) { }
+                        break;
                 }
             }
         }
@@ -172,6 +182,18 @@ final class UserScripts {
                 }
             }
             s.libraries = libs.toString();
+            JSONObject got = new JSONObject();
+            for (Iterator<String> i = s.resources.keys(); i.hasNext(); ) {
+                String n = i.next(), from = s.resources.optString(n);
+                try {
+                    HttpURLConnection c = Http.open(from);
+                    byte[] b = Http.bytes(c.getInputStream());
+                    got.put(n, "data:" + c.getContentType() + ";base64," + Base64.encodeToString(b, Base64.NO_WRAP));
+                } catch (Exception e) {
+                    problem = from;
+                }
+            }
+            s.resources = got;
             String missing = problem;
             ui.post(() -> {
                 for (Script old : new ArrayList<>(scripts)) {
@@ -240,6 +262,7 @@ final class UserScripts {
                 .replace("__NOFRAMES__", String.valueOf(s.noFrames))
                 .replace("__MATCH__", s.match.toString())
                 .replace("__EXCLUDE__", s.exclude.toString())
+                .replace("__RESOURCES__", s.resources.toString())
                 .replace("__AT_START__", String.valueOf(s.atStart))
                 .replace("__VERSION__", JSONObject.quote(s.version))
                 .replace("__NAME__", JSONObject.quote(s.name));

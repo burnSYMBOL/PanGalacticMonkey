@@ -76,6 +76,9 @@ public abstract class Tab {
     public abstract boolean canScrollUp();
     /** The cookies this tab would send, for Android's download service. */
     public String cookies(String url) { return null; }
+    /** Pages get dark, or light again. */
+    public void darken() { }
+
     /** Re-reads the user agent, JavaScript and desktop site settings, normal and per site. */
     public abstract void applySettings(Store s);
     public abstract void exitFullscreen();

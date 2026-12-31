@@ -70,6 +70,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected abstract Tab createTab(boolean isPrivate);
     protected abstract String editionIcon();
     protected abstract String editionLabel();
+    /** Whether this edition can make pages dark by itself. */
+    protected boolean darkens() { return false; }
     protected abstract void addEditionMenu(List<Panel.Row> rows);
     protected abstract Downloads.Fetcher fetcher();
     /** Extra choices when OK is held on a link. */
@@ -170,7 +172,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         start = new StartPage(this, store, pictures, new StartActions());
         start.setVisibility(View.GONE);
         stage.addView(start, new FrameLayout.LayoutParams(-1, -1));
-        bar = new TopBar(this, this, editionIcon(), editionLabel());
+        bar = new TopBar(this, this, editionIcon(), editionLabel(), darkens());
+        if (darkens()) bar.dark.setSelected(store.darkPages());
         root.addView(bar, new FrameLayout.LayoutParams(-1, barHeight));
         progress = new View(this);
         progress.setBackgroundColor(Ui.accentText);
@@ -470,7 +473,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     private void showTabCount() {
-        bar.tabs.setText(Kind.TOUCH && bar.small() ? "" + tabs.size() : "Tabs (" + tabs.size() + ")");
+        bar.tabs.setText("" + tabs.size());
     }
 
     protected void load(String url) {
@@ -987,6 +990,14 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     // ---- top bar buttons ----
 
+    @Override
+    public void dark() {
+        store.setDarkPages(!store.darkPages());
+        for (Tab t : tabs) t.darken();
+        bar.dark.setSelected(store.darkPages());
+        Ui.toast(this, "Dark pages: " + onOff(store.darkPages()));
+    }
+
     @Override public void home() { load(store.home); }
 
     @Override
@@ -1041,7 +1052,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             remote.hide();
             return;
         }
-        bar.cursor.setText(store.cursorMode ? "Cursor: ON" : "Cursor: OFF");
+        bar.cursor.setSelected(store.cursorMode);
         remote.stop();
         if (store.cursorMode) remote.wake();
         else {
@@ -1453,14 +1464,14 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         String address = Phone.address();
         if (phone == null || address == null) {
             Panel.ask(this, "Type from your phone", address == null
-                    ? "This device isn't on a home network. Connect it to the same Wi-Fi as your phone and try again."
-                    : "Another app is using the connection this needs. Restart the device and try again.", "Try again", this::phone);
+                    ? "Connect this device to the same Wi-Fi as your phone and try again."
+                    : "Another app is in the way. Restart the device and try again.", "Try again", this::phone);
             return;
         }
         String full = address + "/" + store.phoneCode;
         new Panel(this, "Type from your phone").picture(Phone.picture(full, Ui.dp(this, 170)))
                 .message("Point your phone's camera at this, or open " + address.substring(7) + " and type " + store.phoneCode
-                        + ".\n\nThen type on your phone, or send links to this TV. Both have to be on the same Wi-Fi.").rows(rows -> {
+                        + ".\n\nThen type or send links from your phone, on the same Wi-Fi.").rows(rows -> {
             rows.add(new Panel.Row("Done", null));
             rows.add(new Panel.Row("Make a new code", () -> {
                 store.phoneCode = Phone.newCode();
@@ -1507,7 +1518,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             }
             // Percent-encoded, so nothing in the text can be taken for a script. Uri.encode leaves ' alone.
             tab.page("type('" + Uri.encode(text).replace("'", "%27") + "')", r -> answer.on("ok".equals(r) ? "Typed on your TV"
-                    : "frame".equals(r) ? "That text box belongs to another site inside the page, which can't be reached" : none));
+                    : "frame".equals(r) ? "That text box can't be reached" : none));
         }
 
         @Override
@@ -1567,7 +1578,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private void updates() {
         new Panel(this, "Updates").message("You have version " + version()
-                + ". Once a day the browser asks GitHub if there is a newer one. Nothing about you is sent.").rows(rows -> {
+                + ". Checks GitHub once a day. Nothing about you is sent.").rows(rows -> {
             rows.add(new Panel.Row("Check now", () -> {
                 Ui.toast(this, "Checking\u2026");
                 Updates.check(store, updateFile(), ok -> runOnUiThread(() -> {
@@ -1601,7 +1612,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private void exchange() {
         new Panel(this, "Import and export")
-                .message("Reads the bookmark files of Chrome, Edge, Firefox, Safari, Opera, Brave and Internet Explorer, and plain lists of addresses. Folders are kept.")
+                .message("Reads any browser's bookmark file, or a plain list of addresses.")
                 .rows(rows -> {
             rows.add(new Panel.Row("Export bookmarks", () -> downloads.withPermission(this::exportBookmarks))
                     .subtitle(store.bookmarks.size() + " bookmarks, " + store.folders.size() + " folders"));
@@ -1853,7 +1864,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private void backup() {
         new Panel(this, "Backup and restore")
-                .message("Bookmarks, folders, tile pictures and settings, for Slim, Chunky and Hefty. History, passwords and sign-ins are not included.")
+                .message("Bookmarks, tile pictures and settings, for Slim, Chunky and Hefty. No history, passwords or sign-ins.")
                 .rows(rows -> {
             rows.add(new Panel.Row("Save a backup", () -> downloads.withPermission(this::saveBackup)));
             for (File f : saved("backup.*\\.json")) {
@@ -1898,8 +1909,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 out.write(content.get().getBytes("UTF-8"));
             }
             new Panel(this, done).message(to.getPath()
-                    + "\n\nCopy it to another device or to cloud storage before you uninstall the app: newer Android"
-                    + " versions may not let a fresh install read files the old one made.")
+                    + "\n\nCopy it to another device before you uninstall the app: a new install may not be able to read it.")
                     .rows(rows -> rows.add(new Panel.Row("OK", null))).show();
         } catch (IOException | JSONException e) {
             Log.w("Monkey", name, e);
@@ -1935,7 +1945,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         String what = (b == null ? 0 : b.length()) + " bookmarks"
                 + (s == null || s.length() == 0 ? "" : ", " + s.length() + (s.length() == 1 ? " userscript" : " userscripts"));
         Panel.ask(this, "Restore this backup?", "It holds " + what
-                + ".\n\nYour settings will be replaced. Bookmarks are added to the ones you have. Only use backups you made yourself.",
+                + ".\n\nReplaces your settings and adds the bookmarks. Only use your own backups.",
                 "Restore", () -> {
             try {
                 int added = Backup.restore(o, store, pictures);

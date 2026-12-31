@@ -61,6 +61,7 @@ final class WebTab extends Tab {
         UserScripts scripts();
         void openFile(WebTab t, String url);
         void openScript(WebTab t, String url);
+        boolean darkPages();
         boolean chooseUpload(ValueCallback<android.net.Uri[]> answer, android.content.Intent picker);
     }
 
@@ -105,7 +106,6 @@ final class WebTab extends Tab {
         if (isPrivate && Glue.hasProfiles()) {
             Glue.setProfile(w, PRIVATE_PROFILE);
         }
-        w.setBackgroundColor(Color.WHITE);
         w.setVisibility(View.GONE);
         w.setFocusable(true);
         w.setFocusableInTouchMode(true);
@@ -142,6 +142,8 @@ final class WebTab extends Tab {
         youtube = slim.ads().attach(w, null);
         popups = slim.ads().hidePopups(w, null);
         attachColors(w);
+        dark = null;
+        darken(w);
         if (MainActivity.isOnScreen()) w.resumeTimers(); // they may have been stopped while no page was left to start them
         return w;
     }
@@ -164,7 +166,7 @@ final class WebTab extends Tab {
         }
     }
 
-    private Glue.Script youtube, popups, colors;
+    private Glue.Script youtube, popups, colors, dark;
     private float lastX, lastY;
     private long crashedAt;
     private boolean keepsCrashing;
@@ -410,6 +412,24 @@ final class WebTab extends Tab {
                 ? Glue.addScript(w, Http.asset(activity, "colors/colors.js"), Collections.singleton("*")) : null;
     }
 
+    @Override
+    public void darken() {
+        if (gone()) return;
+        darken(web);
+        if (!Glue.darkens()) web.evaluateJavascript(slim.darkPages() ? Http.asset(activity, "dark.js") : "window.__monkeyDark&&__monkeyDark(false)", null);
+    }
+
+    private void darken(WebView w) {
+        boolean on = slim.darkPages();
+        w.setBackgroundColor(on ? 0xFF161616 : Color.WHITE); // what shows before a page is there
+        if (Glue.darkens()) {
+            Glue.darken(w.getSettings(), on);
+            return;
+        }
+        if (dark != null) dark.remove();
+        dark = on && Glue.startsScripts() ? Glue.addScript(w, Http.asset(activity, "dark.js"), Collections.singleton("*")) : null;
+    }
+
     private String pageScript() {
         if (pageScript == null) pageScript = Http.asset(activity, "bridge/page.js");
         return pageScript;
@@ -555,6 +575,7 @@ final class WebTab extends Tab {
                 return;
             }
             renamed = null;
+            if (slim.darkPages() && !Glue.darkens() && !Glue.startsScripts()) darken();
             if (colors == null && slim.fixesVideoColors()) v.evaluateJavascript(Http.asset(activity, "colors/colors.js"), null);
             slim.ads().pageStarted(v, pageHost);
             slim.scripts().pageStarted(v);

@@ -76,6 +76,8 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
     @Override protected String editionIcon() { return com.example.tvbrowser.core.Icon.CODE; }
     @Override protected String editionLabel() { return "Userscripts"; }
     @Override public void edition() { showScripts(); }
+    @Override protected boolean darkens() { return true; }
+    @Override public boolean darkPages() { return store.darkPages(); }
     @Override protected Downloads.Fetcher fetcher() { return null; }
 
     @Override protected String updateFile() { return Kind.TOUCH ? "Mobile-Slim" : "Slim"; }

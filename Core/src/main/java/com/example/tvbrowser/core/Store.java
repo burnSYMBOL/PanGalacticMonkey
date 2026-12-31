@@ -183,6 +183,10 @@ public final class Store {
     /** Until the person chooses, it is as given. */
     public boolean fixVideoColors(boolean otherwise) { return prefs.getBoolean("fix_video_colors", otherwise); }
 
+    public boolean darkPages() { return prefs.getBoolean("dark_pages", false); }
+
+    void setDarkPages(boolean on) { prefs.edit().putBoolean("dark_pages", on).apply(); }
+
     /** On until the person turns it off, except on phones: no 4K, no 60 frames a second and no AV1. */
     public boolean smootherVideos() { return prefs.getBoolean("smoother_videos", !Kind.TOUCH); }
 
@@ -321,7 +325,7 @@ public final class Store {
                 .put("javascript", javascript).put("desktop", desktop).put("cursor_mode", cursorMode)
                 .put("cursor_auto_hide", cursorAutoHide).put("keep_bar", keepBar).put("zoom", zoom)
                 .put("light", light).put("accent", Theme.code(accent))
-                .put("keep_tabs", keepTabs()).put("skip_sponsors", skipSponsors())
+                .put("keep_tabs", keepTabs()).put("skip_sponsors", skipSponsors()).put("dark_pages", darkPages())
                 .put("sites", sitesToJson());
     }
 
@@ -345,6 +349,7 @@ public final class Store {
         if (color != null) accent = color;
         if (o.optBoolean("keep_tabs", keepTabs()) != keepTabs()) keepTabs(!keepTabs());
         setSkipSponsors(o.optBoolean("skip_sponsors", skipSponsors()));
+        setDarkPages(o.optBoolean("dark_pages", darkPages()));
         if (o.optJSONObject("sites") != null) readSites(o.optJSONObject("sites"));
         saveSettings();
     }

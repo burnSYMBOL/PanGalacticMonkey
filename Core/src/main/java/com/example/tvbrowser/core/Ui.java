@@ -64,13 +64,22 @@ public final class Ui {
         return d;
     }
 
-    /** The accent colour while focused or under the cursor. */
-    public static Drawable buttonBackground(Context c) {
+    /**
+     * Round, and in the accent colour while focused or under the cursor.
+     * @param normal otherwise: a colour, 0 for nothing or 1 for a small frame
+     */
+    static Drawable buttonBackground(Context c, int normal) {
         StateListDrawable s = new StateListDrawable();
-        if (Kind.TOUCH) s.addState(new int[]{android.R.attr.state_pressed}, round(c, rowButton, 6));
-        s.addState(new int[]{android.R.attr.state_focused}, round(c, accent, 6));
-        s.addState(new int[]{android.R.attr.state_activated}, round(c, accent, 6));
-        s.addState(new int[0], round(c, button, 6));
+        if (Kind.TOUCH) s.addState(new int[]{android.R.attr.state_pressed}, round(c, rowButton, 24));
+        s.addState(new int[]{android.R.attr.state_focused}, round(c, accent, 24));
+        s.addState(new int[]{android.R.attr.state_activated}, round(c, accent, 24));
+        s.addState(new int[]{android.R.attr.state_selected}, round(c, rowButton, 24));
+        Drawable d = round(c, normal == 1 ? 0 : normal, normal == 1 ? 6 : 24);
+        if (normal == 1) {
+            ((GradientDrawable) d).setStroke(dp(c, 2), ink);
+            d = new android.graphics.drawable.InsetDrawable(d, dp(c, 9), dp(c, 6), dp(c, 9), dp(c, 6));
+        }
+        s.addState(new int[0], d);
         return s;
     }
 }

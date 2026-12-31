@@ -28,15 +28,26 @@
     }
     try { return v === null ? d : parse(v); } catch (e) { return d; }
   }
-  function GM_setValue(k, v) { ask(secret, id, 'set', k, text(v === undefined ? null : v)); }
+  function GM_setValue(k, v) {
+    var old = GM_getValue(k);
+    ask(secret, id, 'set', k, text(v === undefined ? null : v));
+    watchers.forEach(function (w) { if (w && w[0] === k) w[1](k, old, v, false); });
+  }
+  // Changes made on this page. Other tabs are not told.
+  var watchers = [], resources = __RESOURCES__;
+  function GM_addValueChangeListener(k, f) { return watchers.push([k, f]); }
+  function GM_removeValueChangeListener(n) { delete watchers[n - 1]; }
+  function GM_getResourceURL(n) { return resources[n]; }
+  function GM_getResourceText(n) { return resources[n] && decodeURIComponent(escape(atob(resources[n].split(',')[1]))); }
   function GM_deleteValue(k) { ask(secret, id, 'delete', k, null); }
   function GM_listValues() { return parse(ask(secret, id, 'list', null, null)); }
-  function GM_addStyle(css) {
-    var s = document.createElement('style');
-    s.textContent = css;
-    (document.head || document.documentElement).appendChild(s);
-    return s;
+  function GM_addElement(parent, tag, values) {
+    if (typeof parent === 'string') return GM_addElement(document.head || document.documentElement, parent, tag);
+    var e = document.createElement(tag);
+    for (var k in values) k in e ? e[k] = values[k] : e.setAttribute(k, values[k]);
+    return parent.appendChild(e);
   }
+  function GM_addStyle(css) { return GM_addElement('style', { textContent: css }); }
   function GM_xmlhttpRequest(d) {
     var binary = d.responseType === 'arraybuffer' || d.responseType === 'blob';
     var n = waiting.add(function (r) {
@@ -70,10 +81,14 @@
   function GM_unregisterMenuCommand() {}
   function GM_log() { console.log.apply(console, arguments); }
   var GM_info = { script: { name: name, version: __VERSION__ }, scriptHandler: 'PanGalactic Monkey', version: '2.0' };
-  function later(f) { return function () { var a = arguments; return new Promise(function (ok) { ok(f.apply(null, a)); }); }; }
-  var GM = { info: GM_info, getValue: later(GM_getValue), setValue: later(GM_setValue), deleteValue: later(GM_deleteValue),
-    listValues: later(GM_listValues), addStyle: later(GM_addStyle), xmlHttpRequest: GM_xmlhttpRequest,
-    openInTab: GM_openInTab, setClipboard: later(GM_setClipboard), notification: GM_notification };
+  // The newer names: the same functions, answering later.
+  var GM = { info: GM_info };
+  [GM_getValue, GM_setValue, GM_deleteValue, GM_listValues, GM_addStyle, GM_addElement, GM_openInTab, GM_setClipboard,
+    GM_notification, GM_registerMenuCommand, GM_getResourceText, GM_addValueChangeListener, GM_removeValueChangeListener].forEach(function (f) {
+    GM[f.name.slice(3)] = function () { var a = arguments; return new Promise(function (ok) { ok(f.apply(null, a)); }); };
+  });
+  GM.getResourceUrl = function (n) { return Promise.resolve(resources[n]); };
+  GM.xmlHttpRequest = GM_xmlhttpRequest;
 
   function run() {
     try {

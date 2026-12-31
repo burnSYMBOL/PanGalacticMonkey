@@ -42,6 +42,18 @@ final class Glue {
     /** Private tabs can keep their cookies apart. */
     static boolean hasProfiles() { return has("MULTI_PROFILE"); }
 
+    /** Android 10 and newer make light pages dark by themselves, when asked. */
+    static boolean darkens() { return Build.VERSION.SDK_INT >= 29 && has("ALGORITHMIC_DARKENING"); }
+
+    static void darken(WebSettings s, boolean on) {
+        call(settings(s), "WebSettings", "setAlgorithmicDarkeningAllowed", new Class<?>[]{boolean.class}, on);
+    }
+
+    private static Object settings(WebSettings s) {
+        return call(call(door, "WebViewProviderFactory", "getWebkitToCompatConverter", null),
+                "WebkitToCompatConverter", "convertSettings", new Class<?>[]{WebSettings.class}, s);
+    }
+
     static boolean describes() { return has("USER_AGENT_METADATA"); }
 
     private static boolean has(String feature) {
@@ -122,8 +134,6 @@ final class Glue {
         all.put("MOBILE", mobile);
         all.put("BITNESS", 0);
         all.put("WOW64", false);
-        Object settings = call(call(door, "WebViewProviderFactory", "getWebkitToCompatConverter", null),
-                "WebkitToCompatConverter", "convertSettings", new Class<?>[]{WebSettings.class}, s);
-        call(settings, "WebSettings", "setUserAgentMetadataFromMap", new Class<?>[]{Map.class}, all);
+        call(settings(s), "WebSettings", "setUserAgentMetadataFromMap", new Class<?>[]{Map.class}, all);
     }
 }
