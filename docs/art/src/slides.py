@@ -41,11 +41,18 @@ P = {  # Line icons, 24 x 24
  'eyeoff': '<path d="M3 12q9-11 18 0-9 11-18 0z"/><path d="M4 4l16 16"/>',
  'bag': '<path d="M5 8h14l1 13H4zM8.500 8V6.500a3.500 3.500 0 0 1 7 0V8"/>',
  'moon': '<path d="M20 14A8.500 8.500 0 1 1 10 4a7 7 0 0 0 10 10z"/>',
+ 'half': '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor" stroke="none"/>',
+ 'book': '<path d="M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2zM12 6v14"/>',
+ 'globe': '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3q-8 9 0 18 8-9 0-18z"/>',
+ 'skip': '<path d="M4 5l8 7-8 7zM12 5l8 7-8 7zM21 5v14"/>',
+ 'cookie': '<path d="M12 3a9 9 0 1 0 9 9q-3.500.500-4-3-4 0-5-6z"/><path d="M8.500 10h.01M9 15.500h.01M14.500 15h.01"/>',
+ 'mic': '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
+ 'key': '<circle cx="8" cy="15" r="4.500"/><path d="M11.500 11.500L20 3M16 7l3 3"/>',
  'phone': '<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>',
  'gear': '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.800 2.800M16.200 16.200L19 19M19 5l-2.800 2.800M7.800 16.200L5 19"/>',
 }
 def ic(name, color='#1d1d1f', size=48, w=1.8):
-    return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="{color}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round">{P[name]}</svg>'
+    return f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" color="{color}" stroke="{color}" stroke-width="{w}" stroke-linecap="round" stroke-linejoin="round">{P[name]}</svg>'
 def face(w): return f'<svg width="{w}" height="{w*.9:.0f}" style="filter:drop-shadow(0 8px 14px #0003)"><use href="#face"/></svg>'
 def puzzle(size, a, b, i): return f'<svg width="{size}" height="{size}"><defs><linearGradient id="{i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{a}"/><stop offset="1" stop-color="{b}"/></linearGradient></defs><use href="#puz" fill="url(#{i})"/></svg>'
 def t(r, c, h, w, body, style='', cls=''):
@@ -53,7 +60,8 @@ def t(r, c, h, w, body, style='', cls=''):
 def cap(text, sub='', size=20):
     return f'<div class="cap" style="font-size:{size}px">{text}</div>' + (f'<div class="sub">{sub}</div>' if sub else '')
 def small(r, c, icon, text, color='#1d1d1f', h=2, w=3, sub='', cls='', size=34):
-    return t(r, c, h, w, ic(icon, color, size) + f'<div class="cap" style="font-size:16.500px;margin-top:8px">{text}</div>' + (f'<div class="sub" style="font-size:13px;margin-top:3px">{sub}</div>' if sub else ''), '', cls)
+    picture = SPLIT.replace('width=74 height=74', f'width={size + 6} height={size + 6}', 1) if icon == 'blue' else ic(icon, color, size)
+    return t(r, c, h, w, picture + f'<div class="cap" style="font-size:16.500px;margin-top:8px">{text}</div>' + (f'<div class="sub" style="font-size:13px;margin-top:3px">{sub}</div>' if sub else ''), '', cls)
 def stars(w, h, n, seed=7):
     r, o = seed, ''
     def R():
@@ -73,10 +81,11 @@ SPACE = 'background:radial-gradient(circle at 50% 38%,#4b2fa8,#1b1040 70%);color
 GREEN = 'background:linear-gradient(90deg,#7ef7a4,#03fc6f);-webkit-background-clip:text;color:transparent'
 TOGGLE = '<div style="width:70px;height:42px;border-radius:30px;background:#30d158;position:relative"><div style="position:absolute;right:4px;top:4px;width:34px;height:34px;border-radius:50%;background:#fff;box-shadow:0 3px 7px #0003"></div></div>'
 NOADS = '<div class="h" style="font-size:40px;letter-spacing:-1.300px;line-height:1.05"><span style="color:#b9b9be;text-decoration:line-through;text-decoration-thickness:5px">Ads</span><br><span style="color:#ff3b30">YouTube</span></div>'
+CHAT = '<div style="width:190px;border-radius:20px;background:#fff;box-shadow:0 10px 24px #0002;padding:14px"><div style="background:#0a84ff;color:#fff;border-radius:15px 15px 4px 15px;padding:9px 13px;font-size:15px;font-weight:500;margin-left:36px">space movies</div><div style="background:#e5e5ea;border-radius:15px 15px 15px 4px;padding:9px 13px;font-size:15px;font-weight:500;margin:9px 56px 0 0">On the TV</div></div>'
 def number(n, text, sub, color): return f'<div class="h" style="font-size:62px;letter-spacing:-3px;background:{color};-webkit-background-clip:text;color:transparent;padding:0 6px 4px 0">{n}</div>' + cap(text, sub, 19)
 
 def themes(sub='Light or dark, in any color', dots=8, size=30):
-    colors = ['#3dff71', '#4c8dff', '#5ac8fa', '#b07cff', '#ff6fb5', '#ff5c5c', '#ff9f2e', '#ffd83d'][:dots]
+    colors = ['#6fcf87', '#4c8dff', '#5ac8fa', '#b07cff', '#ff6fb5', '#ff5c5c', '#ff9f2e', '#ffd83d'][:dots]
     row = ''.join(f'<span style="width:{size}px;height:{size}px;border-radius:50%;background:{c};margin-left:{-size // 5 if i else 0}px;box-shadow:0 0 0 3px #ececee"></span>' for i, c in enumerate(colors))
     half = f'<span style="width:{size + 26}px;height:{size + 6}px;border-radius:10px;background:linear-gradient(115deg,#fff 50%,#17171a 50.500%);box-shadow:0 2px 8px #0003;margin-right:18px"></span>'
     return f'<div style="display:flex;align-items:center">{half}{row}</div>' + cap('Themes', sub, 19)
@@ -96,49 +105,55 @@ def everything():
           t(1, 15, 3, 3, ic('js', '#c77700', 54, 2) + cap('Userscripts', 'Slim', 17), 'background:linear-gradient(160deg,#fffbe6,#fff0b3)')]
     # Left
     a += [t(1, 1, 3, 4, NOADS), t(1, 5, 3, 3, ic('shield', '#1f9d45', 56) + cap('Ad blocker', 'Slim', 17)),
-          t(4, 1, 4, 7, screen('start.png', 340, -5) + cap('Start page', '', 17), '', 'dark'), t(8, 1, 2, 7, themes(size=26)),
+          t(4, 1, 4, 7, screen('start.png', 340) + cap('Start page', '', 17), '', 'dark'), t(8, 1, 2, 7, themes(size=26)),
           t(10, 1, 3, 3, REMOTE.replace('width=112 height=112', 'width=96 height=96', 1) + cap('Made for the remote', '', 16.5)),
-          small(10, 4, 'arrow', 'Cursor or<br>tabbing', '#0a84ff', w=2, h=3, size=40), small(10, 6, 'search', '8 search<br>engines', '#5e5ce6', w=2, h=3, size=40)]
+          small(10, 4, 'arrow', 'Cursor or<br>tabbing', '#0a84ff', w=2, h=3, size=40), small(10, 6, 'half', 'Dark<br>pages', '#5e5ce6', w=2, h=3, size=40)]
     # Right: everything else
     items = [('tabs', 'Tabs', '#0a84ff'), ('star', 'Bookmark folders', '#ff9f0a'), ('clock', 'History', '#5e5ce6'), ('down', 'Downloads', '#1f9d45'),
              ('hold', 'Hold OK to save', '#ff375f'), ('bell', 'Update notices', '#ff9f0a'), ('brush', 'Clear data', '#bf5af2'), ('save', 'Backup', '#0a84ff')]
-    a += [t(1, 18, 4, 4, '<div style="width:190px;border-radius:20px;background:#fff;box-shadow:0 10px 24px #0002;padding:14px"><div style="background:#0a84ff;color:#fff;border-radius:15px 15px 4px 15px;padding:9px 13px;font-size:15px;font-weight:500;margin-left:36px">space movies</div><div style="background:#e5e5ea;border-radius:15px 15px 15px 4px;padding:9px 13px;font-size:15px;font-weight:500;margin:9px 56px 0 0">On the TV</div></div>' + cap('Type from your phone', 'and send pages to the TV', 18)),
+    a += [t(1, 18, 4, 4, CHAT + cap('Type from your phone', 'and send pages to the TV', 18)),
           t(1, 22, 4, 3, SPLIT + cap('Fixes blue<br>videos', '', 18)),
           t(5, 18, 2, 4, f'<div style="display:flex;align-items:center;gap:14px">{TOGGLE}<div style="text-align:left;font-size:18px">Settings for<br>each site</div></div>'),
           small(5, 22, 'mask', 'Private browsing', '#bf5af2', cls='dark')]
     # Slots: rows 7, 9, 11 in cols 18-24 (7 columns): 3 + 2 + 2
     slots = [(7, 18, 3), (7, 21, 2), (7, 23, 2), (9, 18, 2), (9, 20, 3), (9, 23, 2), (11, 18, 2), (11, 20, 2), (11, 22, 3)]
-    more = [items[4], items[0], items[2], items[7], items[1], ('zoom', 'Zoom', '#ff375f'), items[3], items[6], ('id', 'User agents', '#1f9d45')]
+    more = [('skip', 'Skip video sponsors', '#ff375f'), items[0], ('book', 'Reader', '#5e5ce6'), items[7], ('globe', 'Translate pages', '#0a84ff'), items[1][:1] + ('Bookmarks',) + items[1][2:], items[3], ('search', 'Search', '#5e5ce6'), items[4]]
     for (r, c, w), (i, name, col) in zip(slots, more): a.append(small(r, c, i, name, col, w=w, size=32))
     return a
 
 def slim():
     lime = 'linear-gradient(120deg,#1f9d45,#30d158)'
-    return [t(1, 1, 6, 10, face(120) + '<div style="font-size:92px;font-weight:100;letter-spacing:-4px;line-height:1;margin-top:10px">Slim</div><div style="font-size:27px;font-weight:700;letter-spacing:-.8px;line-height:1.15;margin-top:8px">The world’s smallest modern<br>Android TV web browser*</div><div class="sub" style="font-size:18px">Runs on almost any Fire TV or Android TV</div>' + note('* By app size, among current general-purpose TV browsers we know of, December 2026'), 'background:linear-gradient(160deg,#f4fff7,#d9f7e2)'),
-        t(1, 11, 3, 5, number('120 KB', 'World’s smallest*', 'A whole TV browser', lime)),
-        t(4, 11, 3, 5, number('−60%', 'App size', 'Version 3.0 against 2.3', lime)),
-        t(7, 16, 2, 9, themes(size=26)),
-        t(1, 16, 6, 9, screen('slim-ads.png', 430, 0) + cap('Ad blocker built in', 'EasyList and more lists, or add your own. Allow ads on sites you like.', 24), '', 'dark'),
-        t(7, 1, 3, 5, NOADS), t(10, 1, 3, 5, ic('js', '#c77700', 58, 2) + cap('Userscripts', 'Your own scripts on any site', 19), 'background:linear-gradient(160deg,#fffbe6,#fff0b3)'),
-        t(7, 6, 6, 5, REMOTE.replace('width=112 height=112', 'width=150 height=150', 1) + cap('Made for the remote', 'A pointer or tabbing.<br>Play/Pause switches.', 21)),
-        t(7, 11, 3, 5, number('−90%', 'Ad blocker ready sooner', 'Version 2.2 against 2.1', lime)),
-        t(10, 11, 3, 5, ic('chip', '#1f9d45', 58) + cap('Low-memory mode', 'On by itself on the smallest sticks', 19)),
-        small(9, 16, 'phone', 'Type from phone', '#0a84ff'), small(9, 19, 'gear', 'Site settings', '#5e5ce6'), small(9, 22, 'mask', 'Private', '#bf5af2'),
-        small(11, 16, 'star', 'Bookmarks', '#ff9f0a'), small(11, 19, 'down', 'Downloads', '#1f9d45'), small(11, 22, 'save', 'Backup', '#0a84ff')]
+    a = [t(1, 1, 5, 7, face(104) + '<div style="font-size:80px;font-weight:100;letter-spacing:-3.500px;line-height:1;margin-top:6px">Slim</div><div style="font-size:23px;font-weight:700;letter-spacing:-.6px;line-height:1.15;margin-top:8px">The world’s smallest modern<br>Android TV web browser*</div>' + note('* By app size, among current general-purpose TV browsers<br>we know of, December 2026. ** Where the device offers it').replace('font-size:12.500px', 'font-size:11.500px;text-align:left'), 'background:linear-gradient(160deg,#f4fff7,#d9f7e2);padding-bottom:44px'),
+         t(1, 8, 3, 4, number('120 KB', 'A whole TV browser', '', lime)), t(4, 8, 2, 4, NOADS),
+         t(1, 12, 5, 7, screen('slim-dark.png', 372) + cap('Dark pages', 'One button turns web pages dark. Photos keep their colors.', 23), '', 'dark'),
+         t(1, 19, 5, 6, CHAT + cap('Type from your phone', 'and send pages to the TV', 23), 'background:linear-gradient(160deg,#edf5ff,#d6ecff)'),
+         t(6, 1, 3, 4, REMOTE.replace('width=112 height=112', 'width=104 height=104', 1) + cap('Made for the remote', 'A pointer, or link by link', 18)),
+         t(6, 5, 3, 5, screen('start.png', 206) + cap('Start page', '', 18), '', 'dark'),
+         t(6, 10, 3, 5, screen('slim-ads.png', 206) + cap('Ad blocker built in', '', 18), '', 'dark'),
+         t(6, 15, 3, 5, themes('Light or dark, in any color', 6, 28)),
+         t(6, 20, 3, 5, ic('js', '#c77700', 58, 2) + cap('Userscripts', 'Your own scripts on any site', 19), 'background:linear-gradient(160deg,#fffbe6,#fff0b3)')]
+    B, G, O, V, R = '#0a84ff', '#1f9d45', '#ff9f0a', '#bf5af2', '#ff375f'
+    rest = [('book', 'Reader view', '#5e5ce6'), ('globe', 'Translate pages', B), ('skip', 'Skip video sponsors', R), ('cookie', 'Hide cookie pop-ups', '#c77700'),
+            ('search', 'Find on the page', '#5e5ce6'), ('mic', 'Voice search**', R), ('tabs', 'Tabs', B), ('star', 'Bookmark folders', O),
+            ('mask', 'Private browsing', V), ('down', 'Downloads', G), ('clock', 'History', '#5e5ce6'), ('list', '8 search engines', B),
+            ('id', 'User agents', G), ('gear', 'Settings per site', '#5e5ce6'), ('zoom', 'Zoom', R), ('desk', 'Desktop sites', B),
+            ('blue', 'Fixes blue videos', B), ('chip', 'Low-memory mode', G), ('save', 'Backup', B), ('bell', 'Update notices', O),
+            ('brush', 'Clear data', V), ('arrow', 'Pointer speed', B), ('hold', 'Hold OK to save', R), ('phone', 'Phones and tablets', G)]
+    return a + [small(9 + 2 * (i // 8), 1 + 3 * (i % 8), n, x, c) for i, (n, x, c) in enumerate(rest)]
 
 def chunky():
     hot = 'linear-gradient(120deg,#ff9f0a,#ff375f)'
-    row = lambda n, c, s='ON': f'<div style="display:flex;align-items:center;gap:14px;background:#2a2a2e;border-radius:13px;padding:12px 16px;margin-top:10px;font-size:18px;font-weight:500"><span style="width:30px;height:30px;border-radius:8px;background:{c}"></span>{n}<span style="margin-left:auto;color:#3dff71;font-size:15px;font-weight:600">{s}</span></div>'
+    row = lambda n, c, s='ON': f'<div style="display:flex;align-items:center;gap:14px;background:#2a2a2e;border-radius:13px;padding:12px 16px;margin-top:10px;font-size:18px;font-weight:500"><span style="width:30px;height:30px;border-radius:8px;background:{c}"></span>{n}<span style="margin-left:auto;color:#6fcf87;font-size:15px;font-weight:600">{s}</span></div>'
     return [t(1, 9, 7, 9, '<svg style="position:absolute;inset:0" width="100%" height="100%" viewBox="0 0 600 500" preserveAspectRatio="none"><circle cx="70" cy="30" r="190" fill="#fff" opacity=".16"/><circle cx="560" cy="470" r="230" fill="#fff" opacity=".14"/></svg>' + f'<div class="in">{face(230)}</div><div class="in" style="font-size:112px;font-weight:900;letter-spacing:-6px;line-height:1;margin-top:8px">Chunky</div><div class="in sub" style="font-size:27px;font-weight:700;letter-spacing:-.8px;color:#1d1d1f">Firefox add-ons,<br>made for your TV remote</div>', SKY),
         t(1, 1, 7, 8, f'<div style="width:380px;text-align:left"><div style="display:flex;align-items:center;gap:14px">{puzzle(52, "#ffbd2e", "#e0357a", "pc")}<span style="font-size:27px;font-weight:700;letter-spacing:-.8px">Firefox add-ons</span></div><div style="height:8px"></div>{row("uBlock Origin", "linear-gradient(#ff5a4f,#a3140c)")}{row("Tampermonkey", "linear-gradient(#5c5c66,#222)")}{row("Dark Reader", "linear-gradient(#3b6fd1,#17233f)")}<div class="sub" style="margin-top:14px">Install them from Mozilla\'s own site, with the remote.</div></div>', '', 'dark'),
-        t(1, 18, 4, 4, number('29 fps', 'With the blue fix on', '30 fps video in a page,<br>emulator test', hot).replace('62px', '56px')), t(1, 22, 4, 3, number('2.5×', 'Smoother fix', '3.0 against 2.3,<br>same test', hot).replace('62px', '50px')),
+        t(1, 18, 4, 4, number('29 fps', 'With the blue fix on', '30 fps video in a page,<br>emulator test', hot).replace('62px', '56px')), t(1, 22, 4, 3, ic('key', '#ff6a3d', 60) + cap('Saved<br>passwords', 'Behind your PIN', 19)),
         t(5, 18, 3, 7, f'<div style="display:flex;align-items:center;gap:26px">{NOADS}<div style="text-align:left"><div style="font-size:19px">No ads, and no<br>one-minute stop</div><div class="sub">Built in and on from the start</div></div></div>'),
         t(8, 1, 5, 4, SPLIT.replace('width=74 height=74', 'width=104 height=104', 1) + cap('Fixes blue<br>videos', 'With almost no<br>frames lost', 20)),
         t(8, 5, 5, 4, ic('gear', '#ff6a3d', 84) + cap('Add-on settings', 'Scroll and click them<br>with the remote', 20), 'background:linear-gradient(160deg,#fff7ec,#ffe3cf)'),
-        t(8, 9, 5, 5, screen('start.png', 276, -4) + cap('Start page', 'Your bookmarks as tiles', 19), '', 'dark'),
+        t(8, 9, 5, 5, screen('start-chunky.png', 276) + cap('Start page', 'Your bookmarks as tiles', 19), '', 'dark'),
         t(8, 14, 5, 4, themes('Light or dark,<br>in any color', 4, 34)),
         small(8, 18, 'phone', 'Type from your phone', '#0a84ff', w=4, h=3, size=42), small(8, 22, 'mask', 'Private', '#bf5af2', h=3, size=42),
-        small(11, 18, 'chip', 'Low memory', '#1f9d45', h=2), small(11, 21, 'shield', 'Google sign-in works', '#ff375f', h=2, w=4)]
+        small(11, 18, 'chip', 'Low memory', '#1f9d45', h=2), small(11, 21, 'book', 'Reader view, translation', '#5e5ce6', h=2, w=4)]
 
 def hefty():
     violet = 'background:linear-gradient(150deg,#2b1b66,#170d38);color:#fff'
@@ -157,17 +172,19 @@ def hefty():
         v(10, 18, 3, 7, f'<div style="display:flex;align-items:center;gap:20px">{face(104)}<div style="text-align:left"><div style="font-size:21px">Big sibling of<br>Slim and Chunky</div>{sub("Install it next to them")}</div></div>')]
 
 def draw(item):
-    name, tiles, bg = item
+    name, tiles, bg, rows = item
+    high = 36 + 14 * (rows - 1) + round(rows * (864 - 154) / 12)
+    css = CSS.replace('900px', f'{high}px').replace('repeat(12,', f'repeat({rows},')
     page = os.path.join(HERE, f'.{name}.html')
-    open(page, 'w').write(f'<!doctype html><meta charset=utf-8><style>{CSS}body{{background:{bg}}}</style>{DEFS}<div class=g>{"".join(tiles)}</div>')
+    open(page, 'w').write(f'<!doctype html><meta charset=utf-8><style>{css}body{{background:{bg}}}</style>{DEFS}<div class=g>{"".join(tiles)}</div>')
     d = tempfile.mkdtemp()
     png = os.path.join(d, 'p.png')
     subprocess.run([CHROME, '--headless=new', '--disable-gpu', '--hide-scrollbars', '--allow-file-access-from-files', '--force-device-scale-factor=2',
-                    '--window-size=1600,900', '--virtual-time-budget=1500', f'--user-data-dir={d}/c', f'--screenshot={png}', 'file://' + page], stderr=subprocess.DEVNULL, check=True)
-    Image.open(png).convert('RGB').resize((2400, 1350), Image.LANCZOS).save(os.path.join(OUT, name + '.jpg'), quality=88, optimize=True, subsampling=0)
+                    f'--window-size=1600,{high}', '--virtual-time-budget=1500', f'--user-data-dir={d}/c', f'--screenshot={png}', 'file://' + page], stderr=subprocess.DEVNULL, check=True)
+    Image.open(png).convert('RGB').resize((2400, high * 3 // 2), Image.LANCZOS).save(os.path.join(OUT, name + '.jpg'), quality=88, optimize=True, subsampling=0)
     shutil.rmtree(d, ignore_errors=True)
     os.remove(page)
 
 if __name__ == '__main__':
     with ThreadPoolExecutor(2) as pool:
-        list(pool.map(draw, [('slide-all', everything(), '#fff'), ('slide-slim', slim(), '#fff'), ('slide-chunky', chunky(), '#fff'), ('slide-hefty', hefty(), '#0b0620')]))
+        list(pool.map(draw, [('slide-all', everything(), '#fff', 12), ('slide-slim', slim(), '#fff', 14), ('slide-chunky', chunky(), '#fff', 12), ('slide-hefty', hefty(), '#0b0620', 12)]))

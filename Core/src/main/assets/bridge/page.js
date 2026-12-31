@@ -5,7 +5,7 @@
   var LINKS = 'a[href],button,input:not([type=hidden]),textarea,select,summary,video,audio[controls],' +
     '[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],' +
     '[onclick],[tabindex]:not([tabindex="-1"]),[contenteditable=""],[contenteditable=true]';
-  var current = null, oldOutline = '', oldOffset = '', lastMove = 0, accent = '#3DFF71';
+  var current = null, oldOutline = '', oldOffset = '', lastMove = 0, accent = '#6FCF87';
 
   function view() {
     var v = window.visualViewport;

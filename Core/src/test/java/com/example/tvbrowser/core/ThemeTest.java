@@ -19,6 +19,8 @@ public class ThemeTest {
     @Test public void goodAccentsAreLeftAlone() {
         assertEquals(Theme.DEFAULT_ACCENT, Theme.readable(Theme.DEFAULT_ACCENT, 0xFF141414, 4.5));
         assertEquals("Monkey green", Theme.nameOf(Theme.DEFAULT_ACCENT));
+        assertEquals(Theme.DEFAULT_ACCENT, Theme.current(0xFF3DFF71));
+        assertEquals(0xFF4C8DFF, Theme.current(0xFF4C8DFF));
         assertEquals("#123456", Theme.nameOf(0xFF123456));
         assertEquals(Theme.NAMES.length, Theme.ACCENTS.length);
     }

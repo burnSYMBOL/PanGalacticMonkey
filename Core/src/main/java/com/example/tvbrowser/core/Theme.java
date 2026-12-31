@@ -4,7 +4,10 @@ import java.util.Locale;
 
 /** The colour arithmetic behind themes: whatever accent is picked, text on it and in it stays readable. */
 public final class Theme {
-    public static final int DEFAULT_ACCENT = 0xFF3DFF71;
+    public static final int DEFAULT_ACCENT = 0xFF6FCF87;
+
+    /** The default until 3.2.0, which was very bright. Whoever still has it gets the softer one. */
+    static int current(int accent) { return accent == 0xFF3DFF71 ? DEFAULT_ACCENT : accent; }
 
     static final String[] NAMES = {"Monkey green", "Blue", "Sky", "Teal", "Purple", "Pink", "Red", "Orange", "Yellow", "White"};
     static final int[] ACCENTS = {DEFAULT_ACCENT, 0xFF4C8DFF, 0xFF5AC8FA, 0xFF2DD4BF, 0xFFB07CFF, 0xFFFF6FB5, 0xFFFF5C5C,

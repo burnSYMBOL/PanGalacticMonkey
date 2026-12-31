@@ -25,7 +25,7 @@
       box = document.createElement('div');
       box.popover = 'manual';
       box.style.cssText = 'all:initial;position:fixed;inset:16px auto auto 16px;padding:6px 10px;border:0;margin:0;'
-          + 'background:#000;color:#3DFF71;font:16px monospace;pointer-events:none';
+          + 'background:#000;color:#6FCF87;font:16px monospace;pointer-events:none';
       (document.body || document.documentElement).appendChild(box);
       box.showPopover();
     }

@@ -1444,7 +1444,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             store.saveSettings();
         }
         int color = Theme.readable(Ui.accent, 0xFF1F1147, 4.5);
-        String page = Http.asset(this, "phone/index.html").replace("#3dff71", Theme.code(color))
+        String page = Http.asset(this, "phone/index.html").replace("#6fcf87", Theme.code(color))
                 .replace("#08210f", Theme.code(Theme.inkOn(color)));
         phone = new Phone(page, store.phoneCode, new FromPhone());
         if (!phone.start()) phone = null;

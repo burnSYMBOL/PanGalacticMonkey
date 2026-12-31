@@ -12,7 +12,7 @@
 
 # 🐒 The world's smallest modern Android TV web browser\*
 
-**Slim is 120 KB. It blocks ads, on YouTube too, and works with just your remote.**
+**Slim is 120 KB. It blocks ads, on YouTube too, turns web pages dark, and works with just your remote.**
 
 ### 🏋️ The world's first TV browser with Chrome extensions\*\*
 
@@ -38,7 +38,6 @@
 | **Firefox add-ons on TV** | Chunky: installs them from addons.mozilla.org |
 | **Ad blocking** | All three editions, on YouTube too |
 | **Price** | Free, open source, no account, no data collected by the app |
-| **Latest version** | 3.3.0 for Slim, Chunky and Hefty |
 
 <img src="docs/art/slide-all.jpg" width="100%" alt="PanGalactic Monkey: world's smallest modern TV browser (Slim, 120 KB), first TV browser with Chrome extensions (Hefty), as far as we know, and Firefox add-ons (Chunky)"/>
 
@@ -62,7 +61,7 @@
 
 ✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no &nbsp; ❔ not tried yet
 
-| | 🐒 **Slim 3.3** | 🦍 **Chunky 3.3** | 🏋️ **Hefty 3.3** |
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
 |:--|:--|:--|:--|
 | **BASICS** | | | |
 | Web engine | Android WebView, kept up to date by the device | Firefox (GeckoView 162) | Chromium 159 |
@@ -128,173 +127,52 @@
 
 **Use F-Droid?** [Add our catalog](https://burnsymbol.github.io/PanGalacticMonkey/) once, and it installs and updates all of them.
 
-**As far as we know, it is the only browser that comes in all three.**
+**As far as we know, it is the only browser that comes in all three.** What changed lately is on the [releases page](https://github.com/burnSYMBOL/PanGalacticMonkey/releases).
 
 <div align="center"><img src="docs/art/demo.gif" width="80%" alt="The start page, a tile and a web page, all controlled with a TV remote"/></div>
 
-## 🚀 New in 3.3.0
-
-<img src="docs/art/release-3.3.0.svg" width="100%" alt="PanGalactic Monkey 3.3.0: Slim gets a reader view, sponsor skipping and cookie pop-up hiding, Chunky needs 17% less memory and gets suggested add-ons, Hefty gets passwords, a start page and a smaller download, and one backup file works in all three"/>
-
-**Slim: more in it, and hardly bigger**
-- **Dark pages:** the half-filled circle in the toolbar turns web pages dark and back. Photos keep their colors, and sites with their own dark design use that. Grown from a userscript by burnSYMBOL. Off until you turn it on  
-- **Reader view:** only the article, in large text  
-- **Skip sponsors on YouTube**, with the times that people share at [SponsorBlock](https://sponsor.ajay.app). Off until you turn it on  
-- **Hide cookie pop-ups:** Menu → **Ad blocker** → **+ Cookie pop-ups**. Off until you turn it on  
-- **Ads blocked on more sites:** sites with a service worker, a background helper many big sites use, could slip ads past the blocker. Not anymore  
-- **A crash fixed:** some menu entries closed Slim when a tab showed the start page and its web page had been given up to save memory  
-- **More userscripts work:** Slim now has the functions they asked for most and didn't find, such as `@resource` files. If one of yours didn't run right, install it again  
-- **120 KB**, with all of that  
-
-**A cleaner toolbar in Slim and Chunky:** rounder, with plain icons in place of gray boxes, and the number of tabs in a small frame.
-
-**Chunky: leaner and faster**
-- **17% less memory:** 320 MB instead of 384 MB with a page and an add-on, and pages appear about 15% sooner after the start  
-- **Smaller download:** 86 to 88 MB instead of 91 to 94 MB  
-- **Tabs come back where you left them:** in low-memory mode, a tab forgot how far you had scrolled if you switched soon after  
-- **Scrolling takes about 15% less work**, and the connection to your first page opens while the engine is still starting  
-- **Repairs itself:** if the very first start was cut short, highlight mode and YouTube ad blocking could stay broken. Now the next start puts that right  
-- **[What is inside](docs/INSIDE.md):** we read every line of Slim and Chunky and measured every process. This is what each part does  
-- **Suggested add-ons:** uBlock Origin, Dark Reader, Tampermonkey and two more, one press each  
-- **Low-power mode:** when memory runs out, it drops extras by itself, so Android has less reason to close it. It makes videos lighter and pauses Dark Reader until the next start  
-- **Translate on this device** as well, so nothing is sent. Off until you turn it on. Only on 64-bit phones, tablets and TV boxes, not on Fire TV  
-- **Reader view fixed:** links were dark blue on black in the dark theme, and text was too pale with Dark Reader on  
-
-**Hefty: its first big update, now with the same version as Slim and Chunky**
-- **Hefty Monkey**, a new page in Settings → Media, brings what Slim and Chunky have:  
-  - Saved passwords, encrypted behind a PIN, with import from other apps. Off until you turn them on  
-  - A start page with your bookmark tiles. Off until you turn it on  
-  - YouTube ad blocking next to uBlock Origin, and sponsor skipping. Skipping is off until you turn it on  
-  - Any of our highlight colors  
-- **Smoother video** and **Fix blue videos**, both off until you turn them on  
-- **Pointer speed:** slow, normal or fast  
-- **Bookmarks** from the file of any common browser  
-- **Smaller download:** 139 MB instead of 176 MB for Fire TV, and 157 MB instead of 304 MB for 64-bit  
-
-**Slim and Chunky**
-- **Translate with Google:** one press shows the page in your language, on every Fire TV too. Google gets the page's address, and only when you press it. Pages behind a sign-in don't work this way  
-- **One backup file:** bookmarks and settings move between Slim, Chunky and Hefty in any direction. Userscripts and your list of add-ons move between Slim and Chunky. Passwords never do  
-- **One version number:** Slim, Chunky and Hefty now come out together, with the same version  
-- **[Which one is right for my device?](https://burnsymbol.github.io/PanGalacticMonkey/choose.html)** A page that tells you what runs on your Fire TV, TV or phone  
-
-<details>
-<summary><b>New in 3.2.0: find on a page, reader view and sponsor skipping in Chunky, voice search</b></summary>
-<br>
-
-<img src="docs/art/release-3.2.0.svg" width="100%" alt="PanGalactic Monkey 3.2.0: find on a page, reader view and sponsor skipping in Chunky, voice search, closed tabs come back"/>
-
-**Slim and Chunky**
-- **Find on this page**, and **reopen a closed tab**  
-- **Keep your tabs** for the next start, on TV too if you like  
-- **Say it…** in the address panel searches by voice, on devices with a speech service  
-- **On phones and tablets:** address bar at the bottom if you like, swipe over it to change tabs, pull down to reload, share pages and links  
-- **YouTube videos inside other websites:** if one stops loading, one press on **Keep watching on YouTube** goes on at the same second  
-
-**Chunky**
-- **Reader view:** only the article, in large text  
-- **Skip sponsors on YouTube**, with the times that people share at [SponsorBlock](https://sponsor.ajay.app). Off until you turn it on  
-- **Small window:** Home shrinks a full-screen video instead of stopping it. Off until you turn it on  
-- **Addresses** for checkouts, encrypted and filled in after your PIN. Never card numbers  
-
-**Slim is still the smallest we know of:** 120 KB with all of that except Chunky's part.
-
-</details>
-
-<details>
-<summary><b>New in 3.1.0: phones and tablets, passwords, bookmark import</b></summary>
-<br>
-
-<img src="docs/art/release-3.1.0.svg" width="100%" alt="PanGalactic Monkey 3.1.0: touch versions for phones and tablets, saved passwords with a PIN in Chunky, bookmark import from every common browser"/>
-
-- **Phones and tablets:** touch versions of Slim and Chunky. The bar and menus fit any screen, upright or sideways  
-- **Passwords in Chunky:** encrypted, filled in after your PIN, with an own PIN for single sites if you like. Off until you turn them on  
-- **Bring your passwords:** import from Bitwarden, Apple Passwords, 1Password, LastPass, Dashlane, NordPass, Proton Pass and KeePass  
-- **Bring your bookmarks:** from the usual bookmarks file or a plain list, folders included. Export them too  
-- **Mouse wheel fixed**, and a switch that keeps the address bar on screen  
-- **Slim stayed tiny:** 116 KB with all of this except passwords
-
-</details>
-
-<details>
-<summary><b>New in 3.0.0: Slim 60% smaller, smooth blue video fix, Hefty</b></summary>
-<br>
-
-<img src="docs/art/release-3.0.0.svg" width="100%" alt="PanGalactic Monkey 3.0.0: Slim is 113 KB, 60% smaller. Chunky's blue video fix is 2.5 times smoother. Hefty brings Chrome extensions to TV"/>
-
-- **Slim got 60% smaller:** 113 KB, down from 280 KB, with every feature kept  
-- **Chunky fixes blue videos with almost no frames lost:** 29 pictures a second instead of 11 for a 30 fps video in a page  
-- **Chunky needs less memory:** about 49 MB less on Wikipedia and 38 MB less on YouTube  
-- **Hefty is here:** Chrome extensions on your TV, [ready to download](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)
-
-<sub>Measured on an Android TV emulator on a Mac. A real Fire TV will give different numbers.</sub>
-
-</details>
-
-<details>
-<summary><b>New in 2.3.0: smoother video and themes</b></summary>
-<br>
-
-- **Smoother video in Chunky:** the blue video fix is now off until you turn it on, because it costs frames. When on, it is lighter and never searches the page. Chunky also skips 4K, 60 fps and AV1, and starts in low-memory mode. For 4K or 60 fps, turn off Menu → **Smoother videos**
-- **Match TV to video and Frame counter in Chunky:** two new switches in the menu, both off at first  
-- **Themes:** a light or dark address bar and menus, and any highlight color you like. Menu → **Theme…**
-
-</details>
-
-<details>
-<summary><b>New in 2.2.0: true video colors, YouTube past one minute, typing from your phone</b></summary>
-<br>
-
-<img src="docs/art/new-2.2.0.svg" width="100%" alt="Fix blue videos, YouTube past one minute in Chunky, ad blocker ready 90% sooner in Slim, type from your phone, settings for each site, low-memory mode, update notices"/>
-
-- **Blue videos** on some Fire TV sticks get their true colors back  
-- **YouTube in Chunky** no longer stops after one minute  
-- **Type from your phone**, and send pages to the TV  
-- **Settings for each site**, clear browsing data, update notices and low-memory mode  
-- **Slim's ad blocker** is ready about 90% sooner after the app opens
-
-</details>
-
-<details>
-<summary><b>New in 2.1.0: YouTube without ads, Google sign-in</b></summary>
-<br>
-
-<img src="docs/art/youtube-2.1.0.svg" width="100%" alt="Wait before the first YouTube video: about 21 seconds with ads, about 2 seconds in 2.1.0"/>
-
-- **YouTube without ads**, built into Slim and Chunky and on by default  
-- **Google and YouTube sign-in** no longer stops at "This browser or app may not be secure"
-
-</details>
-
-<details>
-<summary><b>New in 2.0.0: rewritten from scratch, with measurements</b></summary>
-<br>
-
-<img src="docs/art/features.svg" width="100%" alt="Start page, user agent switcher, search engines, bookmark folders, backup and restore, extension settings"/>
-
-Both editions were rewritten from scratch.
-
-<img src="docs/art/numbers.svg" width="100%" alt="2.0.0 compared with 1.4.3"/>
-
-| Lower is better | Slim 1.4.3 | Slim 2.0.0 | Change | Chunky 1.4.3 | Chunky 2.0.0 | Change |
-|:--|--:|--:|--:|--:|--:|--:|
-| Start time | 1.11 s | 0.56 s | **−50%** | 1.11 s | 0.43 s | **−61%** |
-| Memory | 162 MB | 132 MB | **−19%** | 530 MB | 345 MB | **−35%** |
-| Processor time, 4 s of scrolling | 3,090 ms | 2,115 ms | **−32%** | 5,605 ms | 4,325 ms | **−23%** |
-| Download size | 3.9 MB | 0.2 MB | **−94%** | 103 MB | 94 MB | **−8%** |
-
-<sub>Middle values of repeated runs on an Android TV emulator on a Mac, counting every process of the app. Chunky size is the ARM64 download. A real Fire TV will give different numbers.</sub>
-
-</details>
-
 ## 🐒 Slim
 
-**The world's smallest modern Android TV web browser\*: a whole TV browser in 120 KB**: ad blocker, YouTube without ads, userscripts, tabs, themes, downloads and typing from your phone.
+**The world's smallest modern Android TV web browser\*: a whole TV browser in 120 KB.** It runs on almost any Fire TV or Android TV, and there is a touch version for phones and tablets.
 
-<img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 120 KB Android TV and Fire TV browser with ad blocker, userscripts and YouTube without ads"/>
+<img src="docs/art/slide-slim.jpg" width="100%" alt="PanGalactic Monkey Slim: 120 KB Android TV and Fire TV browser with ad blocker, dark pages, typing from your phone, userscripts, reader view, translation and YouTube without ads"/>
+
+| Slim can | |
+|:--|:--|
+| 🛡️ **Block ads** | On websites and on YouTube, from the first start. Add your own filter lists, or allow ads on sites you like |
+| 🌗 **Turn pages dark** | One button in the toolbar. Photos keep their colors |
+| 📱 **Type from your phone** | Scan a code, type on your phone, and it appears on the TV. Send web pages to the TV too |
+| 📜 **Run userscripts** | Open a script's link and install it, no extra app needed |
+| 📖 **Show only the article** | Reader view, in large text |
+| 🌍 **Translate pages** | Through Google, one press in the menu |
+| ⏭️ **Skip sponsors on YouTube** | With times shared by people at [SponsorBlock](https://sponsor.ajay.app) |
+| 🍪 **Hide cookie pop-ups** | One more list in the ad blocker |
+| 🗂️ **Keep tabs** | Reopen closed ones, and have them back next time |
+| 🔎 **Find and search** | Find words on a page, eight search engines or your own, and voice search where the device has it |
+| 🔖 **Remember your sites** | A start page with tiles and folders, your own tile pictures, and bookmark import from any common browser |
+| 🕵️ **Browse privately** | No history and no cookies kept |
+| ⬇️ **Download and save** | Files, pictures and videos. Hold OK on them |
+| 🎯 **Fit each site** | Zoom, user agent, desktop view and JavaScript, for one site or for all |
+| 🎨 **Look the way you like** | Light or dark menus, in any color |
+| 💾 **Move with you** | One backup file works in Slim, Chunky and Hefty |
+| 💙 **Fix blue videos** | For Fire TV sticks that show faces in blue |
+| 🪶 **Save memory** | Low-memory mode keeps only the page you look at loaded |
+
+<sub>Sponsor skipping, cookie pop-ups, dark pages, phone typing, the blue video fix and low-memory mode are off until you turn them on.</sub>
+
+## ⚡ Fast on small devices
+
+- **Slim downloads in a moment:** 120 KB is smaller than most photos  
+- **Its ad blocker is ready in a few hundredths of a second** with about 58,000 rules, once it has them. It then checks about 50 requests in a thousandth of a second  
+- **Slim rests when you do:** no processor time worth measuring while a page is just open  
+- **YouTube videos start right away**, with no blank wait where the ad would be  
+- **Chunky shows a page about 1.2 seconds** after you open it, and needs about 320 MB of memory with a page and an add-on  
+
+<sub>Measured on an Android TV emulator on a Mac. A real Fire TV will give different numbers. [How we measured, and what is inside](docs/INSIDE.md)</sub>
 
 ## 🦍 Chunky
 
-**Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
+**Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. It suggests five good ones, one press each. It also saves passwords behind a PIN, keeps videos in a small window, and does nearly everything Slim does. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
 
 <img src="docs/art/slide-chunky.jpg" width="100%" alt="Chunky, a TV browser with Firefox add-ons: uBlock Origin, YouTube without ads, blue video fix"/>
 
@@ -336,6 +214,14 @@ Both editions were rewritten from scratch.
 - Light or dark address bar, menus and start page  
 - Ten highlight colors, or mix your own with Left and Right, or type a color code  
 - The highlight always stays easy to see, whatever color you pick  
+
+**🌗 Dark Pages (Slim)**
+
+- The half-filled circle in the toolbar turns web pages dark and back. On phones it is at the top of the menu  
+- Photos keep their colors, and sites with their own dark design use that  
+- Off until you turn it on, and remembered for next time  
+- Grown from a userscript by burnSYMBOL  
+- In Chunky, the Dark Reader add-on does this  
 
 **🖱️ Dual Navigation Modes**
 
@@ -475,7 +361,6 @@ Both editions were rewritten from scratch.
 - JavaScript ON/OFF switch with persistent storage  
 - Loads JS preference before first tab opens  
 - Tabs dynamically respect JS state  
-- New menu item: **JavaScript: ON/OFF**  
 
 **🖥️ Request Desktop Site**
 
@@ -487,13 +372,14 @@ Both editions were rewritten from scratch.
 
 - Built into both editions and on by default  
 - Videos start right away, with no blank wait where the ad would be  
+- A YouTube video inside another website that stops loading goes on at the same second with **Keep watching on YouTube**  
 
 **🛡️ Ad-Block Support (Slim Only)**
 
 - Enabled by default  
 - Uses **EasyList**  
 - Supports custom filter lists  
-- Multiple presets including “annoyances”  
+- Multiple presets including “annoyances” and **cookie pop-ups**  
 - Long-press hyperlinks to copy filterlist URLs or `.txt` list URLs  
 
 **✔️ Whitelist Support (Slim Only)**
@@ -528,7 +414,7 @@ Both editions were rewritten from scratch.
 </details>
 
 <details>
-<summary><b>Moving from 1.x, and building it yourself</b></summary>
+<summary><b>Building it yourself</b></summary>
 <br>
 
 Slim and Chunky share one code base:
@@ -540,7 +426,7 @@ Slim and Chunky share one code base:
 | `Chunky` | GeckoView pages, Firefox extensions |
 | `Hefty` | Patches and build scripts for the Chromium edition, separate from the shared code |
 
-Version 2.0 has new app IDs: it installs next to 1.x instead of replacing it, and Slim and Chunky can both be installed. Bookmarks from 1.x don't carry over.
+Slim, Chunky and Hefty can all be installed next to each other.
 
 Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:assembleRelease`. That makes the TV and the touch versions. A job on GitHub looks for new Firefox and Chromium engines every day and builds with them for testing
 
@@ -561,7 +447,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 ## ❓ Questions
 
 ### What is the smallest web browser for Android TV and Fire TV?
-As far as we know, PanGalactic Monkey Slim. Its APK is 120 KB (0.12 MB), checked in December 2026. Versions 1.x were about 3 MB, so some older pages still give that size.
+As far as we know, PanGalactic Monkey Slim. Its APK is 120 KB (0.12 MB), checked in December 2026. It still has an ad blocker, dark pages, userscripts, tabs, downloads, a reader view, translation and typing from your phone.
 
 ### Which TV browser supports Chrome extensions?
 PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).

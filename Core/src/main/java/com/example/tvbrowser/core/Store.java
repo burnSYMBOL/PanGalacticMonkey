@@ -107,7 +107,7 @@ public final class Store {
         keepBar = prefs.getBoolean("keep_bar", Kind.TOUCH);
         zoom = prefs.getFloat("zoom", 1f);
         light = prefs.getBoolean("light", false);
-        accent = prefs.getInt("accent", Theme.DEFAULT_ACCENT);
+        accent = Theme.current(prefs.getInt("accent", Theme.DEFAULT_ACCENT));
         search = prefs.getString("search", SearchEngines.DEFAULT);
         agent = prefs.getString("agent", Kind.TOUCH ? UserAgents.OWN : UserAgents.SILK);
         customAgent = prefs.getString("custom_agent", "");
@@ -346,7 +346,7 @@ public final class Store {
         zoom = clamp((float) o.optDouble("zoom", zoom), 0.5f, 3f);
         light = o.optBoolean("light", light);
         Integer color = Theme.parse(o.optString("accent"));
-        if (color != null) accent = color;
+        if (color != null) accent = Theme.current(color);
         if (o.optBoolean("keep_tabs", keepTabs()) != keepTabs()) keepTabs(!keepTabs());
         setSkipSponsors(o.optBoolean("skip_sponsors", skipSponsors()));
         setDarkPages(o.optBoolean("dark_pages", darkPages()));
