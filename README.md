@@ -59,7 +59,7 @@
 <summary><b>📊 Everything compared: which edition can do what</b></summary>
 <br>
 
-✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no &nbsp; ❔ not tried yet
+✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
 |:--|:--|:--|:--|
@@ -72,15 +72,15 @@
 | **ADS AND EXTENSIONS** | | | |
 | Ad blocker | ✅ Built in, with your own lists | 🧩 uBlock Origin, a Firefox add-on | ✅ uBlock Origin included |
 | YouTube without ads | ✅ Built in | ✅ Built in | ✅ Built in, and through uBlock Origin |
-| Hide cookie pop-ups | ✅ Off at first | 🧩 Suggested add-on | 🧩 With uBlock Origin's lists, not tried yet |
+| Hide cookie pop-ups | ✅ Off at first | 🧩 Suggested add-on | ✅ Off at first, in uBlock Origin |
 | Extensions | ❌ | ✅ **Firefox add-ons**, five suggested ones | ✅ **Chrome extensions** |
-| Userscripts | ✅ Built in | 🧩 With Tampermonkey | 🧩 With an extension, not tried yet |
+| Userscripts | ✅ Built in | 🧩 With Tampermonkey | 🧩 With Tampermonkey |
 | Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | ✅ Off at first |
 | **VIDEO** | | | |
 | Fix blue videos on Fire TV | ✅ Costs smoothness | ✅ Hardly any cost | ✅ Off at first |
 | Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ✅ On for TVs |
 | Match the TV's refresh rate to the video | ❌ | ✅ On TV, off at first | ❌ |
-| Small window while you use other apps | ❌ | ✅ Off at first, where Android allows it | ❔ Not tried yet |
+| Small window while you use other apps | ❌ | ✅ Off at first, where Android allows it | ✅ A button in the full-screen player |
 | Go on with a stopped YouTube video from another site | ✅ | ✅ | ✅ |
 | **READING AND TABS** | | | |
 | Find on the page | ✅ | ✅ | ✅ |
@@ -93,20 +93,20 @@
 | **PASSWORDS AND FORMS** | | | |
 | Saved passwords | ❌ | ✅ Encrypted, with a PIN, off at first | ✅ Encrypted, with a PIN, off at first |
 | Import passwords from other apps | ❌ | ✅ 11 apps and browsers | ✅ The same ones, where the device has a file app |
-| Fill in addresses | ❌ | ✅ With the PIN | ❔ Not tried yet |
+| Fill in addresses | ❌ | ✅ With the PIN | ✅ Without a PIN, on at first |
 | **REMOTE AND TYPING** | | | |
 | Pointer and link-by-link control | ✅ | ✅ | ✅ On devices that report themselves as a TV |
 | Type from your phone, send pages to the TV | ✅ | ✅ | ❌ |
-| Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ❔ Not tried yet |
+| Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ❌ |
 | Pointer speed | ✅ | ✅ | ✅ |
 | **ON PHONES AND TABLETS** | | | |
 | Address bar at the bottom | ✅ | ✅ | ✅ |
-| Swipe over the bar to change tabs | ✅ | ✅ | ❔ Not tried yet |
-| Pull down to reload | ✅ | ✅ | ❔ Not tried yet |
+| Swipe over the bar to change tabs | ✅ | ✅ | ✅ |
+| Pull down to reload | ✅ | ✅ | ✅ |
 | Share pages and links | ✅ | ✅ | ✅ |
 | **MAKE IT YOURS** | | | |
 | Light and dark | ✅ | ✅ | ✅ |
-| Dark web pages | ✅ Built in, one button | 🧩 With Dark Reader | 🧩 With an extension, not tried yet |
+| Dark web pages | ✅ Built in, one button | 🧩 With Dark Reader | 🧩 With Dark Reader |
 | Highlight color | ✅ Any color | ✅ Any color | ✅ A set of colors |
 | User agent switcher | ✅ 6 to pick from, or your own | ✅ 6 to pick from, or your own | ✔️ Desktop or phone site |
 | Settings for single sites | ✅ | ✅ | ✅ |
