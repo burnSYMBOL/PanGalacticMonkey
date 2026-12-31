@@ -1,0 +1,47 @@
+name: 32-bit test
+
+# Opens the released ARM32 files, the ones for Fire TV, on Android 11, which Fire OS 8 is made from. Once on a TV with
+# remote buttons and once on a phone. The emulator translates the ARM code, so it shows whether things work, not how fast.
+# The pictures and logs are kept with the run for two weeks.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to test
+        default: V3.3.0
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.on }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: tv, image: 'system-images;android-30;google-tv;x86' }
+          - { on: phone, image: 'system-images;android-30;google_apis;x86_64' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Let the emulator use the processor directly
+        run: sudo chmod 666 /dev/kvm
+      - name: Get the files and Android
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          IMAGE: ${{ matrix.image }}
+        run: |
+          mkdir apk out
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D apk -p 'ARM32-*.apk' -p 'Mobile-ARM32-*.apk' &
+          M=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)
+          (yes || true) | "$M/sdkmanager" "$IMAGE" emulator platform-tools > /dev/null
+          echo no | "$M/avdmanager" create avd -n t -k "$IMAGE" --force
+          wait; ls -l apk
+      - name: Test
+        run: bash .github/arm32-test.sh ${{ matrix.on }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'arm32-${{ matrix.on }}', path: out, retention-days: 14 }
