@@ -29,6 +29,7 @@ import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoSessionSettings;
+import org.mozilla.geckoview.GeckoWebExecutor;
 import org.mozilla.geckoview.MediaSession;
 import org.mozilla.geckoview.SessionFinder;
 import org.mozilla.geckoview.TranslationsController;
@@ -62,6 +63,7 @@ final class GeckoTab extends Tab {
 
     private GeckoSession.SessionState state;
     private boolean started;    // false while Gecko itself is about to open this tab
+    private boolean loading; // the page isn't there yet
     private boolean visible, back, forward, fullscreen, playing, closed;
     private int scrollY;
     private long crashedAt;
@@ -106,21 +108,22 @@ final class GeckoTab extends Tab {
                 translated = now.requestedTranslationPair != null && now.error == null;
             }
         });
-        session.setHistoryDelegate(new GeckoSession.HistoryDelegate() {
-            @Override public void onHistoryStateChange(GeckoSession s, HistoryList now) { history = now; }
-        });
-        session.setScrollDelegate(new GeckoSession.ScrollDelegate() {
+        // No HistoryDelegate: with one, Gecko asks this app about every link on every page. The state has the same list.
+        // From Gecko's drawing process. The other delegate has the page itself tell, for every frame of scrolling.
+        session.setCompositorScrollDelegate(new GeckoSession.CompositorScrollDelegate() {
             @Override
-            public void onScrollChanged(GeckoSession s, int x, int y) {
-                int by = y - scrollY;
+            public void onScrollChanged(GeckoSession s, GeckoSession.ScrollPositionUpdate now) {
+                int y = Math.round(now.scrollY), by = y - scrollY;
                 scrollY = y;
-                host.onScrolled(GeckoTab.this, by);
+                if (by != 0) host.onScrolled(GeckoTab.this, by);
             }
         });
-        Engine.whenReady(() -> {
+        Runnable hear = () -> {
             hear(Engine.BRIDGE, new Bridge());
             listen();
-        });
+        };
+        Engine.whenReady(hear);
+        Engine.ifLate(hear);
         chunky.tabCreated(this);
     }
 
@@ -146,6 +149,7 @@ final class GeckoTab extends Tab {
         url = address;
         // Starts the processes for the page while the helpers are still loading. Only the page itself waits.
         useSettingsFor(address);
+        connect(address);
         open();
         Engine.whenReady(() -> {
             if (closed || !address.equals(url)) return;
@@ -153,6 +157,11 @@ final class GeckoTab extends Tab {
             open();
             session.loadUri(address);
         });
+    }
+
+    /** At the start of the app, the way to the site opens while the page still waits. Nothing is asked for yet. */
+    private void connect(String address) {
+        if (!Engine.isReady() && !isPrivate && address.startsWith("http")) new GeckoWebExecutor(runtime).speculativeConnect(address);
     }
 
     /** Gets ready for an extension's pop-up, which Gecko only loads into a tab that is open. */
@@ -165,6 +174,7 @@ final class GeckoTab extends Tab {
     boolean isPopup() { return isPopup; }
 
     private void open() {
+        close(); // it was given up a moment ago
         if (!session.isOpen()) {
             session.open(runtime);
             if (visible) attach();
@@ -189,11 +199,11 @@ final class GeckoTab extends Tab {
 
     /** Gecko asks nobody before going back, so the next page's own settings are put in place here. */
     private void step(int by) {
-        int to = history == null ? -1 : history.getCurrentIndex() + by;
+        GeckoSession.SessionState history = state;
+        int to = history == null || history.isEmpty() ? -1 : history.getCurrentIndex() + by;
         if (to >= 0 && to < history.size()) useSettingsFor(history.get(to).getUri());
     }
 
-    private GeckoSession.HistoryDelegate.HistoryList history;
     @Override public boolean canScrollUp() { return scrollY > 0; }
 
     @Override
@@ -255,14 +265,26 @@ final class GeckoTab extends Tab {
         if (session.isOpen()) session.close();
     }
 
-    @Override public boolean isDiscarded() { return started && !session.isOpen(); }
+    @Override public boolean isDiscarded() { return started && (closing || !session.isOpen()); }
 
     @Override
     public void discard() {
-        if (isPopup || !started) return;
+        if (isPopup || !started || !session.isOpen()) return;
         dropPort();
         detach();
-        session.close();
+        // hide() had Gecko send how far the page was scrolled. That takes a moment to arrive.
+        closing = true;
+        handler.postDelayed(close, 500);
+    }
+
+    private boolean closing;
+    private final Runnable close = this::close;
+
+    private void close() {
+        if (!closing) return;
+        closing = false;
+        handler.removeCallbacks(close);
+        if (session.isOpen()) session.close();
     }
 
     @Override
@@ -388,7 +410,8 @@ final class GeckoTab extends Tab {
             };
         }
         if (port == null) {
-            result.on(null);
+            // Until a new tab's first page is there, nobody can answer. That's no reason to give up on it.
+            result.on(loading ? "" : null);
             return;
         }
         try {
@@ -552,6 +575,7 @@ final class GeckoTab extends Tab {
         @Override
         public void onPageStart(GeckoSession s, String address) {
             scrollY = 0;
+            loading = true;
             language = null;
             translated = false;
             host.onProgress(GeckoTab.this, 5);
@@ -563,6 +587,7 @@ final class GeckoTab extends Tab {
         @Override
         public void onPageStop(GeckoSession s, boolean success) {
             host.onProgress(GeckoTab.this, 100);
+            loading = false;
             if (success) host.onPageDone(GeckoTab.this);
         }
 

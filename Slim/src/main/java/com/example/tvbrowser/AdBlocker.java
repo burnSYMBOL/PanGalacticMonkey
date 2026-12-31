@@ -2,9 +2,12 @@ package com.example.tvbrowser;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.webkit.ServiceWorkerClient;
+import android.webkit.ServiceWorkerController;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebView;
@@ -85,7 +88,10 @@ final class AdBlocker {
             } finally {
                 loaded.countDown();
             }
-            Http.IO.execute(() -> refresh(urls, mine));
+            // Not while the first page loads, unless a list isn't there at all.
+            boolean all = true;
+            for (String url : urls) all &= fileFor(url).exists();
+            ui.postDelayed(() -> Http.IO.execute(() -> refresh(urls, mine)), all ? 60_000 : 0);
         }, "monkey-filters").start();
     }
 
@@ -227,11 +233,15 @@ final class AdBlocker {
         File part = new File(to.getPath() + ".part");
         try {
             HttpURLConnection c = Http.open(url);
-            if (c.getResponseCode() != 200) return false;
-            // Straight to the disk: some lists have several MB.
-            try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
-                byte[] some = new byte[16384];
-                for (int n; (n = in.read(some)) > 0; ) out.write(some, 0, n);
+            try {
+                if (c.getResponseCode() != 200) return false;
+                // Straight to the disk: some lists have several MB.
+                try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
+                    byte[] some = new byte[16384];
+                    for (int n; (n = in.read(some)) > 0; ) out.write(some, 0, n);
+                }
+            } finally {
+                c.disconnect();
             }
             return part.renameTo(to);
         } catch (Exception e) {
@@ -299,6 +309,21 @@ final class AdBlocker {
     }
 
     private volatile String popups;
+
+    private boolean watching;
+
+    /** Many sites let a service worker of theirs fetch everything. No page hears of those requests, so they are asked about here. */
+    void watchWorkers() {
+        if (watching || Build.VERSION.SDK_INT < 24) return;
+        watching = true;
+        ServiceWorkerController.getInstance().setServiceWorkerClient(new ServiceWorkerClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebResourceRequest r) {
+                String page = r.getRequestHeaders().get("Referer");
+                return page == null ? null : check(r, Urls.host(page));
+            }
+        });
+    }
 
     /** Null lets the request through. Called on network threads, for every single request. */
     WebResourceResponse check(WebResourceRequest r, String pageHost) {

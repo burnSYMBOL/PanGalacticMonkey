@@ -85,6 +85,11 @@ Nothing else runs on its own, and nothing runs while the browser is closed.
 | Tile pictures and the start page are given back when memory runs low | Up to 24 MB |
 | Slim writes ad filter lists straight to the disk. Before, a list was in memory several times over first | Several MB less for a moment, each time EasyList is refreshed |
 | Buttons and the start page are only drawn again when something changed | Less work while pages load |
+| Chunky hears about scrolling from the engine's drawing process. Before, the page itself had to report every step | 13% less processor time in the app and 23% less in the page while scrolling |
+| Chunky connects to the first website while its helpers are still loading | The page appears about 0.1 s sooner, with a site that takes 0.15 s to connect |
+| Links opened in the background no longer pile up in memory | At most 4 pages stay loaded, or 2 where memory is short |
+| What a backup held for another edition is kept in a file of its own | Not read at every start, and not written again with every setting |
+| If Android keeps closing an add-on's process, it is started again after a pause | No endless loop just when memory is short |
 
 | Chunky, ARM64 | Before | Now | |
 | --- | --: | --: | --: |
@@ -92,7 +97,21 @@ Nothing else runs on its own, and nothing runs while the browser is closed.
 | Download | 94.1 MB | 88.2 MB | **−6%** |
 | From pressing the icon to the page, against 3.2.0 | 1.36 s | 1.15 s | **−15%** |
 
-Slim was already lean. Its speed and memory stayed the same, and its download is 0.5% smaller than 3.2.0 with four more features.
+Slim was already lean. Its speed, memory and size stayed the same as in 3.2.0, with four more features.
+
+## A second look
+
+After that, another reviewer read both browsers from the start, without knowing what the first one had concluded. We reproduced each problem before fixing it, and tested it again after.
+
+| Problem | Now |
+| --- | --- |
+| **Slim: ads on sites with a service worker** never reached the ad blocker. On our test page it stopped 0 of 4 requests | 4 of 4 |
+| **Slim closed** when some menu entries were used on a tab whose page had been given up to save memory | Fixed |
+| **Chunky's helpers stayed broken** when the first start after installing was cut short: no highlight mode and no YouTube ad blocking | The next start repairs them |
+| **Chunky's tabs forgot how far they were scrolled** if you switched soon after, in low-memory mode | They come back where you left them |
+| Pressing a direction while a new tab loaded turned Chunky's highlight mode off | It stays on |
+| Helpers that took longer than 4 seconds were never heard by the first tab | They are |
+| A late answer from the drawing process could fix blue videos twice, so they were blue again | It corrects itself |
 
 ## Looked at and left alone
 
@@ -118,6 +137,11 @@ We looked up each part to see how others do it: the engines' own developers, ad 
 | Fewer background services | A community project | No difference beyond chance | No |
 | File each ad rule under its rarest word | Another ad blocker | Same ads blocked, but 9% slower than our way, with 115,996 rules and 9,165 addresses | No |
 | Warm WebView up in the background | [Android](https://developer.android.com/develop/ui/views/layout/webapps/optimize-webview-startup), [Chromium](https://groups.google.com/a/chromium.org/g/android-webview-dev/c/hjn1h7dBlH8) | Quicker in only 11 of 30 starts | No |
+| Make tabs' web pages only when they are looked at | Second look | Slim started no sooner beyond chance | No |
+| Fewer, larger rules in the cookie pop-up style sheet | Second look | That part was 3 times faster, the whole script was not | No |
+| A lighter YouTube hook | Second look | It costs 0.009 s for 40,000 changes to a page | No |
+| No memory clean-up during full-screen video | Second look | The clean-up causes no stutter | No |
+| Store the engine's settings another way | Second look | 0.007 s at most | No |
 | Compile the app ahead of time ("baseline profile") | [Android](https://developer.android.com/baselineprofiles) | Slim starts as fast without | No |
 
 The emulator has more memory and a faster processor than a Fire TV Stick, and it draws without a graphics chip. So tips about drawing video could not be judged and were left alone.

@@ -130,6 +130,11 @@ public final class Store {
             for (int i = 0; i < a.length(); i++) addFolder(a.getString(i));
         } catch (JSONException ignored) { }
         readDownloads(prefs.getString("downloads", "[]"));
+        String old = prefs.getString("carried", null); // up to 3.2.0
+        if (old != null) {
+            carriedFile().edit().putString("carried", old).apply();
+            prefs.edit().remove("carried").apply();
+        }
     }
 
     private static float clamp(float v, float lo, float hi) {
@@ -297,13 +302,16 @@ public final class Store {
     /** What the last restored backup held for other editions. */
     JSONObject carried() {
         try {
-            return new JSONObject(prefs.getString("carried", "{}"));
+            return new JSONObject(carriedFile().getString("carried", "{}"));
         } catch (JSONException e) {
             return new JSONObject();
         }
     }
 
-    void carry(JSONObject o) { prefs.edit().putString("carried", o.toString()).apply(); }
+    void carry(JSONObject o) { carriedFile().edit().putString("carried", o.toString()).apply(); }
+
+    /** Its own, because it can be large, and the settings are read at every start and written whole. */
+    private SharedPreferences carriedFile() { return context.getSharedPreferences("monkey_carried", Context.MODE_PRIVATE); }
 
     /** For the backup file. The download folder stays out: another device may not have it. */
     JSONObject settings() throws JSONException {

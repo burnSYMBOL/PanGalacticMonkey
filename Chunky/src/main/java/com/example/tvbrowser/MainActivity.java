@@ -41,6 +41,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void onCreate(Bundle state) {
         runtime = Engine.get(this);
+        Engine.changed = changed;
         view = new PageView(this) {
             @Override
             public InputConnection onCreateInputConnection(EditorInfo info) {
@@ -62,8 +63,11 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void onDestroy() {
         passwords.close();
+        if (Engine.changed == changed) Engine.changed = () -> { };
         super.onDestroy();
     }
+
+    private final Runnable changed = this::helperChanged;
 
     @Override
     protected void pageDone() {

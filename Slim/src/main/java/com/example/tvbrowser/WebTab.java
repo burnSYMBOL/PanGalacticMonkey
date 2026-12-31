@@ -127,6 +127,7 @@ final class WebTab extends Tab {
             w.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, true);
         }
         w.setWebViewClient(new Client());
+        slim.ads().watchWorkers();
         w.setWebChromeClient(new Chrome());
         w.setDownloadListener((url, agent, disposition, mime, length) -> {
             DownloadRequest r = new DownloadRequest();
@@ -141,6 +142,7 @@ final class WebTab extends Tab {
         youtube = slim.ads().attach(w, null);
         popups = slim.ads().hidePopups(w, null);
         attachColors(w);
+        if (MainActivity.isOnScreen()) w.resumeTimers(); // they may have been stopped while no page was left to start them
         return w;
     }
 
@@ -184,13 +186,14 @@ final class WebTab extends Tab {
 
     @Override
     public void reload() {
+        if (gone()) return; // it loads when it is next shown
         if (keepsCrashing) {
             keepsCrashing = false;
             web.loadUrl(url);
         } else web.reload();
     }
 
-    @Override public void stop() { web.stopLoading(); }
+    @Override public void stop() { if (!gone()) web.stopLoading(); }
     @Override public boolean canGoBack() { return !gone() && web.canGoBack(); }
     @Override public boolean canGoForward() { return !gone() && web.canGoForward(); }
     @Override public void goBack() { step(-1); }
@@ -198,13 +201,14 @@ final class WebTab extends Tab {
 
     /** Going back asks nobody first, so the next page's own settings are put in place here. */
     private void step(int by) {
+        if (gone()) return;
         WebBackForwardList l = web.copyBackForwardList();
         WebHistoryItem to = l.getItemAtIndex(l.getCurrentIndex() + by);
         if (to != null) useSettingsFor(to.getUrl());
         web.goBackOrForward(by);
     }
 
-    @Override public boolean canScrollUp() { return web.canScrollVertically(-1); }
+    @Override public boolean canScrollUp() { return !gone() && web.canScrollVertically(-1); }
 
     @Override
     public void show(FrameLayout stage) {
@@ -225,14 +229,8 @@ final class WebTab extends Tab {
     @Override
     public void setPaused(boolean paused) {
         if (gone()) return;
-        if (paused) {
-            web.onPause();
-            if (!MainActivity.isOnScreen()) web.pauseTimers(); // stops those of every page
-            CookieManager.getInstance().flush();
-        } else {
-            web.resumeTimers();
-            web.onResume();
-        }
+        if (paused) web.onPause();
+        else web.onResume();
     }
 
     @Override
@@ -357,7 +355,7 @@ final class WebTab extends Tab {
      */
     @Override
     public void scroll(float x, float y, float dx, float dy) {
-        if (fullscreen != null) return;
+        if (fullscreen != null || gone()) return;
         pointer[0].id = 0;
         pointer[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
         coords[0].x = x;

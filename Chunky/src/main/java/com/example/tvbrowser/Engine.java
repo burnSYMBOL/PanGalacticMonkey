@@ -42,6 +42,8 @@ final class Engine {
     private static final Map<String, WebExtension> helpers = new HashMap<>();
 
     private static boolean ready;
+    /** What the pages need when a helper was turned on or off behind the scenes. */
+    static Runnable changed = () -> { };
     private static final List<Runnable> waiting = new ArrayList<>();
 
     private Engine() {}
@@ -68,14 +70,18 @@ final class Engine {
         WebExtensionController x = runtime.getWebExtensionController();
         x.setExtensionProcessDelegate(new WebExtensionController.ExtensionProcessDelegate() {
             @Override
-            public void onDisabledProcessSpawning() { x.enableExtensionProcessSpawning(); }
+            public void onDisabledProcessSpawning() {
+                // It ended six times within half a minute, most likely for want of memory. At once, that would go on forever.
+                pause = Math.min(300_000, pause * 2);
+                new Handler(Looper.getMainLooper()).postDelayed(x::enableExtensionProcessSpawning, pause);
+            }
         });
         // All at once: one after another, they held up the first page for more than a second.
         List<GeckoResult<WebExtension>> needed = new ArrayList<>();
         for (String name : new String[]{BRIDGE, YOUTUBE}) needed.add(find(name));
         for (String name : new String[]{SMOOTH, MATCH, COUNTER, SPONSOR}) if (wants(store, name)) needed.add(turn(name, true));
         if (wants(store, COLORS)) needed.add(filterIfNeeded(c));
-        GeckoResult.allOf(needed).accept(all -> setReady(), error -> setReady());
+        GeckoResult.allOf(needed).accept(all -> arrived(), error -> arrived());
         // Pages still open if the helper never arrives.
         new Handler(Looper.getMainLooper()).postDelayed(Engine::setReady, BRIDGE_WAIT_MS);
         return runtime;
@@ -129,12 +135,29 @@ final class Engine {
         if (Store.get(c).lowMemory) ((Application) c.getApplicationContext()).onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL);
     }
 
+    private static int pause = 7_500;
+    private static boolean arrived;
+    private static final List<Runnable> late = new ArrayList<>();
+
+    private static void arrived() {
+        boolean tooLate = ready;
+        arrived = true;
+        setReady();
+        if (tooLate) for (Runnable r : late) r.run();
+        late.clear();
+    }
+
+    /** Runs only if the helpers come after the pages stopped waiting for them. */
+    static void ifLate(Runnable r) { if (!arrived) late.add(r); }
+
     private static void setReady() {
         if (ready) return;
         ready = true;
         for (Runnable r : waiting) r.run();
         waiting.clear();
     }
+
+    static boolean isReady() { return ready; }
 
     /** The first page waits for the helper, which only reaches pages opened after it. */
     static void whenReady(Runnable r) {
@@ -188,7 +211,8 @@ final class Engine {
 
     /** Gecko's drawing process puts the colors right by itself. Only where it can't does colors.js. */
     private static GeckoResult<WebExtension> filterIfNeeded(Context c) {
-        return EngineColors.works(c).then(works -> turn(COLORS, !works));
+        // Both at once would swap them back to blue.
+        return EngineColors.works(c, () -> turnHelper(COLORS, false, () -> changed.run())).then(works -> turn(COLORS, !works));
     }
 
     private static GeckoResult<WebExtension> turn(String name, boolean on) {
@@ -199,8 +223,12 @@ final class Engine {
     private static GeckoResult<WebExtension> find(String name) {
         WebExtension known = helpers.get(name);
         if (known != null) return GeckoResult.fromValue(known);
-        return runtime.getWebExtensionController().ensureBuiltIn("resource://android/assets/" + name + "/",
-                (name.equals(BRIDGE) ? "js-bridge" : name) + "@tvbrowser").then(e -> remember(name, e), error -> {
+        WebExtensionController x = runtime.getWebExtensionController();
+        String at = "resource://android/assets/" + name + "/";
+        return x.ensureBuiltIn(at, (name.equals(BRIDGE) ? "js-bridge" : name) + "@tvbrowser")
+                // When the first start was cut short, Gecko knows it but never runs it again. Then it has no address.
+                .then(e -> e != null && e.metaData.enabled && "".equals(e.metaData.baseUrl) ? x.installBuiltIn(at) : GeckoResult.fromValue(e))
+                .then(e -> remember(name, e), error -> {
                     Log.e("Monkey", name, error);
                     return remember(name, null); // so that the others still count
                 });

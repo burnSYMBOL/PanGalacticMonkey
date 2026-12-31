@@ -5,6 +5,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.CookieManager;
 import android.webkit.WebStorage;
+import android.webkit.WebView;
 import android.webkit.WebViewDatabase;
 
 import com.example.tvbrowser.core.BrowserActivity;
@@ -34,6 +35,28 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
 
     static boolean isOnScreen() { return onScreen(); }
 
+    /** The timers and cookies of all pages are one, so any of them will do. The one in front may have been given up. */
+    private WebView anyPage() {
+        for (Tab t : tabs) if (!t.isDiscarded()) return ((WebTab) t).web();
+        return null;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        WebView w = anyPage();
+        if (w != null) w.resumeTimers();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        WebView w = anyPage();
+        if (w == null) return;
+        if (!isOnScreen()) w.pauseTimers();
+        CookieManager.getInstance().flush();
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         ads = new AdBlocker(this);
@@ -59,7 +82,7 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
 
     @Override
     protected void clearEngine(boolean cookies, boolean cache, Runnable done) {
-        if (cache) ((WebTab) tab).web().clearCache(true);
+        if (cache) clearCache();
         if (!cookies) {
             done.run();
             return;
@@ -121,8 +144,14 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
     private void reloadClean() {
         for (Tab t : tabs) ((WebTab) t).adBlockerChanged();
         if (tab.url.isEmpty()) return;
-        ((WebTab) tab).web().clearCache(true);
+        clearCache();
         tab.reload();
+    }
+
+    private void clearCache() {
+        WebView w = anyPage(), other = w != null ? null : new WebView(this);
+        (w != null ? w : other).clearCache(true);
+        if (other != null) other.destroy();
     }
 
     @Override
@@ -186,7 +215,10 @@ public final class MainActivity extends BrowserActivity implements WebTab.Slim {
         }
         new Panel(this, "Sites with ads allowed").rows(rows -> {
             for (String host : ads.trustedSites()) {
-                rows.add(new Panel.Row(host, () -> ads.setTrusted(host, false)).value("Remove").stay());
+                rows.add(new Panel.Row(host, () -> {
+                    ads.setTrusted(host, false);
+                    for (Tab t : tabs) ((WebTab) t).adBlockerChanged();
+                }).value("Remove").stay());
             }
             rows.add(new Panel.Row("Close", null));
         }).show();

@@ -56,17 +56,31 @@ final class EngineColors {
         else wanted(c).delete();
     }
 
-    /** Whether the drawing process swaps the colors itself. */
-    static GeckoResult<Boolean> works(Context c) {
+    /**
+     * Whether the drawing process swaps the colors itself.
+     * @param late when it does after all, but said so only after the pages stopped waiting for it
+     */
+    static GeckoResult<Boolean> works(Context c, Runnable late) {
         GeckoResult<Boolean> result = new GeckoResult<>();
         Handler h = new Handler(Looper.getMainLooper());
-        long until = SystemClock.elapsedRealtime() + ANSWER_WAIT_MS;
+        long start = SystemClock.elapsedRealtime();
         h.post(new Runnable() {
+            private boolean told;
+
             @Override
             public void run() {
                 String said = read(answer(c));
-                if (said.isEmpty() && SystemClock.elapsedRealtime() < until) h.postDelayed(this, 20);
-                else result.complete(said.equals("yes"));
+                long since = SystemClock.elapsedRealtime() - start;
+                if (told) {
+                    if (said.equals("yes")) late.run();
+                    else if (said.isEmpty() && since < ENGINE_WAIT_MS + 5000) h.postDelayed(this, 250);
+                } else if (said.isEmpty() && since < ANSWER_WAIT_MS) {
+                    h.postDelayed(this, 20);
+                } else {
+                    told = true;
+                    result.complete(said.equals("yes"));
+                    if (said.isEmpty()) h.postDelayed(this, 250);
+                }
             }
         });
         return result;

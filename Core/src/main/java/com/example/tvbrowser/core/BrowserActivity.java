@@ -408,7 +408,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         }
         if (show) switchTo(t);
         else {
-            order.add(0, t);
+            // Right behind the one in front: it is likely the next to be looked at, and older ones make room.
+            order.add(Math.max(0, order.size() - 1), t);
+            if (url != null) freeTabs(Math.max(2, liveTabs()));
             showTabCount();
         }
         return t;
