@@ -26,16 +26,18 @@ say "Android $(sh_ getprop ro.build.version.release), $(sh_ getprop ro.build.cha
 
 B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
 h=apk/hefty-copy.apk; python3 .github/arm32-test-copy.py apk/ARM32-Hefty*.apk apk/h.apk && "$B/zipalign" -P 16 -f 4 apk/h.apk $h &&
-  keytool -genkeypair -keystore k -storepass android -alias k -keyalg RSA -validity 9 -dname CN=test 2>/dev/null && "$B/apksigner" sign --ks k --ks-pass pass:android $h && say 'Hefty: a copy without the FindClass hook' || h=$(ls apk/ARM32-Hefty*.apk)
+  keytool -genkeypair -keystore k -storepass android -alias k -keyalg RSA -validity 9 -dname CN=test 2>/dev/null && "$B/apksigner" sign --ks k --ks-pass pass:android $h && say 'Hefty: a copy the emulator can translate, see arm32-test-copy.py' || h=$(ls apk/ARM32-Hefty*.apk)
 chunky=ARM32; [ "$on" = phone ] && chunky=Mobile-ARM32
 for f in apk/$chunky-Chunky*.apk $h; do say "$(basename "$f"): $(timeout 300 "$A" install "$f" 2>&1 | tail -1)"; done
 for p in $H $C; do say "$p runs as $(sh_ dumpsys package $p | grep -o 'primaryCpuAbi=.*')"; done
 
+video=https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c0/Big_Buck_Bunny_4K.webm/Big_Buck_Bunny_4K.webm.480p.vp9.webm
 say CHUNKY; m=$C/com.example.tvbrowser.MainActivity
 open $m https://en.wikipedia.org/wiki/Gold; sleep 35; shot chunky-1-page; alive $C "a page"
 for i in 1 2 3 4 5 6 7 8; do key 20; done; key 22 22; sleep 2; shot chunky-2-remote
 key 82; sleep 4; shot chunky-3-menu; key 4; sleep 1
-open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot chunky-4-youtube; sleep 65; shot chunky-5-youtube-later; alive $C "YouTube"
+open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot chunky-4-youtube; alive $C "YouTube"
+open $m $video; sleep 25; shot chunky-6-video; sleep 15; shot chunky-7-video-later; alive $C "a video"
 sh_ am force-stop $C
 
 say HEFTY; m=$H/com.google.android.apps.chrome.Main
@@ -43,11 +45,12 @@ sh_ am start -W -n $m | grep Status | tee -a out/log.txt; sleep 25; shot hefty-1
 open $m https://en.wikipedia.org/wiki/Gold; sleep 20; shot hefty-3-page; alive $H "a page"
 key 20; sleep 1; key 20; sleep 1; hold 23; sleep 2; shot hefty-4-pointer
 for i in $(seq 1 30); do key 20; done; sleep 1; shot hefty-5-scrolled
-open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot hefty-6-youtube; sleep 65; shot hefty-7-youtube-later; alive $H "YouTube"
+open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot hefty-6-youtube; alive $H "YouTube"
 open $m 'https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh?hl=en'; sleep 20; shot hefty-8-store; alive $H "the Chrome Web Store"
+open $m $video; sleep 25; shot hefty-9-video; sleep 15; shot hefty-9-video-later; alive $H "a video"
 
 timeout 60 "$A" logcat -d > out/logcat.txt; timeout 60 "$A" logcat -b crash -d > out/crashes.txt
-say "Crashes of ours: $(grep -cE "(Process|Cmdline|>>>).*pangalacticmonkey" out/crashes.txt)"
+n=$(grep -cE "(Process: |>>> ).*pangalacticmonkey" out/crashes.txt); say "Crashes of ours: $n"; [ "$n" = 0 ] || bad=1
 { echo '```'; cat out/log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 "$A" emu kill >/dev/null 2>&1
 exit $bad
