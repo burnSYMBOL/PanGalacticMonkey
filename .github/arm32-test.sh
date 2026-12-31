@@ -1,6 +1,6 @@
 #!/bin/bash
 # Used by arm32-test.yml: arm32-test.sh tv|phone. Pictures and logs go to out/.
-on=$1; H=com.burnsymbol.pangalacticmonkey.hefty; C=com.burnsymbol.pangalacticmonkey.chunky; bad=0
+on=$1; H=com.burnsymbol.pangalacticmonkey.hefty; C=com.burnsymbol.pangalacticmonkey.chunky; [ "$on" = phone ] && C=$C.mobile; bad=0
 A="$ANDROID_HOME/platform-tools/adb"
 sh_(){ timeout 60 "$A" shell "$@" </dev/null; }
 key(){ sh_ input keyevent "$@"; }
@@ -14,6 +14,9 @@ alive(){ if sh_ pidof "$1" >/dev/null; then say "  running after: $2"; else say 
 cfg=$ANDROID_AVD_HOME/t.avd/config.ini
 [ "$on" = tv ] && sed -i '/hw.lcd/d' $cfg && printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=320\n' >> $cfg
 [ "$on" = phone ] && sed -i '/hw.lcd/d' $cfg && printf 'hw.lcd.width=1080\nhw.lcd.height=2280\nhw.lcd.density=420\n' >> $cfg
+# The TV only listens to a key it was given at the start
+[ -f ~/.android/adbkey ] || "$A" keygen ~/.android/adbkey
+"$A" start-server
 "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > out/emulator.txt 2>&1 &
 for i in $(seq 1 120); do [ "$(timeout 5 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && up=1 && break; sleep 2; done
 [ "$up" = 1 ] || { say 'Android did not start'; tail -5 out/emulator.txt; exit 1; }
@@ -21,8 +24,11 @@ sleep 15
 say "Android $(sh_ getprop ro.build.version.release), $(sh_ getprop ro.build.characteristics), runs: $(sh_ getprop ro.product.cpu.abilist)"
 "$A" logcat -G 8M; "$A" logcat -c
 
+B=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+h=apk/hefty-copy.apk; python3 .github/arm32-test-copy.py apk/ARM32-Hefty*.apk apk/h.apk && "$B/zipalign" -P 16 -f 4 apk/h.apk $h &&
+  keytool -genkeypair -keystore k -storepass android -alias k -keyalg RSA -validity 9 -dname CN=test 2>/dev/null && "$B/apksigner" sign --ks k --ks-pass pass:android $h && say 'Hefty: a copy without the FindClass hook' || h=$(ls apk/ARM32-Hefty*.apk)
 chunky=ARM32; [ "$on" = phone ] && chunky=Mobile-ARM32
-for f in apk/$chunky-Chunky*.apk apk/ARM32-Hefty*.apk; do say "$(basename "$f"): $(timeout 300 "$A" install "$f" 2>&1 | tail -1)"; done
+for f in apk/$chunky-Chunky*.apk $h; do say "$(basename "$f"): $(timeout 300 "$A" install "$f" 2>&1 | tail -1)"; done
 for p in $H $C; do say "$p runs as $(sh_ dumpsys package $p | grep -o 'primaryCpuAbi=.*')"; done
 
 say CHUNKY; m=$C/com.example.tvbrowser.MainActivity
