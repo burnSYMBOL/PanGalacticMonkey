@@ -1,0 +1,18 @@
+diff --git a/chrome/browser/chrome_browser_field_trials.cc b/chrome/browser/chrome_browser_field_trials.cc
+index 2101952..ee9277d 100644
+--- a/chrome/browser/chrome_browser_field_trials.cc
++++ b/chrome/browser/chrome_browser_field_trials.cc
+@@ -309,9 +309,10 @@ void ChromeBrowserFieldTrials::RegisterFeatureOverrides(
+   feature_overrides.EnableFeature(
+       features::kEnableFullscreenToAnyScreenAndroid);
+ 
+-  // Enables desktop page web prefs for large displays on Android.
+-  // TODO(crbug.com/433519850): Remove once feature is enabled by default.
+-  feature_overrides.EnableFeature(
++  // Hefty: desktop page web prefs for large displays stay off. They stop a page
++  // from being fitted to the screen, which on a tablet laid the Chrome Web Store
++  // out four times too wide and left it scrolled to an empty part.
++  feature_overrides.DisableFeature(
+       blink::features::kAndroidDesktopWebPrefsLargeDisplays);
+ 
+   // Enable timeout for TextClassifier calls.
