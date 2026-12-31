@@ -11,17 +11,18 @@ hit(){ sh_ uiautomator dump /sdcard/u.xml >/dev/null 2>&1; b=$(sh_ cat /sdcard/u
 open(){ sh_ "am start -W -n $1 -a android.intent.action.VIEW -d '$2'" > /dev/null; }
 alive(){ if sh_ pidof "$1" >/dev/null; then say "  running after: $2"; else say "  STOPPED after: $2"; bad=1; fi; }
 
-cfg=~/.android/avd/t.avd/config.ini
+cfg=$ANDROID_AVD_HOME/t.avd/config.ini
 [ "$on" = tv ] && sed -i '/hw.lcd/d' $cfg && printf 'hw.lcd.width=1920\nhw.lcd.height=1080\nhw.lcd.density=320\n' >> $cfg
 [ "$on" = phone ] && sed -i '/hw.lcd/d' $cfg && printf 'hw.lcd.width=1080\nhw.lcd.height=2280\nhw.lcd.density=420\n' >> $cfg
 "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > out/emulator.txt 2>&1 &
-for i in $(seq 1 120); do [ "$(timeout 5 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 2; done
+for i in $(seq 1 120); do [ "$(timeout 5 "$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && up=1 && break; sleep 2; done
+[ "$up" = 1 ] || { say 'Android did not start'; tail -5 out/emulator.txt; exit 1; }
 sleep 15
 say "Android $(sh_ getprop ro.build.version.release), $(sh_ getprop ro.build.characteristics), runs: $(sh_ getprop ro.product.cpu.abilist)"
 "$A" logcat -G 8M; "$A" logcat -c
 
 chunky=ARM32; [ "$on" = phone ] && chunky=Mobile-ARM32
-for f in apk/$chunky-Chunky*.apk apk/ARM32-Hefty*.apk; do say "$(basename "$f"): $("$A" install "$f" 2>&1 | tail -1)"; done
+for f in apk/$chunky-Chunky*.apk apk/ARM32-Hefty*.apk; do say "$(basename "$f"): $(timeout 300 "$A" install "$f" 2>&1 | tail -1)"; done
 for p in $H $C; do say "$p runs as $(sh_ dumpsys package $p | grep -o 'primaryCpuAbi=.*')"; done
 
 say CHUNKY; m=$C/com.example.tvbrowser.MainActivity
@@ -39,7 +40,7 @@ for i in $(seq 1 30); do key 20; done; sleep 1; shot hefty-5-scrolled
 open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot hefty-6-youtube; sleep 65; shot hefty-7-youtube-later; alive $H "YouTube"
 open $m 'https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh?hl=en'; sleep 20; shot hefty-8-store; alive $H "the Chrome Web Store"
 
-"$A" logcat -d > out/logcat.txt; "$A" logcat -b crash -d > out/crashes.txt
+timeout 60 "$A" logcat -d > out/logcat.txt; timeout 60 "$A" logcat -b crash -d > out/crashes.txt
 say "Crashes of ours: $(grep -cE "(Process|Cmdline|>>>).*pangalacticmonkey" out/crashes.txt)"
 { echo '```'; cat out/log.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 "$A" emu kill >/dev/null 2>&1

@@ -17,7 +17,9 @@ jobs:
   test:
     name: ${{ matrix.on }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    env:
+      ANDROID_AVD_HOME: /home/runner/avd
     strategy:
       fail-fast: false
       matrix:
@@ -25,7 +27,7 @@ jobs:
           - { on: tv, image: 'system-images;android-30;google-tv;x86' }
           - { on: phone, image: 'system-images;android-30;google_apis;x86_64' }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Let the emulator use the processor directly
         run: sudo chmod 666 /dev/kvm
       - name: Get the files and Android
@@ -34,7 +36,7 @@ jobs:
           TAG: ${{ inputs.tag }}
           IMAGE: ${{ matrix.image }}
         run: |
-          mkdir apk out
+          mkdir -p apk out "$ANDROID_AVD_HOME"
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D apk -p 'ARM32-*.apk' -p 'Mobile-ARM32-*.apk' &
           M=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)
           (yes || true) | "$M/sdkmanager" "$IMAGE" emulator platform-tools > /dev/null
@@ -42,6 +44,6 @@ jobs:
           wait; ls -l apk
       - name: Test
         run: bash .github/arm32-test.sh ${{ matrix.on }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with: { name: 'arm32-${{ matrix.on }}', path: out, retention-days: 14 }
