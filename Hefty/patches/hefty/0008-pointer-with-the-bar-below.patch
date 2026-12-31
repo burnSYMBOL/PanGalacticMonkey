@@ -1,0 +1,39 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+index 2653750..a7258a1 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+@@ -273,20 +273,25 @@ public final class BareTvCursor {
+         return false;
+     }
+ 
++    /** The toolbar covers the top of the page, unless it is at the bottom. */
+     private float pageTop(ViewGroup content, View page) {
+-        View bar = mActivity.findViewById(R.id.control_container);
+         int top = positionIn(content, page)[1];
+-        return bar != null && bar.isShown()
+-                ? Math.max(top, positionIn(content, bar)[1] + bar.getHeight())
+-                : top;
++        View bar = mActivity.findViewById(R.id.control_container);
++        if (bar == null || !bar.isShown()) return top;
++        int barTop = positionIn(content, bar)[1];
++        return barTop > top ? top : Math.max(top, barTop + bar.getHeight());
+     }
+ 
+     private float pageBottom(ViewGroup content, View page) {
+-        View bar = mActivity.findViewById(R.id.bottom_app_bar_container);
+-        int bottom = positionIn(content, page)[1] + page.getHeight() - 1;
+-        return bar != null && bar.isShown() && bar.getHeight() > 0
+-                ? Math.min(bottom, positionIn(content, bar)[1] - 1)
+-                : bottom;
++        int top = positionIn(content, page)[1];
++        int bottom = top + page.getHeight() - 1;
++        for (int id : new int[] {R.id.control_container, R.id.bottom_app_bar_container}) {
++            View bar = mActivity.findViewById(id);
++            if (bar == null || !bar.isShown() || bar.getHeight() == 0) continue;
++            int barTop = positionIn(content, bar)[1];
++            if (barTop > top) bottom = Math.min(bottom, barTop - 1);
++        }
++        return bottom;
+     }
+ 
+     private void scroll(float ticks) {

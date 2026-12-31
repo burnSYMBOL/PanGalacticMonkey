@@ -41,7 +41,7 @@ Then run `tools/catalog.sh` from the top folder and push what it changes, so tha
 - `patches/bare` Bare's changes, untouched. `patches/hefty` Hefty's own.
 - `ci/rename.py` changes the name in every text and keeps the translations attached.
 - `ci/check-patches.sh` proves in under a minute that everything still applies, without the 50 GB source.
-- `tools/make_icons.py` draws the icons.
+- `tools/make_icons.py` draws the icons. `tools/fix_pointer.py` put the pointer right in the finished 3.3.0 files; newer builds have `patches/hefty/0008` instead.
 
 ## Licenses
 

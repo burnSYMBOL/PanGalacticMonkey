@@ -65,7 +65,7 @@
 |:--|:--|:--|:--|
 | **BASICS** | | | |
 | Web engine | Android WebView, kept up to date by the device | Firefox (GeckoView 162) | Chromium 159 |
-| Download | **120 KB** | 86 to 88 MB | 139 MB (32-bit), 157 MB (64-bit) |
+| Download | **120 KB** | 86 to 88 MB | 139 MB (32-bit), 149 MB (64-bit) |
 | Android | 5.0 or newer | 8.0 or newer | 10 or newer, about 2 GB of memory |
 | Fire TV | Every Fire OS model, but not Vega OS | Fire OS 7 or newer, so most sticks | 4K and 4K Max (2nd gen), 4K Plus |
 | Phones and tablets | ✅ Touch version | ✅ Touch version | ✅ Same app |
@@ -78,7 +78,7 @@
 | Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | ✅ Off at first |
 | **VIDEO** | | | |
 | Fix blue videos on Fire TV | ✅ Costs smoothness | ✅ Hardly any cost | ✅ Off at first |
-| Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ✅ Off at first |
+| Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ✅ On for TVs |
 | Match the TV's refresh rate to the video | ❌ | ✅ On TV, off at first | ❌ |
 | Small window while you use other apps | ❌ | ✅ Off at first, where Android allows it | ❔ Not tried yet |
 | Go on with a stopped YouTube video from another site | ✅ | ✅ | ✅ |
