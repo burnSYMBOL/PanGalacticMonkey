@@ -37,9 +37,11 @@ open $m https://en.wikipedia.org/wiki/Gold; sleep 35; shot chunky-1-page; alive 
 for i in 1 2 3 4 5 6 7 8; do key 20; done; key 22 22; sleep 2; shot chunky-2-remote
 key 82; sleep 4; shot chunky-3-menu; key 4; sleep 1
 open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot chunky-4-youtube; alive $C "YouTube"
-open $m $video; sleep 25; shot chunky-6-video; sleep 15; shot chunky-7-video-later; alive $C "a video"
+open $m $video; sleep 5; hit "Open in the browser"; sleep 20; shot chunky-6-video; sleep 15; shot chunky-7-video-later; alive $C "a video"
 sh_ am force-stop $C
 
+# Chromium limits each page to a list of ARM system calls. The emulator makes Intel ones, so Android would stop the page.
+sh_ "echo '_ --no-sandbox' > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line; settings put global debug_app $H"
 say HEFTY; m=$H/com.google.android.apps.chrome.Main
 sh_ am start -W -n $m | grep Status | tee -a out/log.txt; sleep 25; shot hefty-1-first; hit "Quick start"; shot hefty-2-ready; hit "Start"; alive $H "the first start"
 open $m https://en.wikipedia.org/wiki/Gold; sleep 20; shot hefty-3-page; alive $H "a page"
@@ -47,6 +49,10 @@ key 20; sleep 1; key 20; sleep 1; hold 23; sleep 2; shot hefty-4-pointer
 for i in $(seq 1 30); do key 20; done; sleep 1; shot hefty-5-scrolled
 open $m 'https://m.youtube.com/watch?v=aqz-KE-bpKQ'; sleep 40; shot hefty-6-youtube; alive $H "YouTube"
 open $m 'https://chromewebstore.google.com/detail/dark-reader/eimadpbcbfnmbkopoojfekhnkhdbieeh?hl=en'; sleep 20; shot hefty-8-store; alive $H "the Chrome Web Store"
+if [ "$on" = phone ]; then
+  sh_ input tap 540 2016; sleep 12; shot hefty-8a-add; hit "I understand the risk, add"; sleep 25; shot hefty-8b-added
+  open $m https://en.wikipedia.org/wiki/Iron; sleep 25; shot hefty-8c-dark-reader; alive $H "adding Dark Reader"
+fi
 open $m $video; sleep 25; shot hefty-9-video; sleep 15; shot hefty-9-video-later; alive $H "a video"
 
 timeout 60 "$A" logcat -d > out/logcat.txt; timeout 60 "$A" logcat -b crash -d > out/crashes.txt
