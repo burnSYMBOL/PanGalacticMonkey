@@ -115,7 +115,7 @@ def everything():
 def slim():
     lime = 'linear-gradient(120deg,#1f9d45,#30d158)'
     return [t(1, 1, 6, 10, face(120) + '<div style="font-size:92px;font-weight:100;letter-spacing:-4px;line-height:1;margin-top:10px">Slim</div><div style="font-size:27px;font-weight:700;letter-spacing:-.8px;line-height:1.15;margin-top:8px">The world’s smallest modern<br>Android TV web browser*</div><div class="sub" style="font-size:18px">Runs on almost any Fire TV or Android TV</div>' + note('* By app size, among current general-purpose TV browsers we know of, December 2026'), 'background:linear-gradient(160deg,#f4fff7,#d9f7e2)'),
-        t(1, 11, 3, 5, number('119 KB', 'World’s smallest*', 'About 35 times smaller than TV Bro', lime)),
+        t(1, 11, 3, 5, number('119 KB', 'World’s smallest*', 'A whole TV browser', lime)),
         t(4, 11, 3, 5, number('−60%', 'App size', 'Version 3.0 against 2.3', lime)),
         t(7, 16, 2, 9, themes(size=26)),
         t(1, 16, 6, 9, screen('slim-ads.png', 430, 0) + cap('Ad blocker built in', 'EasyList and more lists, or add your own. Allow ads on sites you like.', 24), '', 'dark'),
@@ -149,7 +149,7 @@ def hefty():
     return [t(1, 8, 9, 10, stars(660, 680, 150) + f'<img class="in" src="{HEFTY}" style="width:356px;filter:drop-shadow(0 18px 30px #0009)"><div class="in h" style="font-size:120px;letter-spacing:-5px;line-height:1.12;padding-right:8px;{GREEN}">Hefty</div><div class="in" style="font-size:29px;font-weight:700;letter-spacing:-.8px;line-height:1.15;color:#fff">The world’s first TV browser<br>with Chrome extensions*</div>' + note(color='#b9afe0') + (f'<div class="in pill" style="font-size:17px">{HEFTY_STATE}</div>' if HEFTY_STATE else ''), SPACE),
         v(1, 1, 5, 7, puzzle(112, '#34c759', '#0a84ff', 'pd') + cap('Chrome extensions', '', 28) + sub('Straight from the Chrome Web Store')),
         v(6, 1, 4, 7, f'<div style="display:flex;gap:16px">{row("shield", "linear-gradient(#ff5a4f,#a3140c)")}{row("eyeoff", "linear-gradient(#0a84ff,#2440a8)")}</div>' + cap('uBlock Origin included', '', 22) + sub('And no Google tracking')),
-        v(1, 18, 4, 7, f'<div class="h" style="font-size:96px;letter-spacing:-5px;padding:0 8px 6px 0;{GREEN}">159</div>' + cap('Chromium, up to date', '', 22) + sub('The engine Chrome and Silk are built on')),
+        v(1, 18, 4, 7, f'<div class="h" style="font-size:96px;letter-spacing:-5px;padding:0 8px 6px 0;{GREEN}">159</div>' + cap('Chromium, up to date', '', 22) + sub('With the latest web features')),
         v(5, 18, 5, 7, '<div>' + '<div style="font-size:22px;font-weight:700">For newer sticks</div>' + stick('Fire TV Stick 4K', '2nd generation') + stick('Fire TV Stick 4K Max', '2nd generation') + stick('Fire TV Stick 4K Plus', '2025') + '</div>'),
         v(10, 1, 3, 7, f'<div style="display:flex;align-items:center;gap:22px">{REMOTE.replace("width=112 height=112", "width=104 height=104", 1)}<div style="text-align:left"><div style="font-size:21px">Remote ready</div>{sub("Jump between links, or hold<br>OK for a pointer")}</div></div>'),
         v(10, 8, 3, 5, ic('chip', '#7ef7a4', 56) + cap('2 GB of memory', '', 20) + sub('Android 10 or newer')),
