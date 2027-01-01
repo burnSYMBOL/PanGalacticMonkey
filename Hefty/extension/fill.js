@@ -36,7 +36,7 @@
       const b = document.createElement('button');
       b.textContent = label;
       b.type = 'button';
-      b.style.cssText = 'all:initial;font:600 18px system-ui;padding:8px 16px;border:0;border-radius:10px;background:#3dff71;color:#000;cursor:pointer';
+      b.style.cssText = 'all:initial;font:600 18px system-ui;padding:8px 16px;border:0;border-radius:10px;background:#6fcf87;color:#000;cursor:pointer';
       b.addEventListener('click', e => { if (e.isTrusted) { hide(); act(); } });
       b.addEventListener('focus', () => b.style.outline = '3px solid #fff');
       b.addEventListener('blur', () => b.style.outline = '');

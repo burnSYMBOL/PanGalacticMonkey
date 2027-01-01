@@ -1,0 +1,740 @@
+diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
+index 47790e5..e317d4b 100644
+--- a/chrome/android/chrome_java_resources.gni
++++ b/chrome/android/chrome_java_resources.gni
+@@ -499,6 +499,7 @@ chrome_java_resources = [
+   "java/res/values/bare_backup_styles.xml",
+   "java/res/values/bare_adaptive_intro_ids.xml",
+   "java/res/values/bare_welcome_colors.xml",
++  "java/res/values/hefty.xml",
+   "java/res/drawable/bare_settings_ic_palette.xml",
+   "java/res/drawable/bare_player_back_10.xml",
+   "java/res/drawable/bare_player_captions.xml",
+@@ -609,7 +610,9 @@ chrome_java_resources = [
+   "java/res/layout/bare_welcome_page_welcome.xml",
+   "java/res/layout/bare_welcome_page_quick.xml",
+   "java/res/layout/bare_welcome_page_security.xml",
++  "java/res/drawable/hefty_burnsymbol.xml",
+   "java/res/layout/bare_made_with_love_preference.xml",
++  "java/res/layout/hefty_by_burnsymbol.xml",
+   "java/res/layout/bare_about_header.xml",
+   "java/res/layout/bare_welcome_page_translate.xml",
+   "java/res/layout/bare_welcome_page_toolbar.xml",
+diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
+index 24eb906..db04091 100644
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -354,6 +354,7 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/bare/BareTabSwitcher.java",
+   "java/src/org/chromium/chrome/browser/bare/BareToolbarActionCatalogue.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvCursor.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyTheme.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvFocus.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvVideo.java",
+   "java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java",
+diff --git a/chrome/android/java/res/drawable/hefty_burnsymbol.xml b/chrome/android/java/res/drawable/hefty_burnsymbol.xml
+new file mode 100644
+index 0000000..129d462
+--- /dev/null
++++ b/chrome/android/java/res/drawable/hefty_burnsymbol.xml
+@@ -0,0 +1,44 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2027 burnSYMBOL.com
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++<vector xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:aapt="http://schemas.android.com/aapt"
++    android:width="27dp"
++    android:height="38dp"
++    android:viewportWidth="660"
++    android:viewportHeight="940">
++    <path android:pathData="M306 908C288 850 292 806 262 768C222 718 150 690 133 598C117 512 170 440 218 350C212 420 214 470 244 508C240 428 262 372 312 306C366 234 376 148 300 50C388 108 440 196 434 290C430 344 412 378 408 416C430 372 462 342 502 298C486 366 508 410 524 462C550 556 520 640 454 694C392 744 322 790 306 908Z">
++        <aapt:attr name="android:fillColor">
++            <gradient
++                android:endX="284"
++                android:endY="908"
++                android:startX="284"
++                android:startY="50"
++                android:type="linear">
++                <item android:color="#FF0B4FA8" android:offset="0" />
++                <item android:color="#FF0F63C4" android:offset="0.55" />
++                <item android:color="#FF0A3F8F" android:offset="1" />
++            </gradient>
++        </aapt:attr>
++    </path>
++    <path android:pathData="M318 748C304 700 236 676 226 606C216 524 286 476 334 422C372 380 396 332 400 270C432 340 418 400 384 448C352 492 338 520 356 552C376 586 436 566 450 470C492 520 492 592 444 634C398 672 340 690 318 748Z">
++        <aapt:attr name="android:fillColor">
++            <gradient
++                android:endX="320"
++                android:endY="270"
++                android:startX="220"
++                android:startY="748"
++                android:type="linear">
++                <item android:color="#FF8DF1FF" android:offset="0" />
++                <item android:color="#FF27C6EE" android:offset="0.5" />
++                <item android:color="#FF1BA0DD" android:offset="1" />
++            </gradient>
++        </aapt:attr>
++    </path>
++    <path
++        android:fillColor="#FFFFFFFF"
++        android:pathData="M414 418C436 462 434 528 392 530C350 528 362 470 414 418Z" />
++</vector>
+diff --git a/chrome/android/java/res/layout/bare_made_with_love_preference.xml b/chrome/android/java/res/layout/bare_made_with_love_preference.xml
+index b1c2662..63437a7 100644
+--- a/chrome/android/java/res/layout/bare_made_with_love_preference.xml
++++ b/chrome/android/java/res/layout/bare_made_with_love_preference.xml
+@@ -15,19 +15,5 @@ found in the LICENSE file.
+     android:clickable="false"
+     android:focusable="false">
+ 
+-    <org.chromium.chrome.browser.bare.BareGoldenGateView
+-        android:layout_width="150dp"
+-        android:layout_height="wrap_content"
+-        android:importantForAccessibility="no" />
+-
+-    <TextView
+-        android:id="@android:id/title"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:layout_marginTop="8dp"
+-        android:importantForAccessibility="no"
+-        android:text="@string/bare_made_with_love"
+-        android:textAppearance="?android:attr/textAppearanceSmall"
+-        android:textColor="?android:attr/textColorSecondary"
+-        android:fontFamily="sans-serif-medium" />
++    <include layout="@layout/hefty_by_burnsymbol" />
+ </LinearLayout>
+diff --git a/chrome/android/java/res/layout/bare_welcome_page_finish.xml b/chrome/android/java/res/layout/bare_welcome_page_finish.xml
+index 044dec0..b906008 100644
+--- a/chrome/android/java/res/layout/bare_welcome_page_finish.xml
++++ b/chrome/android/java/res/layout/bare_welcome_page_finish.xml
+@@ -29,51 +29,14 @@ found in the LICENSE file.
+             android:layout_height="wrap_content"
+             android:orientation="vertical"
+             android:gravity="center">
+-            <!-- Read as one line by a screen reader; the heart is spelt out there. -->
+-            <LinearLayout
++            <include
+                 android:id="@+id/bare_page_title"
+-                android:layout_width="wrap_content"
+-                android:layout_height="wrap_content"
+-                android:orientation="vertical"
+-                android:gravity="center_horizontal"
+-                android:accessibilityHeading="true"
+-                android:focusable="true"
+-                android:contentDescription="@string/bare_welcome_made_with_spoken">
+-
+-                <TextView
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:importantForAccessibility="no"
+-                    android:text="@string/bare_welcome_made_with"
+-                    android:textColor="@color/bare_welcome_title"
+-                    android:textSize="26sp"
+-                    android:fontFamily="sans-serif-medium" />
+-
+-                <TextView
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:layout_marginTop="2dp"
+-                    android:importantForAccessibility="no"
+-                    android:text="@string/bare_welcome_heart"
+-                    android:textSize="26sp" />
+-
+-                <TextView
+-                    android:layout_width="wrap_content"
+-                    android:layout_height="wrap_content"
+-                    android:layout_marginTop="2dp"
+-                    android:importantForAccessibility="no"
+-                    android:text="@string/bare_welcome_in_san_francisco"
+-                    android:textColor="@color/bare_welcome_title"
+-                    android:textSize="26sp"
+-                    android:fontFamily="sans-serif-medium" />
+-            </LinearLayout>
+-            <!-- The bridge, drawn and animated by the view itself. -->
+-            <org.chromium.chrome.browser.bare.BareGoldenGateView
++                layout="@layout/hefty_by_burnsymbol" />
++            <!-- Where the code of this page expects its picture. -->
++            <Space
+                 android:id="@+id/bare_bridge"
+                 android:layout_width="match_parent"
+-                android:layout_height="wrap_content"
+-                android:layout_marginTop="20dp"
+-                android:importantForAccessibility="noHideDescendants" />
++                android:layout_height="20dp" />
+         </LinearLayout>
+ 
+         <LinearLayout
+diff --git a/chrome/android/java/res/layout/bare_welcome_page_quick.xml b/chrome/android/java/res/layout/bare_welcome_page_quick.xml
+index 077c642..da650db 100644
+--- a/chrome/android/java/res/layout/bare_welcome_page_quick.xml
++++ b/chrome/android/java/res/layout/bare_welcome_page_quick.xml
+@@ -143,21 +143,12 @@ found in the LICENSE file.
+             android:textColor="@color/bare_welcome_on_accent"
+             android:fontFamily="sans-serif-medium" />
+ 
+-        <TextView
+-            android:id="@+id/bare_quick_made_with"
+-            android:layout_width="match_parent"
+-            android:layout_height="wrap_content"
+-            android:layout_marginTop="18dp"
+-            android:layout_marginBottom="6dp"
+-            android:gravity="center"
+-            android:textColor="@color/bare_welcome_title"
+-            android:textSize="13sp"
+-            android:fontFamily="sans-serif-medium" />
+-
+-        <org.chromium.chrome.browser.bare.BareGoldenGateView
+-            android:layout_width="190dp"
++        <include
++            layout="@layout/hefty_by_burnsymbol"
++            android:layout_width="wrap_content"
+             android:layout_height="wrap_content"
+             android:layout_gravity="center_horizontal"
+-            android:importantForAccessibility="noHideDescendants" />
++            android:layout_marginTop="20dp"
++            android:layout_marginBottom="6dp" />
+     </LinearLayout>
+ </ScrollView>
+diff --git a/chrome/android/java/res/layout/hefty_by_burnsymbol.xml b/chrome/android/java/res/layout/hefty_by_burnsymbol.xml
+new file mode 100644
+index 0000000..5a72114
+--- /dev/null
++++ b/chrome/android/java/res/layout/hefty_by_burnsymbol.xml
+@@ -0,0 +1,30 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2027 burnSYMBOL.com
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    android:layout_width="wrap_content"
++    android:layout_height="wrap_content"
++    android:gravity="center"
++    android:orientation="horizontal"
++    android:contentDescription="@string/hefty_by_burnsymbol"
++    android:importantForAccessibility="yes">
++
++    <ImageView
++        android:layout_width="27dp"
++        android:layout_height="38dp"
++        android:importantForAccessibility="no"
++        android:src="@drawable/hefty_burnsymbol" />
++
++    <TextView
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginStart="10dp"
++        android:fontFamily="sans-serif-black"
++        android:importantForAccessibility="no"
++        android:text="@string/hefty_burnsymbol"
++        android:textColor="@color/hefty_burnsymbol"
++        android:textSize="22sp" />
++</LinearLayout>
+diff --git a/chrome/android/java/res/values/hefty.xml b/chrome/android/java/res/values/hefty.xml
+new file mode 100644
+index 0000000..d5d81ec
+--- /dev/null
++++ b/chrome/android/java/res/values/hefty.xml
+@@ -0,0 +1,27 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++Copyright 2027 burnSYMBOL.com
++Use of this source code is governed by a BSD-style license that can be
++found in the LICENSE file.
++-->
++<resources>
++    <string name="hefty_burnsymbol" translatable="false">burnSYMBOL.com</string>
++    <string name="hefty_by_burnsymbol" translatable="false">Hefty by burnSYMBOL.com</string>
++    <color name="hefty_burnsymbol">#FF1287D9</color>
++
++    <!-- HeftyTheme.java puts the installed Chrome theme's colors in place of these. -->
++    <color name="hefty_theme_strip">#FF2A2A2E</color>
++    <color name="hefty_theme_bar">#FF1E1E22</color>
++    <color name="hefty_theme_field">#FF2E2E33</color>
++
++    <style name="ThemeOverlay.Hefty.ChromeTheme" parent="">
++        <item name="android:colorBackground">@color/hefty_theme_bar</item>
++        <item name="colorSurface">@color/hefty_theme_bar</item>
++        <item name="colorSurfaceDim">@color/hefty_theme_strip</item>
++        <item name="colorSurfaceBright">@color/hefty_theme_field</item>
++        <item name="colorSurfaceContainerLow">@color/hefty_theme_field</item>
++        <item name="colorSurfaceContainer">@color/hefty_theme_bar</item>
++        <item name="colorSurfaceContainerHigh">@color/hefty_theme_bar</item>
++        <item name="colorSurfaceContainerHighest">@color/hefty_theme_strip</item>
++    </style>
++</resources>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java
+index e59ca18..ff239e6 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeBaseAppCompatActivity.java
+@@ -50,6 +50,7 @@ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.automotivetoolbar.AutomotiveBackButtonToolbarCoordinator;
++import org.chromium.chrome.browser.bare.HeftyTheme;
+ import org.chromium.chrome.browser.base.SplitChromeApplication;
+ import org.chromium.chrome.browser.flags.ChromeFeatureList;
+ import org.chromium.chrome.browser.flags.ChromeFeatures;
+@@ -600,7 +601,11 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
+         // in org.chromium.chrome.browser.WarmupManager#applyContextOverrides for Custom Tabs
+         // UI that's pre-inflated using a themed application context as part of CCT warmup.
+         // Note: this should be called before any calls to `Window#getDecorView`.
+-        if (shouldApplyDynamicColors()) {
++        // Hefty: an installed Chrome theme comes before Android's own colors.
++        final boolean hasChromeTheme =
++                shouldApplyDynamicColors()
++                        && HeftyTheme.apply(this, mNightModeStateProvider.isInNightMode());
++        if (shouldApplyDynamicColors() && !hasChromeTheme) {
+             if (!maybeApplyCustomizedColors()) {
+                 DynamicColors.applyToActivityIfAvailable(this);
+             }
+@@ -610,7 +615,8 @@ public class ChromeBaseAppCompatActivity extends AppCompatActivity
+         // true black, as is System default when the user has asked for black there
+         // and the system is dark. Night mode is already on in both cases (see
+         // GlobalNightModeStateController), so this only restates the colours.
+-        if (NightModeUtils.isAmoledActive(mNightModeStateProvider.isInNightMode())) {
++        if (!hasChromeTheme
++                && NightModeUtils.isAmoledActive(mNightModeStateProvider.isInNightMode())) {
+             applySingleThemeOverlay(R.style.ThemeOverlay_BrowserUI_Amoled);
+         }
+ 
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index caf28b7..75aaeec 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -126,6 +126,7 @@ import org.chromium.chrome.browser.bare.BareTvFocus;
+ import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHandler.MinimizeAppAndCloseTabType;
+ import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
+ import org.chromium.chrome.browser.bare.BareUpdateCheck;
++import org.chromium.chrome.browser.bare.HeftyTheme;
+ import org.chromium.chrome.browser.bare.BareStartupProgress;
+ import org.chromium.chrome.browser.bare.BareWelcomeOverlay;
+ import org.chromium.chrome.browser.bare.notices.BareNotices;
+@@ -425,6 +426,7 @@ import org.chromium.components.messages.MessageDispatcherProvider;
+ import org.chromium.components.omnibox.AutocompleteInput;
+ import org.chromium.components.omnibox.OmniboxFocusReason;
+ import org.chromium.components.prefs.PrefChangeRegistrar;
++import org.chromium.components.prefs.PrefService;
+ import org.chromium.components.profile_metrics.BrowserProfileType;
+ import org.chromium.components.signin.metrics.SigninAccessPoint;
+ import org.chromium.components.supervised_user.SupervisedUserConstants;
+@@ -2841,6 +2843,17 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+                                 mPrefChangeRegistrar.addObserver(
+                                         Pref.INCOGNITO_MODE_AVAILABILITY,
+                                         this::onIncognitoModeAvailabilityChanged);
++                                final PrefService heftyPrefs =
++                                        UserPrefs.get(profileProvider.getOriginalProfile());
++                                mPrefChangeRegistrar.addObserver(
++                                        HeftyTheme.PREF_THEME_ID,
++                                        () ->
++                                                HeftyTheme.onThemeChanged(
++                                                        heftyPrefs.getString(
++                                                                HeftyTheme.PREF_THEME_ID)));
++                                // It can also have changed while no window was open.
++                                HeftyTheme.onThemeChanged(
++                                        heftyPrefs.getString(HeftyTheme.PREF_THEME_ID));
+ 
+                                 // The AuxiliarySearchControllerFactory#setIsTablet() must be called
+                                 // before creating the controller which checks
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareQuickStart.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareQuickStart.java
+index 63394fb..5060164 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareQuickStart.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareQuickStart.java
+@@ -142,13 +142,6 @@ class BareQuickStart {
+                     page.findViewById(R.id.bare_quick_default_button),
+                     (LinearLayout) hint.getParent());
+         }
+-        ((TextView) page.findViewById(R.id.bare_quick_made_with))
+-                .setText(
+-                        mActivity.getString(R.string.bare_welcome_made_with)
+-                                + " "
+-                                + mActivity.getString(R.string.bare_welcome_heart)
+-                                + " "
+-                                + mActivity.getString(R.string.bare_welcome_in_san_francisco));
+         buildRows(page.findViewById(R.id.bare_quick_rows));
+         refreshDefaultBrowser();
+     }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java
+new file mode 100644
+index 0000000..c9ce1bc
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java
+@@ -0,0 +1,218 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.graphics.Bitmap;
++import android.graphics.BitmapFactory;
++import android.graphics.Color;
++import android.os.Build;
++
++import androidx.annotation.ColorInt;
++import androidx.core.graphics.ColorUtils;
++
++import com.google.android.material.color.ColorResourcesOverride;
++import com.google.android.material.color.DynamicColors;
++import com.google.android.material.color.DynamicColorsOptions;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import org.chromium.base.FileUtils;
++import org.chromium.base.PathUtils;
++import org.chromium.base.task.PostTask;
++import org.chromium.base.task.TaskTraits;
++import org.chromium.build.annotations.NullMarked;
++import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++
++import java.io.File;
++import java.io.FileInputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.util.HashMap;
++import java.util.Map;
++
++/**
++ * Gives the browser the colours of the Chrome theme that is installed. Chromium keeps the theme on
++ * Android, but draws nothing with it. Only colours are taken over: where a theme has a picture for
++ * the frame or the toolbar, its average colour is used.
++ */
++@NullMarked
++public final class HeftyTheme {
++    /** Where Chromium keeps the id of the installed theme. */
++    public static final String PREF_THEME_ID = "extensions.theme.id";
++
++    private HeftyTheme() {}
++
++    /** Reads the colours of a theme and keeps them. The night mode controller sees the change. */
++    public static void onThemeChanged(String id) {
++        PostTask.postTask(
++                TaskTraits.BEST_EFFORT_MAY_BLOCK,
++                () -> {
++                    String colors = read(id);
++                    PostTask.postTask(TaskTraits.UI_DEFAULT, () -> keep(colors));
++                });
++    }
++
++    private static void keep(String colors) {
++        String kept =
++                ChromeSharedPreferences.getInstance()
++                        .readString(ChromePreferenceKeys.HEFTY_THEME, "");
++        if (colors.equals(kept)) return;
++        ChromeSharedPreferences.getInstance().writeString(ChromePreferenceKeys.HEFTY_THEME, colors);
++    }
++
++    /** Returns the frame and toolbar colours as "frame,toolbar", or nothing without a theme. */
++    private static String read(String id) {
++        // Other values stand for Chromium's own themes.
++        if (!id.matches("[a-p]{32}")) return "";
++        File[] versions =
++                new File(PathUtils.getDataDirectory(), "Default/Extensions/" + id).listFiles();
++        if (versions == null) return "";
++        File newest = null;
++        for (File version : versions) {
++            if (!new File(version, "manifest.json").isFile()) continue;
++            if (newest == null || version.lastModified() > newest.lastModified()) newest = version;
++        }
++        if (newest == null) return "";
++        try (InputStream in = new FileInputStream(new File(newest, "manifest.json"))) {
++            String text = new String(FileUtils.readStream(in), "UTF-8");
++            // Some themes start with a byte order mark.
++            JSONObject theme = new JSONObject(text.substring(text.indexOf('{'))).getJSONObject("theme");
++            Integer frame = part(newest, theme, "frame", "theme_frame");
++            Integer toolbar = part(newest, theme, "toolbar", "theme_toolbar");
++            if (frame == null) frame = toolbar;
++            if (frame == null) frame = part(newest, theme, "ntp_background", "theme_ntp_background");
++            if (frame == null) return "";
++            return frame + "," + (toolbar == null ? frame : toolbar);
++        } catch (IOException | JSONException | RuntimeException e) {
++            return "";
++        }
++    }
++
++    private static @Nullable Integer part(File dir, JSONObject theme, String color, String picture)
++            throws IOException {
++        JSONObject pictures = theme.optJSONObject("images");
++        Object path = pictures == null ? null : pictures.opt(picture);
++        // A picture can also be given once for each scale.
++        if (path instanceof JSONObject && ((JSONObject) path).length() > 0) {
++            path = ((JSONObject) path).opt(((JSONObject) path).keys().next());
++        }
++        if (path instanceof String) {
++            File file = new File(dir, (String) path);
++            if (file.getCanonicalPath().startsWith(dir.getCanonicalPath() + "/")) {
++                Integer average = average(file);
++                if (average != null) return average;
++            }
++        }
++        JSONObject colors = theme.optJSONObject("colors");
++        JSONArray rgb = colors == null ? null : colors.optJSONArray(color);
++        if (rgb == null || rgb.length() < 3) return null;
++        return Color.rgb(channel(rgb, 0), channel(rgb, 1), channel(rgb, 2));
++    }
++
++    private static int channel(JSONArray rgb, int i) {
++        return Math.max(0, Math.min(255, rgb.optInt(i)));
++    }
++
++    /** Returns the average colour of a picture, or null if it is mostly see-through. */
++    private static @Nullable Integer average(File file) {
++        BitmapFactory.Options options = new BitmapFactory.Options();
++        options.inJustDecodeBounds = true;
++        BitmapFactory.decodeFile(file.getPath(), options);
++        if (options.outWidth <= 0 || options.outHeight <= 0) return null;
++        options.inJustDecodeBounds = false;
++        options.inSampleSize = Math.max(1, Math.max(options.outWidth, options.outHeight) / 200);
++        Bitmap bitmap = BitmapFactory.decodeFile(file.getPath(), options);
++        if (bitmap == null) return null;
++        int width = bitmap.getWidth();
++        int[] pixels = new int[width * bitmap.getHeight()];
++        bitmap.getPixels(pixels, 0, width, 0, 0, width, bitmap.getHeight());
++        bitmap.recycle();
++        long a = 0;
++        long r = 0;
++        long g = 0;
++        long b = 0;
++        for (int p : pixels) {
++            int alpha = Color.alpha(p);
++            a += alpha;
++            r += (long) alpha * Color.red(p);
++            g += (long) alpha * Color.green(p);
++            b += (long) alpha * Color.blue(p);
++        }
++        if (a < 128L * pixels.length) return null;
++        return Color.rgb((int) (r / a), (int) (g / a), (int) (b / a));
++    }
++
++    /** Colours an activity like the installed theme. Returns false if there is none. */
++    public static boolean apply(Activity activity, boolean night) {
++        String kept =
++                ChromeSharedPreferences.getInstance()
++                        .readString(ChromePreferenceKeys.HEFTY_THEME, "");
++        int comma = kept == null ? -1 : kept.indexOf(',');
++        if (comma < 0 || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false;
++        int frame;
++        int toolbar;
++        try {
++            frame = Integer.parseInt(kept.substring(0, comma));
++            toolbar = Integer.parseInt(kept.substring(comma + 1));
++        } catch (NumberFormatException e) {
++            return false;
++        }
++        return apply(activity, night, frame, toolbar);
++    }
++
++    static boolean apply(
++            Activity activity, boolean night, @ColorInt int frame, @ColorInt int toolbar) {
++        ColorResourcesOverride override = ColorResourcesOverride.getInstance();
++        if (override == null) return false;
++        // Buttons, switches and text follow the livelier of the two.
++        int seed = chroma(toolbar) > chroma(frame) ? toolbar : frame;
++        DynamicColors.applyToActivityIfAvailable(
++                activity, new DynamicColorsOptions.Builder().setContentBasedSource(seed).build());
++
++        // Text is dark by day and light by night, so neither part may come near it.
++        int strip = withLightness(frame, night ? 0 : 72, night ? 34 : 94);
++        double stripLightness = lightness(strip);
++        double barLightness = lightness(toolbar);
++        boolean fits = night ? barLightness <= 40 : barLightness >= 68;
++        int bar = fits ? toolbar : strip;
++        // The active tab is part of the toolbar, and has to stand out from the strip.
++        if (Math.abs(lightness(bar) - stripLightness) < 5) {
++            double to = stripLightness + (night || stripLightness < 90 ? 7 : -7);
++            bar = withLightness(bar, to, to);
++        }
++        int text = night ? Color.WHITE : Color.BLACK;
++        Map<Integer, Integer> colors = new HashMap<>();
++        colors.put(R.color.hefty_theme_strip, strip);
++        colors.put(R.color.hefty_theme_bar, bar);
++        colors.put(R.color.hefty_theme_field, ColorUtils.blendARGB(bar, text, 0.08f));
++        if (!override.applyIfPossible(activity, colors)) return false;
++        activity.getTheme().applyStyle(R.style.ThemeOverlay_Hefty_ChromeTheme, /* force= */ true);
++        return true;
++    }
++
++    private static double lightness(@ColorInt int color) {
++        double[] lab = new double[3];
++        ColorUtils.colorToLAB(color, lab);
++        return lab[0];
++    }
++
++    private static double chroma(@ColorInt int color) {
++        double[] lab = new double[3];
++        ColorUtils.colorToLAB(color, lab);
++        return Math.hypot(lab[1], lab[2]);
++    }
++
++    private static @ColorInt int withLightness(@ColorInt int color, double least, double most) {
++        double[] lab = new double[3];
++        ColorUtils.colorToLAB(color, lab);
++        return ColorUtils.LABToColor(Math.max(least, Math.min(most, lab[0])), lab[1], lab[2]);
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/settings/BareMadeWithLovePreference.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/settings/BareMadeWithLovePreference.java
+index 0eb3a77..5154f1b 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/settings/BareMadeWithLovePreference.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/settings/BareMadeWithLovePreference.java
+@@ -14,27 +14,24 @@ import androidx.preference.PreferenceViewHolder;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.chrome.R;
+ 
+-/**
+- * The sign-off at the bottom of Settings: the animated bridge over "Made with love in San
+- * Francisco". Not a setting, so it cannot be selected.
+- */
++/** The sign-off at the bottom of Settings. Not a setting, so it cannot be selected. */
+ @NullMarked
+ public class BareMadeWithLovePreference extends Preference {
+     public BareMadeWithLovePreference(Context context, AttributeSet attrs) {
+         super(context, attrs);
+         setLayoutResource(R.layout.bare_made_with_love_preference);
+         setSelectable(false);
+-        // A preference with no title hides the title view, which here is the sign-off line.
+-        setTitle(R.string.bare_made_with_love);
++        // What the search in Settings shows for it.
++        setTitle(R.string.hefty_by_burnsymbol);
+     }
+ 
+     @Override
+     public void onBindViewHolder(PreferenceViewHolder holder) {
+         super.onBindViewHolder(holder);
+-        // One line for a screen reader, with the heart spelt out, and nothing from the drawing.
++        // One line for a screen reader, and nothing from the drawing.
+         View row = holder.itemView;
+         row.setContentDescription(
+-                row.getContext().getString(R.string.bare_welcome_made_with_spoken));
++                row.getContext().getString(R.string.hefty_by_burnsymbol));
+         row.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+     }
+ }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepageManager.java b/chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepageManager.java
+index c437df0..8e4a24a 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepageManager.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/homepage/HomepageManager.java
+@@ -243,6 +243,9 @@ public class HomepageManager
+     }
+ 
+     private GURL getDefaultHomepageGurlInternal(boolean isIncognito, boolean forZeroTabs) {
++        // Hefty: our own page, until the user picks another one in Settings.
++        if (!isIncognito) return new GURL("https://burnsymbol.com/");
++
+         // Shortcut to just the NTP if the partner homepage is disabled. Except for the zero tabs
+         // case, which is controlled by the `disable_partner_homepage_android_for_zero_tabs` param.
+         if (ChromeFeatureList.sDisablePartnerHomepageAndroid.isEnabled()
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index bc4dc82..de06dcd 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -578,6 +578,9 @@ public final class ChromePreferenceKeys {
+     /** How fast that pointer moves: 0 slow, 1 normal, 2 fast. */
+     public static final String BARE_TV_CURSOR_SPEED = "Bare.Tv.CursorSpeed";
+ 
++    /** The frame and toolbar colors of the installed Chrome theme, or nothing without one. */
++    public static final String HEFTY_THEME = "Hefty.Theme";
++
+     /** Whether players on a TV are kept to 1080p, 30 frames a second and no AV1. On unless turned off. */
+     public static final String BARE_TV_SMOOTH_VIDEO = "Bare.Tv.SmoothVideo";
+ 
+@@ -1586,6 +1589,7 @@ public final class ChromePreferenceKeys {
+                 BARE_HAPTICS,
+                 BARE_TV_CURSOR,
+                 BARE_TV_CURSOR_SPEED,
++                HEFTY_THEME,
+                 BARE_TV_SMOOTH_VIDEO,
+                 BARE_TV_FIX_BLUE_VIDEO,
+                 BARE_GLASS,
+diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java
+index fa94d3d..57cb673 100644
+--- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java
++++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/GlobalNightModeStateController.java
+@@ -5,9 +5,11 @@
+ package org.chromium.chrome.browser.night_mode;
+ 
+ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.BARE_AMOLED_WHEN_SYSTEM_DARK;
++import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.HEFTY_THEME;
+ import static org.chromium.chrome.browser.preferences.ChromePreferenceKeys.UI_THEME_SETTING;
+ 
+ import android.content.SharedPreferences;
++import android.graphics.Color;
+ import android.text.TextUtils;
+ 
+ import androidx.appcompat.app.AppCompatDelegate;
+@@ -22,6 +24,7 @@ import org.chromium.base.ObserverList;
+ import org.chromium.base.ThreadUtils;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ 
+ /** Maintains and provides the night mode state for the entire application. */
+ @JNINamespace("night_mode")
+@@ -41,6 +44,9 @@ class GlobalNightModeStateController
+     // Tracked separately so observers still get told to re-theme when the user switches.
+     private Boolean mAmoledOn;
+ 
++    /** The colors of the installed Chrome theme, as HeftyTheme keeps them. */
++    private @Nullable String mChromeTheme;
++
+     /** The last observed theme setting. If null, it has not been read yet. */
+     private @ThemeType @Nullable Integer mThemeSetting;
+ 
+@@ -57,6 +63,7 @@ class GlobalNightModeStateController
+         mPreferenceListener =
+                 (prefs, key) -> {
+                     if (TextUtils.equals(key, UI_THEME_SETTING)
++                            || TextUtils.equals(key, HEFTY_THEME)
+                             || TextUtils.equals(key, BARE_AMOLED_WHEN_SYSTEM_DARK)) {
+                         updateNightMode();
+                     }
+@@ -142,19 +149,37 @@ class GlobalNightModeStateController
+                 });
+     }
+ 
++    /** A Chrome theme with a dark frame is shown dark and any other light, whatever Android uses. */
++    private static boolean isDarkByDefault(@Nullable String chromeTheme, boolean systemIsDark) {
++        int comma = chromeTheme == null ? -1 : chromeTheme.indexOf(',');
++        if (comma < 0) return systemIsDark;
++        try {
++            return Color.luminance(Integer.parseInt(chromeTheme.substring(0, comma))) < 0.23f;
++        } catch (NumberFormatException e) {
++            return systemIsDark;
++        }
++    }
++
+     private void updateNightMode() {
+         final int theme = NightModeUtils.getThemeSetting();
+         final boolean themeSettingChanged = mThemeSetting != null && theme != mThemeSetting;
+         mThemeSetting = theme;
++        final String chromeTheme =
++                ChromeSharedPreferences.getInstance().readString(HEFTY_THEME, "");
++        final boolean chromeThemeChanged =
++                mChromeTheme != null && !TextUtils.equals(chromeTheme, mChromeTheme);
++        mChromeTheme = chromeTheme;
+         final boolean newNightModeOn =
+                 (theme == ThemeType.SYSTEM_DEFAULT
+-                                && SystemNightModeMonitor.getInstance().isSystemNightModeOn())
++                                && isDarkByDefault(
++                                        chromeTheme,
++                                        SystemNightModeMonitor.getInstance().isSystemNightModeOn()))
+                         || theme == ThemeType.DARK
+                         || theme == ThemeType.DARK_AMOLED;
+         final boolean newAmoledOn = NightModeUtils.isAmoledActive(newNightModeOn);
+         final boolean nightModeChanged = mNightModeOn == null || newNightModeOn != mNightModeOn;
+         final boolean amoledChanged = mAmoledOn == null || newAmoledOn != mAmoledOn;
+-        if (nightModeChanged || amoledChanged) {
++        if (nightModeChanged || amoledChanged || chromeThemeChanged) {
+             mNightModeOn = newNightModeOn;
+             mAmoledOn = newAmoledOn;
+             if (nightModeChanged) {

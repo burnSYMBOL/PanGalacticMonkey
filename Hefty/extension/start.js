@@ -1,35 +1,89 @@
-// Search field and a tile for each bookmark, folder by folder. Works without internet.
-let s, path = [];
+// The start page of Slim and Chunky, for Hefty: a search field and a tile for each bookmark, folder by folder. Works without internet.
+const COLOURS = ['#7B3FE4', '#0077C2', '#00897B', '#D84315', '#C2185B', '#5D6D00', '#455A9C'], $ = id => document.getElementById(id);
+let s, path = [], roots = [];
 
-async function show() {
-  const tree = await chrome.bookmarks.getTree(), tiles = [];
+async function show(focus) {
+  roots = (await chrome.bookmarks.getTree())[0].children;
+  const tiles = [], at = path.at(-1);
   // The outermost folders are the browser's own, so what is in them goes together.
-  const at = path.at(-1), inside = at ? (await chrome.bookmarks.getSubTree(at.id))[0].children : tree[0].children.flatMap(f => f.children || []);
-  document.getElementById('where').textContent = at ? at.title : 'Hefty';
-  if (at) tiles.push(tile('\u2190', 'Back', 260, () => { path.pop(); show(); }));
+  let inside;
+  try { inside = at ? (await chrome.bookmarks.getSubTree(at.id))[0].children : roots.flatMap(f => f.children || []); }
+  catch { path.pop(); return show(); } // the folder was removed elsewhere
+  $('where').textContent = at ? at.title : 'PanGalactic Monkey';
+  if (at) tiles.push(tile('\u2190', 'Back', '', () => { path.pop(); show(true); }));
+  for (const b of inside.filter(b => b.children)) tiles.push(tile('\u{1F4C1}', b.title || 'Folder', '', () => { path.push(b); show(true); }, b));
   for (const b of inside) {
-    if (b.children) tiles.push(tile('\u{1F4C1}', b.title || 'Folder', 260, () => { path.push(b); show(); }));
-    else if (/^https?:/.test(b.url)) {
-      const host = new URL(b.url).hostname.replace(/^www\./, '');
-      tiles.push(tile(host[0].toUpperCase(), b.title || host, [...host].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 360, 7), b.url));
-    }
+    if (!/^https?:/.test(b.url)) continue;
+    const host = new URL(b.url).hostname.replace(/^www\./, ''), name = b.title.trim() || host;
+    tiles.push(tile([...name][0].toUpperCase(), name, COLOURS[[...host].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % COLOURS.length], b.url, b));
   }
-  if (!at) tiles.push(tile('\u2699', 'Hefty Monkey', 200, () => chrome.runtime.openOptionsPage()));
-  document.getElementById('tiles').replaceChildren(...tiles);
-  if (at) document.querySelector('.tile').focus();
+  tiles.push(tile('+', 'Add a tile', '', () => edit()));
+  if (!at) tiles.push(tile('\u2699', 'Hefty Monkey', '', () => chrome.runtime.openOptionsPage()));
+  $('tiles').replaceChildren(...tiles);
+  if (focus) tiles[0].focus();
 }
 
-function tile(sign, name, hue, to) {
-  const icon = el('i', { textContent: sign }), t = el(typeof to === 'string' ? 'a' : 'button', { className: 'tile', title: name }, icon, el('span', { textContent: name }));
-  icon.style.setProperty('--h', hue);
-  if (typeof to === 'string') t.href = to;
-  else t.onclick = to;
+function tile(sign, name, colour, to, mark) {
+  const link = typeof to === 'string', t = el(link ? 'a' : 'button', { className: colour ? 'tile' : 'tile plain', title: name }, el('i', { textContent: sign }), el('span', { textContent: name }));
+  if (colour) t.style.setProperty('--c', colour);
+  if (link) t.href = to; else t.onclick = to;
+  // Holding a finger, the mouse's right button and a remote's menu button all arrive here.
+  if (mark) t.oncontextmenu = e => { e.preventDefault(); menu(mark); };
   return t;
 }
 
-document.querySelector('form').onsubmit = e => {
+function ask(title, ...inside) {
+  $('ask').replaceChildren(el('h2', { textContent: title }), ...inside);
+  if (!$('ask').open) $('ask').showModal();
+}
+const choice = (text, run) => el('button', { type: 'button', className: 'row', onclick: async () => { $('ask').close(); await run(); } }, el('span', { textContent: text }));
+
+/** Moves by one tile of the same kind, as folders are always shown first. */
+async function move(b, by) {
+  const all = (await chrome.bookmarks.getChildren(b.parentId)), same = all.filter(x => !x.url === !b.url), to = same[same.findIndex(x => x.id === b.id) + by];
+  // The place is counted before the tile leaves its old one.
+  if (to) await chrome.bookmarks.move(b.id, { parentId: b.parentId, index: all.findIndex(x => x.id === to.id) + (by > 0 ? 1 : 0) });
+  show();
+}
+
+function menu(b) {
+  ask(b.title || b.url, choice(b.url ? 'Edit' : 'Rename', () => edit(b)), choice('Move left', () => move(b, -1)), choice('Move right', () => move(b, 1)),
+    choice('Remove\u2026', () => ask(b.url ? 'Remove this bookmark?' : 'Remove this folder and everything in it?', choice('Remove', async () => {
+      await (b.url ? chrome.bookmarks.remove(b.id) : chrome.bookmarks.removeTree(b.id));
+      show();
+    }), choice('Cancel', () => {}))), choice('Cancel', () => {}));
+}
+
+function edit(b) {
+  const name = el('input', { type: 'text', placeholder: 'Name', value: b ? b.title : '', autocomplete: 'off' });
+  const address = el('input', { type: 'text', placeholder: 'Address, such as example.com', value: b && b.url || '', autocomplete: 'off', inputMode: 'url' });
+  const folder = b && !b.url, form = el('form', { method: 'dialog' }, ...folder ? [name] : [address, name], el('button', { className: 'row' }, el('span', { textContent: 'Save' })), choice('Cancel', () => {}));
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const url = folder ? '' : address.value.trim().replace(/^(?!https?:\/\/)/i, 'https://');
+    if (!folder && (!URL.canParse(url) || !address.value.trim())) return address.focus();
+    const title = name.value.trim() || (folder ? b.title : new URL(url).hostname.replace(/^www\./, ''));
+    if (b) await chrome.bookmarks.update(b.id, folder ? { title } : { title, url });
+    // Without a folder, Chromium puts a new bookmark into its "other" one.
+    else await chrome.bookmarks.create({ title, url, ...path.length ? { parentId: path.at(-1).id } : {} });
+    $('ask').close();
+    show();
+  };
+  ask(!b ? 'Add a tile' : folder ? 'Rename the folder' : 'Edit the tile', form);
+}
+
+function engine() {
+  const name = Object.keys(ENGINES).find(k => ENGINES[k] === s.search) || new URL(s.search).hostname;
+  $('engine').textContent = name + ' \u25BE';
+  $('find').placeholder = `Search with ${name} or enter an address`;
+}
+$('engine').onclick = () => ask('Search with', ...Object.keys(ENGINES).map(k => choice(k, async () => {
+  await chrome.storage.local.set({ search: s.search = ENGINES[k] });
+  engine();
+})));
+$('search').onsubmit = e => {
   e.preventDefault();
-  const text = document.getElementById('find').value;
+  const text = $('find').value;
   if (text.trim()) location.href = go(text, s.search);
 };
-settings().then(x => { paint(s = x); show(); });
+settings().then(x => { paint(s = x); engine(); show(); });

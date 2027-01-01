@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Hefty Monkey",
-  "version": "3.3.0",
+  "version": "3.4.0",
   "description": "What Slim and Chunky have, for Hefty: YouTube without ads, passwords with a PIN, a start page with tiles, highlight colors and backups for all three.",
   "minimum_chrome_version": "120",
   "icons": { "128": "icon.png" },

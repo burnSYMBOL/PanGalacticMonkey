@@ -5,11 +5,11 @@ diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml 
      <string name="bare_tv_cursor_speed_slow">Slow</string>
      <string name="bare_tv_cursor_speed_normal">Normal</string>
      <string name="bare_tv_cursor_speed_fast">Fast</string>
-+    <string name="hefty_news_1">Settings, under Media, has a new Hefty Monkey page: skip sponsors in YouTube videos, lock saved passwords with a PIN, choose your colors, and back everything up.</string>
-+    <string name="hefty_news_2">A start page with your own sites, made for the remote.</string>
-+    <string name="hefty_news_3">The remote pointer can be slow, normal or fast.</string>
-+    <string name="hefty_news_4">Smoother video and Fix blue videos are there too.</string>
-+    <string name="hefty_news_5">Bookmarks can come from any browser, and from a Slim or Chunky backup.</string>
++    <string name="hefty_news_1">The home button opens burnSYMBOL.com, and a new tab opens your bookmarks as tiles. Hold a tile to edit, move or remove it.</string>
++    <string name="hefty_news_2">Chrome themes color the browser: get one from the Chrome Web Store.</string>
++    <string name="hefty_news_3">The Chrome Web Store installs straight from its own page on tablets too.</string>
++    <string name="hefty_news_4">A new icon: the PanGalactic Monkey with an H.</string>
++    <string name="hefty_news_5">Settings, under Media, has the Hefty Monkey page: YouTube sponsors, passwords with a PIN, colors and backup.</string>
      <string name="hefty_monkey_title">Hefty Monkey</string>
      <string name="hefty_monkey_summary">YouTube ads and sponsors, passwords with a PIN, start page, colors and backup</string>
      <string name="bare_tv_smooth_video_title">Smoother video</string>
@@ -24,7 +24,7 @@ diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsN
 +     * The version these lines are about. Hefty also comes out under a new number when only Slim or
 +     * Chunky changed, and then there is no news to show.
 +     */
-+    private static final String NEWS = "3.3.0";
++    private static final String NEWS = "3.4.0";
 +
      private BareWhatsNewOverlay() {}
  

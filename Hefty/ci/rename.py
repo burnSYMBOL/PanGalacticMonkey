@@ -103,6 +103,12 @@ for path in (f for f in found if f.endswith(".xml")):
     write(path, re.sub(r"(<(string|item|plurals)\b[^>]*>)(.*?)(</\2>)",
                        lambda m: m.group(1) + BARE.sub(NEW, m.group(3)) + m.group(4), old, flags=re.S))
 
+# The name under the icon, next to "PanGalactic Monkey Slim" and "PanGalactic Monkey Chunky". Inside it is just Hefty.
+LABEL = "chrome/android/java/res_chromium_base/values/bare_launcher_label.xml"
+text = read(LABEL)
+assert text.count(">%s<" % NEW) == 1, LABEL
+write(LABEL, text.replace(">%s<" % NEW, ">PanGalactic Monkey %s<" % NEW))
+
 # 4. The few names and addresses in code.
 J = "chrome/android/java/src/org/chromium/chrome/browser/"
 for path, old, new in [

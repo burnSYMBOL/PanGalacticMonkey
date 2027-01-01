@@ -1,7 +1,7 @@
-// Settings that the pages and the background share. Whatever costs memory or speed is off at first.
-const DEFAULTS = { youtube: true, sponsors: false, highlight: false, start: false, passwords: false, accent: '#3DFF71', light: false,
+// Settings that the pages and the background share. Whatever costs memory or speed is off at first; the start page isn't one of those.
+const DEFAULTS = { youtube: true, sponsors: false, highlight: false, start: true, passwords: false, accent: '#6FCF87', light: false,
   search: 'https://www.google.com/search?q=%s' };
-const COLORS = { 'Monkey green': '#3DFF71', Blue: '#4C8DFF', Sky: '#5AC8FA', Teal: '#2DD4BF', Purple: '#B07CFF', Pink: '#FF6FB5',
+const COLORS = { 'Monkey green': '#6FCF87', 'Bright green': '#3DFF71', Blue: '#4C8DFF', Sky: '#5AC8FA', Teal: '#2DD4BF', Purple: '#B07CFF', Pink: '#FF6FB5',
   Red: '#FF5C5C', Orange: '#FF9F2E', Yellow: '#FFD83D', White: '#FFFFFF' };
 const ENGINES = { Google: 'https://www.google.com/search?q=%s', DuckDuckGo: 'https://duckduckgo.com/?q=%s', Bing: 'https://www.bing.com/search?q=%s',
   Brave: 'https://search.brave.com/search?q=%s', Startpage: 'https://www.startpage.com/sp/search?query=%s', Ecosia: 'https://www.ecosia.org/search?q=%s' };

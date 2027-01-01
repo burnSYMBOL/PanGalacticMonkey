@@ -178,10 +178,10 @@ index 5292292..d56344e 100644
 +// repository, and Hefty/tools/pack_extension.sh makes the crx. People's
 +// passwords are kept under this id, so it must never change.
 +constexpr char kHelperId[] = "emlobcfaoblmampnckkjicpnclgjcpbf";
-+constexpr char kHelperVersion[] = "3.3.0";
++constexpr char kHelperVersion[] = "3.4.0";
 +constexpr char kHelperAsset[] = "assets/bare/hefty_monkey.crx";
 +constexpr base::FilePath::CharType kHelperCrx[] =
-+    FILE_PATH_LITERAL("hefty_monkey-3.3.0.crx");
++    FILE_PATH_LITERAL("hefty_monkey-3.4.0.crx");
 +
  // What the store copy's user had set, kept until the shipped copy has loaded
  // and the same settings have been applied to it.
