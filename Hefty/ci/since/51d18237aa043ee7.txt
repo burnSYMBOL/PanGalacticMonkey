@@ -1,4 +1,4 @@
-2e3951dd38fe88449e81e4fb87c3a08be934429a3a6f3ead5b444ffdf498ffe6
+7f0f75a7c7eecb13fc3905c4949e6a2b8f84af578b78dbd1c86f3e1592f5547f
 chrome/android/chrome_java_sources.gni
 chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java
@@ -6,3 +6,4 @@ chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyHomeNetwork.java
 chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
 chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyRemote.java
 chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java
+chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java

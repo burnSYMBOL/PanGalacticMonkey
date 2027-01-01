@@ -155,7 +155,7 @@ index 017a6e4..5c6d12a 100644
      <string name="hefty_phone_title">Type from your phone</string>
      <string name="hefty_phone_how">Point your phone\'s camera at this, or open %1$s and type %2$s.\n\nThen type or send links from your phone, on the same Wi-Fi.</string>
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-index 84863e5..2676206 100644
+index 84863e5..31767ef 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 @@ -127,7 +127,10 @@ import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHan
@@ -169,7 +169,15 @@ index 84863e5..2676206 100644
  import org.chromium.chrome.browser.bare.HeftyTheme;
  import org.chromium.chrome.browser.bare.HeftyVoice;
  import org.chromium.chrome.browser.bare.BareStartupProgress;
-@@ -647,8 +650,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -429,7 +432,6 @@ import org.chromium.components.messages.MessageDispatcherProvider;
+ import org.chromium.components.omnibox.AutocompleteInput;
+ import org.chromium.components.omnibox.OmniboxFocusReason;
+ import org.chromium.components.prefs.PrefChangeRegistrar;
+-import org.chromium.components.prefs.PrefService;
+ import org.chromium.components.profile_metrics.BrowserProfileType;
+ import org.chromium.components.signin.metrics.SigninAccessPoint;
+ import org.chromium.components.supervised_user.SupervisedUserConstants;
+@@ -647,8 +649,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              new OneshotSupplierImpl<>();
      private final OneshotSupplierImpl<HubManager> mHubManagerSupplier = new OneshotSupplierImpl<>();
      private final BareTvCursor mBareTvCursor = new BareTvCursor(this);
@@ -183,7 +191,7 @@ index 84863e5..2676206 100644
      private final OneshotSupplierImpl<ModuleRegistry> mModuleRegistrySupplier =
              new OneshotSupplierImpl<>();
      private final TransitiveTopInsetProvider mTransitiveTopInsetProvider =
-@@ -1849,6 +1855,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -1849,6 +1854,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              maybeClearWebstoreDesktopSiteException(originalProfile);
              // Bare Player watches fullscreen from here on; it acts only while it is switched on.
              BarePlayerController.attach(this, getFullscreenManager());
@@ -191,7 +199,7 @@ index 84863e5..2676206 100644
              // Snackbars are kept for the Notifications page unless the user wants them shown.
              BareNotices.install();
              new NavigationPredictorBridge(
-@@ -1937,6 +1944,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -1937,6 +1943,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
          // open. In manual mode this touches no network at all.
          BareUpdateCheck.onBrowserForegrounded();
          mHeftyPhone.start();
@@ -199,7 +207,7 @@ index 84863e5..2676206 100644
          mHeftyMemory.start();
          // While the super#onResumeWithNative call below also invokes #startUmaSession, we call
          // it here (early) as well to setup the UMA activity state for any metrics emitted prior
-@@ -2004,6 +2012,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -2004,6 +2011,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
      @Override
      public void onPauseWithNative() {
          mHeftyPhone.stop();
@@ -207,7 +215,26 @@ index 84863e5..2676206 100644
          mHeftyMemory.stop();
          mTabModelSelector.commitAllTabClosures();
  
-@@ -4803,6 +4812,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -2852,17 +2860,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+                                 mPrefChangeRegistrar.addObserver(
+                                         Pref.INCOGNITO_MODE_AVAILABILITY,
+                                         this::onIncognitoModeAvailabilityChanged);
+-                                final PrefService heftyPrefs =
+-                                        UserPrefs.get(profileProvider.getOriginalProfile());
+-                                mPrefChangeRegistrar.addObserver(
+-                                        HeftyTheme.PREF_THEME_ID,
+-                                        () ->
+-                                                HeftyTheme.onThemeChanged(
+-                                                        heftyPrefs.getString(
+-                                                                HeftyTheme.PREF_THEME_ID)));
+-                                // It can also have changed while no window was open.
+-                                HeftyTheme.onThemeChanged(
+-                                        heftyPrefs.getString(HeftyTheme.PREF_THEME_ID));
++                                HeftyTheme.watch();
+ 
+                                 // The AuxiliarySearchControllerFactory#setIsTablet() must be called
+                                 // before creating the controller which checks
+@@ -4803,6 +4801,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
              mHeftyPhone.show();
              return true;
          }
@@ -222,7 +249,7 @@ index 84863e5..2676206 100644
          if (id == R.id.hefty_voice_id) {
              HeftyVoice.start(assertNonNull(getWindowAndroid()), currentTab);
              return true;
-@@ -5858,6 +5875,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -5858,6 +5864,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
          }
      }
  
@@ -234,7 +261,7 @@ index 84863e5..2676206 100644
      private void showOverview() {
          if (mLayoutManager == null || TabSwitcherUtils.isGridTabSwitcherDisabled()) return;
  
-@@ -5935,6 +5957,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -5935,6 +5946,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
      @Override
      @SuppressWarnings("NullAway")
      public void onDestroyInternal() {
@@ -242,7 +269,7 @@ index 84863e5..2676206 100644
          BarePlayerController.detach(this);
  
          if (mPrefChangeRegistrar != null) {
-@@ -6131,6 +6154,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -6131,6 +6143,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
      @Override
      public boolean dispatchKeyEvent(KeyEvent event) {
          if (mBareTvCursor.dispatchKeyEvent(getActivityTab(), event)) return true;
@@ -2648,6 +2675,139 @@ index 0000000..76c3841
 +        }
 +    }
 +}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java
+index c9ce1bc..24b5a90 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyTheme.java
+@@ -9,6 +9,7 @@ import android.graphics.Bitmap;
+ import android.graphics.BitmapFactory;
+ import android.graphics.Color;
+ import android.os.Build;
++import android.os.FileObserver;
+ 
+ import androidx.annotation.ColorInt;
+ import androidx.core.graphics.ColorUtils;
+@@ -39,27 +40,76 @@ import java.util.HashMap;
+ import java.util.Map;
+ 
+ /**
+- * Gives the browser the colours of the Chrome theme that is installed. Chromium keeps the theme on
+- * Android, but draws nothing with it. Only colours are taken over: where a theme has a picture for
+- * the frame or the toolbar, its average colour is used.
++ * Gives the browser the colours of the Chrome theme that is installed. Chromium installs themes on
++ * Android, but leaves out the part that picks one and draws with it. So this looks for the newest
++ * one among the extensions. Only colours are taken over: where a theme has a picture for the frame
++ * or the toolbar, its average colour is used.
+  */
+ @NullMarked
+ public final class HeftyTheme {
+-    /** Where Chromium keeps the id of the installed theme. */
+-    public static final String PREF_THEME_ID = "extensions.theme.id";
++    private static final int CHANGES =
++            FileObserver.CREATE
++                    | FileObserver.DELETE
++                    | FileObserver.MOVED_TO
++                    | FileObserver.MOVED_FROM;
++
++    private static @Nullable FileObserver sWatcher;
+ 
+     private HeftyTheme() {}
+ 
+-    /** Reads the colours of a theme and keeps them. The night mode controller sees the change. */
+-    public static void onThemeChanged(String id) {
++    private static File extensions() {
++        return new File(PathUtils.getDataDirectory(), "Default/Extensions");
++    }
++
++    /** Looks for a theme now, and again when something is installed or removed. */
++    public static void watch() {
+         PostTask.postTask(
+                 TaskTraits.BEST_EFFORT_MAY_BLOCK,
+                 () -> {
+-                    String colors = read(id);
+-                    PostTask.postTask(TaskTraits.UI_DEFAULT, () -> keep(colors));
++                    startWatching();
++                    look();
+                 });
+     }
+ 
++    private static synchronized void startWatching() {
++        if (sWatcher != null) return;
++        File folder = extensions();
++        // Before the first extension there is nothing to watch.
++        if (!folder.isDirectory() && !folder.mkdirs()) return;
++        sWatcher =
++                new FileObserver(folder, CHANGES) {
++                    @Override
++                    public void onEvent(int event, @Nullable String name) {
++                        if ((event & CHANGES) == 0) return;
++                        // The folder comes first, what belongs in it a moment later. That can take
++                        // longer on a slow TV.
++                        for (int wait : new int[] {1500, 8000}) {
++                            PostTask.postDelayedTask(
++                                    TaskTraits.BEST_EFFORT_MAY_BLOCK, HeftyTheme::look, wait);
++                        }
++                    }
++                };
++        sWatcher.startWatching();
++    }
++
++    private static synchronized void look() {
++        String colors = "";
++        long newest = 0;
++        File[] all = extensions().listFiles();
++        if (all != null) {
++            for (File one : all) {
++                File version = newestVersion(one);
++                if (version == null || version.lastModified() <= newest) continue;
++                String found = read(version);
++                if (found.isEmpty()) continue;
++                newest = version.lastModified();
++                colors = found;
++            }
++        }
++        final String keep = colors;
++        PostTask.postTask(TaskTraits.UI_DEFAULT, () -> keep(keep));
++    }
++
+     private static void keep(String colors) {
+         String kept =
+                 ChromeSharedPreferences.getInstance()
+@@ -68,23 +118,25 @@ public final class HeftyTheme {
+         ChromeSharedPreferences.getInstance().writeString(ChromePreferenceKeys.HEFTY_THEME, colors);
+     }
+ 
+-    /** Returns the frame and toolbar colours as "frame,toolbar", or nothing without a theme. */
+-    private static String read(String id) {
+-        // Other values stand for Chromium's own themes.
+-        if (!id.matches("[a-p]{32}")) return "";
+-        File[] versions =
+-                new File(PathUtils.getDataDirectory(), "Default/Extensions/" + id).listFiles();
+-        if (versions == null) return "";
++    private static @Nullable File newestVersion(File extension) {
++        File[] versions = extension.listFiles();
++        if (versions == null) return null;
+         File newest = null;
+         for (File version : versions) {
+             if (!new File(version, "manifest.json").isFile()) continue;
+             if (newest == null || version.lastModified() > newest.lastModified()) newest = version;
+         }
+-        if (newest == null) return "";
++        return newest;
++    }
++
++    /** Returns the frame and toolbar colours as "frame,toolbar", or nothing if it is no theme. */
++    private static String read(File newest) {
+         try (InputStream in = new FileInputStream(new File(newest, "manifest.json"))) {
+             String text = new String(FileUtils.readStream(in), "UTF-8");
+             // Some themes start with a byte order mark.
+-            JSONObject theme = new JSONObject(text.substring(text.indexOf('{'))).getJSONObject("theme");
++            JSONObject theme =
++                    new JSONObject(text.substring(text.indexOf('{'))).optJSONObject("theme");
++            if (theme == null) return "";
+             Integer frame = part(newest, theme, "frame", "theme_frame");
+             Integer toolbar = part(newest, theme, "toolbar", "theme_toolbar");
+             if (frame == null) frame = toolbar;
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/adaptive/AdaptiveRowController.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/adaptive/AdaptiveRowController.java
 index 11227d9..02562b2 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/bare/adaptive/AdaptiveRowController.java
