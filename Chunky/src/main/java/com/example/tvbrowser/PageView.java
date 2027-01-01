@@ -1,13 +1,19 @@
 package com.example.tvbrowser;
 
 import android.content.Context;
+import android.graphics.Bitmap;
 import android.os.Build;
+import android.util.Log;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.TextureView;
 
 import org.mozilla.gecko.SurfaceViewWrapper;
+import org.mozilla.geckoview.GeckoDisplay;
+import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoView;
+
+import java.lang.reflect.Field;
 
 /**
  * GeckoView, able to go back to its SurfaceView. GeckoView 162 listens only to the first SurfaceView it makes, so
@@ -39,6 +45,24 @@ class PageView extends GeckoView {
         swapTo(BACKEND_SURFACE_VIEW);
         SurfaceView now = child(SurfaceView.class);
         if (now != null) now.getHolder().addCallback(new Tell(now));
+    }
+
+    /** A small picture of what is on screen, or null if there is none to be had. */
+    GeckoResult<Bitmap> picture(int width) {
+        if (getSession() == null || getWidth() == 0 || getHeight() == 0) return GeckoResult.fromValue(null);
+        int high = Math.min(getHeight(), getWidth() * 9 / 16);
+        try {
+            Object display = mDisplay;
+            for (Field f : display.getClass().getDeclaredFields()) {
+                if (f.getType() != GeckoDisplay.class) continue;
+                f.setAccessible(true);
+                // Gecko shrinks it while drawing. capturePixels() would copy the whole screen first.
+                return ((GeckoDisplay) f.get(display)).screenshot().source(0, 0, getWidth(), high).size(width, width * high / getWidth()).capture();
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w("Monkey", "page picture", e);
+        }
+        return GeckoResult.fromValue(null);
     }
 
     private <T> T child(Class<T> kind) {

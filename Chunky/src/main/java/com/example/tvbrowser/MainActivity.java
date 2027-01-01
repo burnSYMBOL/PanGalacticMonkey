@@ -35,6 +35,8 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     private Extensions extensions;
     private PasswordKeeper passwords;
     private Translator translator;
+    private Themes themes;
+    private TabPictures pictures;
 
     interface EachTab { void on(GeckoTab t); }
 
@@ -56,8 +58,11 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         prompts = new Prompts(this);
         extensions = new Extensions(this, runtime.getWebExtensionController());
         passwords = new PasswordKeeper(this);
+        themes = new Themes(this);
+        pictures = new TabPictures(this);
         super.onCreate(state);
         translator = new Translator(this, store);
+        Engine.whenReady(extensions::updateSoon);
     }
 
     @Override
@@ -72,6 +77,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void pageDone() {
         passwords.pageDone();
+        pictures.pageDone((GeckoTab) tab);
         android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
         getSystemService(android.app.ActivityManager.class).getMemoryInfo(m);
         if (m.lowMemory) spare();
@@ -106,7 +112,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     }
 
     private boolean onExtensionPage() {
-        return tab != null && tab.url != null && tab.url.startsWith("moz-extension:");
+        return tab != null && tab.url != null && (tab.url.startsWith("moz-extension:") || popupShows());
     }
 
     @Override
@@ -122,9 +128,71 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void switchTo(Tab t) {
-        GeckoTab before = (GeckoTab) tab;
+        GeckoTab before = (GeckoTab) tab, popup = before != null && before != t && before.isPopup() ? before : null;
         if (before != null && before != t && !((GeckoTab) t).isPopup()) before.notActiveForExtensions();
+        if (popup != null) { // it goes away, and so does the page under it, unless that is the one to see now
+            if (t.opener == popup) t.opener = popup.opener;
+            GeckoTab under = (GeckoTab) popup.opener;
+            if (under != null && under != t) {
+                under.underPopup = false;
+                under.hide();
+                under.notActiveForExtensions();
+            }
+        }
         super.switchTo(t);
+        if (popup != null) closeTab(popup);
+        extensions.tabChanged();
+    }
+
+    // ---- an add-on's pop-up over the page ----
+
+    private boolean popupShows() { return tab != null && ((GeckoTab) tab).isPopup(); }
+
+    private void closePopup() { if (popupShows()) closeTab(tab); }
+
+    @Override
+    protected int popups() {
+        int n = 0;
+        for (Tab t : tabs) if (((GeckoTab) t).isPopup()) n++;
+        return n;
+    }
+
+    /** The bar belongs to the page, so it goes on showing that one's address. */
+    @Override public void onChanged(Tab t) { if (!((GeckoTab) t).isPopup()) super.onChanged(t); }
+
+    @Override public void address() { closePopup(); super.address(); }
+    @Override public void tabs() { closePopup(); pictures.take((GeckoTab) tab, super::tabs); }
+    @Override public void menu() { closePopup(); super.menu(); }
+    @Override public void home() { closePopup(); super.home(); }
+    @Override public void star() { closePopup(); super.star(); }
+    @Override public void reload() { closePopup(); super.reload(); }
+    @Override public void nextTab(int by) { closePopup(); super.nextTab(by); }
+    @Override protected void load(String url) { closePopup(); super.load(url); }
+
+    // ---- looks ----
+
+    @Override protected android.graphics.Bitmap picture(Tab t) { return pictures.of(t); }
+    @Override protected void addTabChoices(List<Panel.Row> rows) { rows.add(pictures.choice()); }
+    @Override protected void addThemes(List<Panel.Row> rows) { rows.add(themes.row()); }
+    @Override protected boolean flipTheme() { return themes.flip(); }
+    @Override protected void takeOffTheme() { themes.takeOff(); }
+    @Override public void themeChanged(Panel p) { super.themeChanged(p); }
+    com.example.tvbrowser.core.PinnedButton pinButton(String label, Runnable r) { return pin(label, r); }
+    void unpinAll() { unpin(); }
+    Themes themes() { return themes; }
+    /** The page on screen, also while a pop-up floats over it. */
+    GeckoTab front() { return (GeckoTab) (popupShows() && tab.opener != null ? tab.opener : tab); }
+    com.example.tvbrowser.core.Store settings() { return store; }
+
+    @Override protected boolean darkens() { return true; }
+
+    /** With the same script as Slim. It comes in when a page loads, so the page loads again. */
+    @Override
+    public void dark() {
+        closePopup();
+        super.dark();
+        Engine.darken(store.darkPages(), this::helperChanged);
+        if (store.darkPages() && extensions.hasDarkReader()) com.example.tvbrowser.core.Ui.toast(this, "Dark Reader is on as well. One of the two is enough");
     }
 
     /** Both kinds of Chunky can be installed on a 64-bit device, so this asks which one is running. */
@@ -255,11 +323,14 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected void restoreEdition(JSONObject o) {
+        if (store.darkPages() != Engine.isOn(Engine.DARK)) dark(store.darkPages());
         if (store.skipSponsors() != Engine.isOn(Engine.SPONSOR)) Engine.turnHelper(Engine.SPONSOR, store.skipSponsors(), this::helperChanged);
         extensions.offer(o);
     }
 
     @Override public void installExtension(String url) { extensions.install(url); }
+
+    private void dark(boolean on) { Engine.darken(on, this::helperChanged); }
 
     void openPage(String url) { openTab(url, tab, true); }
 
@@ -274,8 +345,10 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     GeckoSession openEmpty(boolean show) { return ((GeckoTab) openTab(null, tab, show)).session; }
 
     GeckoSession openPopup() {
-        GeckoTab t = (GeckoTab) openTab(null, tab, false);
-        t.becomePopup();
+        closePopup(); // another add-on's
+        GeckoTab under = (GeckoTab) tab, t = (GeckoTab) openTab(null, under, false);
+        t.becomePopup(new PopupView(this, () -> closeTab(t)));
+        under.underPopup = true;
         switchTo(t);
         return t.session;
     }

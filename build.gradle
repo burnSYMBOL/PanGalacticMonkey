@@ -36,8 +36,10 @@ subprojects {
         def slimmer = tasks.register('slimAssets', Sync) {
             from 'src/main/assets'
             into out
+            // Chunky makes pages dark with the same script as Slim, as one of its own helpers.
+            if (project.name == 'Chunky') from(rootProject.file('Slim/src/main/assets/dark.js')) { into 'dark' }
             filteringCharset = 'UTF-8'
-            inputs.property 'way', 2 // raise this after changing the filter below
+            inputs.property 'way', 3 // raise this after changing the filter below
             filesMatching(['**/*.js', '**/*.html']) {
                 filter { line ->
                     def t = line.trim()

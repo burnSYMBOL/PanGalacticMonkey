@@ -38,7 +38,7 @@ final class Engine {
      * The bridge carries the remote control into the pages. Gecko itself remembers whether YouTube's is on.
      */
     static final String BRIDGE = "bridge", YOUTUBE = "youtube", COLORS = "colors", SMOOTH = "smooth", COUNTER = "counter",
-            MATCH = "match", SPONSOR = "sponsor";
+            MATCH = "match", SPONSOR = "sponsor", DARK = "dark";
     private static final Map<String, WebExtension> helpers = new HashMap<>();
 
     private static boolean ready;
@@ -60,6 +60,7 @@ final class Engine {
                 .inputAutoZoomEnabled(com.example.tvbrowser.core.Kind.TOUCH)
                 .forceUserScalableEnabled(true)
                 .lowMemoryDetection(true)
+                .preferredColorScheme(scheme(store.darkPages()))
                 .extensionsProcessEnabled(true)
                 .extensionsWebAPIEnabled(true) // "Add to Firefox" on addons.mozilla.org
                 .remoteDebuggingEnabled((c.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0)
@@ -79,7 +80,7 @@ final class Engine {
         // All at once: one after another, they held up the first page for more than a second.
         List<GeckoResult<WebExtension>> needed = new ArrayList<>();
         for (String name : new String[]{BRIDGE, YOUTUBE}) needed.add(find(name));
-        for (String name : new String[]{SMOOTH, MATCH, COUNTER, SPONSOR}) if (wants(store, name)) needed.add(turn(name, true));
+        for (String name : new String[]{SMOOTH, MATCH, COUNTER, SPONSOR, DARK}) if (wants(store, name)) needed.add(turn(name, true));
         if (wants(store, COLORS)) needed.add(filterIfNeeded(c));
         GeckoResult.allOf(needed).accept(all -> arrived(), error -> arrived());
         // Pages still open if the helper never arrives.
@@ -113,6 +114,14 @@ final class Engine {
         } catch (IOException e) {
             Log.w("Monkey", "engine settings", e);
         }
+    }
+
+    /** Sites with a dark design of their own show that one. */
+    private static int scheme(boolean dark) { return dark ? GeckoRuntimeSettings.COLOR_SCHEME_DARK : GeckoRuntimeSettings.COLOR_SCHEME_SYSTEM; }
+
+    static void darken(boolean on, Runnable done) {
+        runtime.getSettings().setPreferredColorScheme(scheme(on));
+        turnHelper(DARK, on, done);
     }
 
     static GeckoResult<Void> translate(boolean on) {
@@ -184,6 +193,7 @@ final class Engine {
             case MATCH: return s.matchRate();
             case COUNTER: return s.frameCounter();
             case SPONSOR: return s.skipSponsors();
+            case DARK: return s.darkPages();
             case COLORS: return fixesVideoColors(s);
             default: return true;
         }

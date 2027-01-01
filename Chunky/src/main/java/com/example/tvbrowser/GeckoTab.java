@@ -55,7 +55,11 @@ final class GeckoTab extends Tab {
     private final Activity activity;
     private final Chunky chunky;
     private final GeckoRuntime runtime;
-    private final PageView view;
+    private PageView view;
+    /** Around the card of a pop-up. */
+    private PopupView sheet;
+    /** A pop-up floats over this page, which stays as it is. */
+    boolean underPopup;
     private final Handler handler = new Handler(Looper.getMainLooper());
     final GeckoSession session;
     /** The tab underneath a pop-up stays the one extensions talk about. */
@@ -140,7 +144,7 @@ final class GeckoTab extends Tab {
 
     // ---- Tab ----
 
-    @Override public View view() { return view; }
+    @Override public View view() { return sheet != null ? sheet : view; }
 
     @Override
     public void load(String address) {
@@ -165,13 +169,19 @@ final class GeckoTab extends Tab {
     }
 
     /** Gets ready for an extension's pop-up, which Gecko only loads into a tab that is open. */
-    void becomePopup() {
+    void becomePopup(PopupView card) {
         isPopup = true;
+        sheet = card;
+        view = card.page;
         started = true;
         open();
     }
 
     boolean isPopup() { return isPopup; }
+
+    boolean canPicture() { return visible && !isPopup && !fullscreen && session.isOpen() && view.getSession() == session && view.isShown(); }
+
+    GeckoResult<android.graphics.Bitmap> picture(int width) { return view.picture(width); }
 
     private void open() {
         close(); // it was given up a moment ago
@@ -209,7 +219,10 @@ final class GeckoTab extends Tab {
     @Override
     public void show(FrameLayout stage) {
         visible = true;
-        if (view.getParent() == null) stage.addView(view, 0, new FrameLayout.LayoutParams(-1, -1));
+        underPopup = false;
+        if (sheet != null) {
+            if (sheet.getParent() == null) stage.addView(sheet, new FrameLayout.LayoutParams(-1, -1));
+        } else if (view.getParent() == null) stage.addView(view, 0, new FrameLayout.LayoutParams(-1, -1));
         if (session.isOpen()) attach();
         else if (started) Engine.whenReady(this::revive);
         else waitForEngine(0);
@@ -225,7 +238,7 @@ final class GeckoTab extends Tab {
     private void attach() {
         if (view.getSession() != session) {
             if (view.getSession() != null) view.releaseSession();
-            view.coverUntilFirstPaint(Color.WHITE);
+            view.coverUntilFirstPaint(isPopup && !store.light() ? 0xFF1F1F1F : Color.WHITE);
             view.setSession(session);
         }
         session.setActive(true);
@@ -239,9 +252,11 @@ final class GeckoTab extends Tab {
 
     @Override
     public void hide() {
+        if (underPopup) return;
         if (visible) Recolor.stop(view);
         visible = false;
         detach();
+        if (sheet != null && sheet.getParent() != null) ((FrameLayout) sheet.getParent()).removeView(sheet);
         if (!session.isOpen()) return;
         session.setPriorityHint(GeckoSession.PRIORITY_DEFAULT);
         session.setActive(false);
@@ -269,7 +284,7 @@ final class GeckoTab extends Tab {
 
     @Override
     public void discard() {
-        if (isPopup || !started || !session.isOpen()) return;
+        if (isPopup || underPopup || !started || !session.isOpen()) return;
         dropPort();
         detach();
         // hide() had Gecko send how far the page was scrolled. That takes a moment to arrive.
@@ -349,6 +364,10 @@ final class GeckoTab extends Tab {
     @Override
     public void scroll(float x, float y, float dx, float dy) {
         if (fullscreen || !session.isOpen()) return;
+        if (sheet != null) {
+            x = Math.max(1, Math.min(x - view.getLeft(), view.getWidth() - 1));
+            y = Math.max(1, Math.min(y - view.getTop(), view.getHeight() - 1));
+        }
         pointer[0].id = 0;
         pointer[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;
         coords[0].x = x;

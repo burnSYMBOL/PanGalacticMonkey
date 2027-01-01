@@ -25,18 +25,18 @@ public final class Theme {
     }
 
     /** 1 for the same brightness, 21 for black on white. */
-    static double contrast(int a, int b) {
+    public static double contrast(int a, int b) {
         double x = luminance(a), y = luminance(b);
         return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
     }
 
     /** Black or white, whichever is easier to read on this colour. */
-    static int inkOn(int c) {
+    public static int inkOn(int c) {
         return contrast(c, 0xFF000000) >= contrast(c, 0xFFFFFFFF) ? 0xFF000000 : 0xFFFFFFFF;
     }
 
     /** The colour itself, moved towards black or white only as far as this contrast needs. */
-    static int readable(int c, int background, double wanted) {
+    public static int readable(int c, int background, double wanted) {
         int to = inkOn(background);
         for (int step = 0; step < 20; step++) {
             int m = mix(c, to, step / 20f);
@@ -46,7 +46,7 @@ public final class Theme {
     }
 
     /** The colour itself, moved only as far as needed to stand out as a highlight next to these. */
-    static int visible(int c, int... backgrounds) {
+    public static int visible(int c, int... backgrounds) {
         int to = inkOn(backgrounds[0]);
         for (int step = 0; step < 20; step++) {
             int m = mix(c, to, step / 20f);
@@ -65,7 +65,7 @@ public final class Theme {
     /** For the outline around links, on pages that may be white or black. */
     static int outline(int c) { return visible(visible(c, 0xFFFFFFFF), 0xFF000000); }
 
-    static int mix(int a, int b, float part) {
+    public static int mix(int a, int b, float part) {
         int out = 0xFF;
         for (int shift = 16; shift >= 0; shift -= 8) {
             int x = a >> shift & 255, y = b >> shift & 255;

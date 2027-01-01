@@ -1,0 +1,4 @@
+- The start page and new tabs show your bookmarks, as in Slim and Chunky
+- Chrome themes work
+- The app is now called PanGalactic Monkey Hefty
+- New icon, with an H for Hefty

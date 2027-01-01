@@ -1,0 +1,7 @@
+- Firefox themes: pick one from Mozilla's add-on store, with a picture of each
+- Extension buttons in the toolbar. Chunky asks after each install
+- An extension's controls open over the page, so you see changes as you make them
+- Dark pages built in, with one button
+- Extensions can update by themselves (off at first)
+- The list of tabs can show pictures of the pages (off at first)
+- New icon

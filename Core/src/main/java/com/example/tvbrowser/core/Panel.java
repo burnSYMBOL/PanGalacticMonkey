@@ -46,6 +46,7 @@ public final class Panel extends Dialog {
         Adjust adjust;
         boolean keepOpen;
         Integer swatch;
+        android.graphics.Bitmap picture;
 
         public Row(String title, Runnable click) {
             this.title = title;
@@ -56,6 +57,8 @@ public final class Panel extends Dialog {
         public Row value(String s) { value = s; return this; }
         /** A dot of this colour at the end of the row. */
         Row swatch(int color) { value = ""; swatch = color; return this; }
+        /** Beside the words, or under them if it is very wide. */
+        public Row picture(android.graphics.Bitmap b) { picture = b; return this; }
         /** A second button at the end of the row, reached with Right. */
         public Row extra(String label, Runnable r) { extra = label; extraClick = r; return this; }
         /** Left and Right change a value. */
@@ -465,6 +468,7 @@ public final class Panel extends Dialog {
         final TextView value = new TextView(getContext());
         final TextView extra = new TextView(getContext());
         final LinearLayout main = new LinearLayout(getContext());
+        android.widget.ImageView picture;
         final TextView less = Kind.TOUCH ? new TextView(getContext()) : null;
 
         RowView(Context c) {
@@ -503,7 +507,35 @@ public final class Panel extends Dialog {
             addView(extra, lp);
         }
 
+        private void show(android.graphics.Bitmap b) {
+            if (picture != null && picture.getTag() == b) {
+                picture.setVisibility(VISIBLE);
+                return;
+            }
+            if (picture != null) ((ViewGroup) picture.getParent()).removeView(picture);
+            picture = new android.widget.ImageView(getContext());
+            picture.setImageBitmap(b);
+            picture.setTag(b);
+            picture.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+            picture.setOutlineProvider(new android.view.ViewOutlineProvider() {
+                @Override public void getOutline(View v, android.graphics.Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.dp(getContext(), 6)); }
+            });
+            picture.setClipToOutline(true);
+            int gap = Ui.dp(getContext(), 10);
+            if (b.getWidth() > 3 * b.getHeight()) {
+                LayoutParams lp = new LayoutParams(-1, Ui.dp(getContext(), 44));
+                lp.topMargin = gap / 2;
+                ((LinearLayout) title.getParent()).addView(picture, lp);
+            } else {
+                LayoutParams lp = new LayoutParams(Ui.dp(getContext(), 128), Ui.dp(getContext(), 72));
+                lp.rightMargin = gap;
+                main.addView(picture, 0, lp);
+            }
+        }
+
         void bind(Row r, boolean sel, boolean onExtraNow, int index) {
+            if (r.picture != null) show(r.picture);
+            else if (picture != null) picture.setVisibility(GONE);
             boolean mainSel = sel && !onExtraNow, extraSel = sel && onExtraNow;
             title.setText(r.title);
             subtitle.setText(r.subtitle);

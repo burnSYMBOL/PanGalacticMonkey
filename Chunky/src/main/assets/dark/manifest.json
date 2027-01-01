@@ -1,0 +1,15 @@
+{
+  "manifest_version": 2,
+  "name": "PanGalacticMonkey dark pages",
+  "version": "3.4.0",
+  "description": "Makes light pages dark. dark.js is Slim's. Raise the version whenever it changes, or installed copies keep the old one.",
+  "browser_specific_settings": { "gecko": { "id": "dark@tvbrowser" } },
+  "content_scripts": [{
+    "matches": ["<all_urls>"],
+    "js": ["dark.js"],
+    "run_at": "document_start",
+    "all_frames": true,
+    "match_about_blank": true,
+    "world": "MAIN"
+  }]
+}

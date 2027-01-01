@@ -3,6 +3,7 @@ package com.example.tvbrowser;
 import android.util.Log;
 
 import com.example.tvbrowser.core.Panel;
+import com.example.tvbrowser.core.PinnedButton;
 import com.example.tvbrowser.core.Ui;
 import com.example.tvbrowser.core.Urls;
 
@@ -23,7 +24,7 @@ import java.util.Map;
 
 /** Firefox extensions: installing, their pop-ups and settings, and the screen that lists them. */
 final class Extensions implements WebExtensionController.PromptDelegate, WebExtension.ActionDelegate,
-        WebExtension.TabDelegate, WebExtension.SessionTabDelegate {
+        WebExtension.TabDelegate, WebExtension.SessionTabDelegate, WebExtensionController.AddonManagerDelegate {
     private static final String LATEST = "https://addons.mozilla.org/firefox/downloads/latest/";
     private static final String DARK_READER = "addon@darkreader.org";
     /** Name, id, address and purpose of the suggested ones. */
@@ -51,6 +52,9 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
         activity = a;
         controller = c;
         c.setPromptDelegate(this);
+        c.setAddonManagerDelegate(this);
+        pinned.addAll(java.util.Arrays.asList(prefs().getString("toolbar", "").split("\n")));
+        pinned.remove("");
         Engine.whenReady(this::refresh);
     }
 
@@ -69,8 +73,143 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
                 }
                 activity.eachTab(t -> watch(e, t));
             }
+            showPinned();
             if (panel != null && panel.isShowing()) panel.refresh();
         }, e -> Log.w("Monkey", "extension list", e));
+    }
+
+    private android.content.SharedPreferences prefs() { return activity.getSharedPreferences("chunky", 0); }
+
+    // ---- their buttons in the bar ----
+
+    private static final int ROOM = 6;
+    /** Ids, from left to right. */
+    private final List<String> pinned = new ArrayList<>();
+    private final Map<String, PinnedButton> buttons = new HashMap<>();
+    /** What a button looks like for one page, such as the number of blocked ads. */
+    private final Map<GeckoSession, Map<String, WebExtension.Action>> onPage = new java.util.WeakHashMap<>();
+    private final Map<String, org.mozilla.geckoview.Image> drawn = new HashMap<>();
+    private String fresh; // just installed, so the question about its button is still to come
+
+    private void showPinned() {
+        if (buttons.isEmpty() && pinned.isEmpty()) return;
+        activity.unpinAll();
+        buttons.clear();
+        drawn.clear();
+        for (String id : pinned) {
+            WebExtension e = find(id);
+            if (e == null || !e.metaData.enabled) continue;
+            buttons.put(id, activity.pinButton(name(e), () -> openPopup(e)));
+            draw(id);
+        }
+    }
+
+    void tabChanged() { for (String id : buttons.keySet()) draw(id); }
+
+    private void draw(String id) {
+        PinnedButton b = buttons.get(id);
+        WebExtension e = find(id);
+        if (b == null || e == null || activity.front() == null) return;
+        WebExtension.Action a = actions.get(id);
+        Map<String, WebExtension.Action> here = onPage.get(activity.front().session);
+        if (here != null && here.get(id) != null) a = a == null ? here.get(id) : here.get(id).withDefault(a);
+        b.badge(a == null ? null : a.badgeText, a == null || a.badgeBackgroundColor == null ? 0xFF55555E : a.badgeBackgroundColor,
+                a == null || a.badgeTextColor == null ? 0xFFFFFFFF : a.badgeTextColor);
+        b.setImageAlpha(a == null || Boolean.FALSE.equals(a.enabled) ? 110 : 255);
+        org.mozilla.geckoview.Image icon = a != null && a.icon != null ? a.icon : e.metaData.icon;
+        if (icon == null || icon == drawn.get(id)) return;
+        drawn.put(id, icon);
+        icon.getBitmap(Ui.dp(activity, 24)).accept(p -> { if (p != null && drawn.get(id) == icon) b.setImageBitmap(p); },
+                x -> Log.w("Monkey", "button picture", x));
+    }
+
+    private void pin(WebExtension e, boolean on) {
+        if (on && pinned.size() >= ROOM) {
+            Ui.toast(activity, "The toolbar has room for " + ROOM + ". Take one off first");
+            return;
+        }
+        pinned.remove(e.id);
+        if (on) pinned.add(e.id);
+        keepPinned();
+        showPinned();
+    }
+
+    private void keepPinned() { prefs().edit().putString("toolbar", android.text.TextUtils.join("\n", pinned)).apply(); }
+
+    private void offerButton(WebExtension e) {
+        if (pinned.contains(e.id) || pinned.size() >= ROOM) return;
+        new Panel(activity, "Add " + name(e) + " to the toolbar?")
+                .message("One press then opens its controls over the page, so you see every change as you make it.").rows(rows -> {
+            rows.add(new Panel.Row("Add to the toolbar", () -> {
+                pin(e, true);
+                if (panel != null) panel.dismiss(); // so that the button can be seen
+            }));
+            rows.add(new Panel.Row("Not now", null).subtitle("Later: Extensions \u2192 " + name(e)));
+        }).show();
+    }
+
+    boolean hasDarkReader() {
+        WebExtension e = find(DARK_READER);
+        return e != null && e.metaData.enabled;
+    }
+
+    // ---- news from Gecko, also about what a web page installed ----
+
+    @Override
+    public void onInstalled(WebExtension e) {
+        if (e.id.endsWith("@tvbrowser") || find(e.id) != null) return; // one of ours, or an update
+        fresh = e.id;
+        refresh();
+    }
+
+    @Override
+    public void onInstallationFailed(WebExtension e, WebExtension.InstallException x) {
+        // Gecko turns themes down. From the address of the page it can still be had.
+        if (x == null || x.code != WebExtension.InstallException.ErrorCodes.ERROR_UNSUPPORTED_ADDON_TYPE || getting != null) return;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("https://addons\\.mozilla\\.org/.*/addon/([^/?#]+)").matcher(activity.front().url);
+        if (m.find()) activity.themes().fromStorePage(m.group(1));
+    }
+
+    // ---- updates without being asked for ----
+
+    private static final long DAY = 86_400_000;
+    private boolean quiet, silent;
+    /** Add-ons whose update waits for a yes, because it wants more access. */
+    private final java.util.Set<String> wantMore = new java.util.HashSet<>();
+
+    private boolean updates() { return prefs().getBoolean("addon_updates", false); }
+
+    /** Once a day, and not while the first pages load. One after another, so that it never gets in the way. */
+    void updateSoon() {
+        if (updates() && System.currentTimeMillis() - prefs().getLong("addons_checked", 0) > DAY) {
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> updateAll(null), 60_000);
+        }
+    }
+
+    /** @param told null to work in silence */
+    private void updateAll(java.util.function.Consumer<String> told) {
+        if (quiet || activity.isDestroyed()) return;
+        quiet = true;
+        silent = told == null;
+        updateNext(new ArrayList<>(installed), new ArrayList<>(), told);
+    }
+
+    private void updateNext(List<WebExtension> left, List<String> done, java.util.function.Consumer<String> told) {
+        if (left.isEmpty()) {
+            quiet = silent = false;
+            prefs().edit().putLong("addons_checked", System.currentTimeMillis()).apply();
+            refresh();
+            if (told != null) told.accept(done.isEmpty() ? "All add-ons are up to date" : "Updated: " + android.text.TextUtils.join(", ", done));
+            return;
+        }
+        WebExtension e = left.remove(0);
+        controller.update(e).accept(now -> {
+            if (now != null) done.add(name(now));
+            updateNext(left, done, told);
+        }, x -> {
+            Log.w("Monkey", "add-on update", x);
+            updateNext(left, done, told);
+        });
     }
 
     void watch(GeckoTab t) {
@@ -89,9 +228,20 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
             panel.message(busy);
             for (WebExtension e : installed) {
                 rows.add(new Panel.Row(name(e), () -> manage(e))
-                        .subtitle("Version " + e.metaData.version)
+                        .subtitle("Version " + e.metaData.version + (wantMore.contains(e.id) ? " \u00b7 Its update wants more access" : ""))
                         .value(e.metaData.enabled ? "ON" : "OFF"));
             }
+            if (!installed.isEmpty()) {
+                rows.add(new Panel.Row("Update add-ons automatically", () -> {
+                    prefs().edit().putBoolean("addon_updates", !updates()).apply();
+                    updateSoon();
+                }).subtitle("Once a day, while you browse").value(updates() ? "ON" : "OFF").stay());
+                rows.add(new Panel.Row("Check all for updates now", () -> {
+                    Ui.toast(activity, "Looking for updates\u2026");
+                    updateAll(news -> Ui.toast(activity, news));
+                }).stay());
+            }
+            rows.add(new Panel.Row("Firefox themes\u2026", activity.themes()::show).subtitle("New colors and pictures for the browser"));
             rows.add(new Panel.Row("Suggested add-ons\u2026", this::suggest).subtitle("Block ads, dark pages, userscripts and more"));
             rows.add(new Panel.Row("+ Other extension\u2026", () ->
                     new Panel(activity, "Extension address").input("https://example.com/extension.xpi", "", true,
@@ -123,7 +273,7 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
 
     JSONArray list() throws JSONException {
         JSONArray all = new JSONArray();
-        for (WebExtension e : installed) all.put(new JSONObject().put("id", e.id).put("name", name(e)));
+        for (WebExtension e : installed) all.put(new JSONObject().put("id", e.id).put("name", name(e)).put("toolbar", pinned.contains(e.id)));
         return all;
     }
 
@@ -137,8 +287,12 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
         for (int i = 0; all != null && i < all.length(); i++) {
             JSONObject e = all.optJSONObject(i);
             String id = e == null ? "" : e.optString("id");
-            if (id.matches("[\\w.@{}+-]{1,100}")) missing.put(id, e.optString("name", id));
+            if (!id.matches("[\\w.@{}+-]{1,100}")) continue;
+            missing.put(id, e.optString("name", id));
+            if (e.optBoolean("toolbar") && !pinned.contains(id) && pinned.size() < ROOM) pinned.add(id);
         }
+        keepPinned();
+        showPinned();
         for (WebExtension e : installed) missing.remove(e.id);
         if (missing.isEmpty()) return;
         panel = new Panel(activity, "Add-ons from your backup").rows(rows -> {
@@ -165,9 +319,14 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
     private void manage(WebExtension e) {
         new Panel(activity, name(e)).message(e.metaData.description).rows(rows -> {
             rows.add(new Panel.Row("Open", () -> openPopup(e)).subtitle("What its toolbar button does"));
+            if (actions.containsKey(e.id)) rows.add(new Panel.Row("Show in the toolbar", () -> pin(e, !pinned.contains(e.id)))
+                    .value(pinned.contains(e.id) ? "ON" : "OFF").stay());
             rows.add(new Panel.Row("Settings", () -> onOpenOptionsPage(e)));
             rows.add(new Panel.Row(e.metaData.enabled ? "Turn off" : "Turn on", () -> toggle(e)));
-            rows.add(new Panel.Row("Check for update", () -> update(e)));
+            rows.add(new Panel.Row("Check for update", () -> {
+                silent = false;
+                update(e);
+            }));
             rows.add(new Panel.Row("Remove", () -> Panel.ask(activity, "Remove " + name(e) + "?", null, "Remove",
                     () -> controller.uninstall(e).accept(v -> changed("Removed: " + name(e)), this::failed))));
             rows.add(new Panel.Row("Back", this::show));
@@ -199,10 +358,24 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
 
     // ---- installing ----
 
+    private String getting;
+
     void install(String url) {
+        getting = url;
         busy = "Getting the extension\u2026";
         Ui.toast(activity, busy);
-        controller.install(url).accept(e -> changed("Installed: " + name(e)), this::failed);
+        controller.install(url).accept(e -> {
+            getting = null;
+            changed("Installed: " + name(e));
+        }, x -> {
+            getting = null;
+            if (!(x instanceof WebExtension.InstallException)
+                    || ((WebExtension.InstallException) x).code != WebExtension.InstallException.ErrorCodes.ERROR_UNSUPPORTED_ADDON_TYPE) failed(x);
+            else { // a theme, most likely
+                busy = null;
+                activity.themes().get(url, null);
+            }
+        });
     }
 
     private void changed(String news) {
@@ -241,6 +414,11 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
 
     @Override
     public GeckoResult<AllowOrDeny> onUpdatePrompt(WebExtension e, String[] permissions, String[] origins, String[] data) {
+        if (silent) { // nobody asked for it just now, so no question over a film
+            wantMore.add(e.id);
+            return GeckoResult.fromValue(AllowOrDeny.DENY);
+        }
+        wantMore.remove(e.id);
         return allow("Update " + name(e) + "?", wants(permissions, origins), "Update");
     }
 
@@ -284,6 +462,12 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
     public void onBrowserAction(WebExtension e, GeckoSession s, WebExtension.Action a) {
         // The page's own version (badge, pop-up) wins over the general one when it is clicked.
         if (s == null) actions.put(e.id, a);
+        else onPage.computeIfAbsent(s, x -> new HashMap<>()).put(e.id, a);
+        if (buttons.containsKey(e.id) && (s == null || activity.front() != null && activity.front().session == s)) draw(e.id);
+        if (s == null && e.id.equals(fresh)) {
+            fresh = null;
+            offerButton(e);
+        }
     }
 
     private void openPopup(WebExtension e) {

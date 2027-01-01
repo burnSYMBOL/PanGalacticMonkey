@@ -17,10 +17,24 @@ public final class Ui {
     public static int accent, onAccent, accentText;
     static int bar, ink, soft, faint, panel, button, row, rowButton, field, startPage, startButton, folder;
 
+    /** Colours and a picture for the bar, from a theme that someone installed. Only Chunky has these. */
+    public static final class Skin {
+        public boolean light;
+        public int bar, ink, field, fieldInk, accent;
+        public Drawable picture;
+    }
+
+    /** Null while the browser wears its own colours. */
+    public static Skin skin;
+
     static { theme(false, Theme.DEFAULT_ACCENT); }
 
     /** Sets every colour. Screens already built have to be painted again. */
     static void theme(boolean lightBars, int highlight) {
+        if (skin != null) {
+            lightBars = skin.light;
+            highlight = skin.accent;
+        }
         light = lightBars;
         bar = light ? WHITE : BLACK;
         ink = light ? 0xFF16161A : WHITE;
@@ -34,6 +48,11 @@ public final class Ui {
         startPage = light ? 0xFFF4F4F7 : 0xFF0C0C10;
         startButton = light ? WHITE : 0xFF24242B;
         folder = light ? 0xFF6B6B78 : 0xFF2B2B33;
+        if (skin != null) {
+            bar = skin.bar;
+            panel = Theme.mix(panel, bar, 0.14f);
+            startPage = Theme.mix(startPage, bar, 0.1f);
+        }
         accent = Theme.visible(highlight, row, button, panel, rowButton);
         onAccent = Theme.inkOn(accent);
         accentText = Theme.readable(highlight, light ? panel : row, 4.5);
@@ -76,7 +95,7 @@ public final class Ui {
         s.addState(new int[]{android.R.attr.state_selected}, round(c, rowButton, 24));
         Drawable d = round(c, normal == 1 ? 0 : normal, normal == 1 ? 6 : 24);
         if (normal == 1) {
-            ((GradientDrawable) d).setStroke(dp(c, 2), ink);
+            ((GradientDrawable) d).setStroke(dp(c, 2), skin != null ? skin.ink : ink);
             d = new android.graphics.drawable.InsetDrawable(d, dp(c, 9), dp(c, 6), dp(c, 9), dp(c, 6));
         }
         s.addState(new int[0], d);

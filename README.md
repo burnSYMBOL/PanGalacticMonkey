@@ -74,6 +74,8 @@
 | YouTube without ads | ✅ Built in | ✅ Built in | ✅ Built in, and through uBlock Origin |
 | Hide cookie pop-ups | ✅ Off at first | 🧩 Suggested add-on | ✅ Off at first, in uBlock Origin |
 | Extensions | ❌ | ✅ **Firefox add-ons**, five suggested ones | ✅ **Chrome extensions** |
+| Extension buttons in the toolbar | ❌ | ✅ Asks after each install | ✅ |
+| Extensions update by themselves | ❌ | ✅ Off at first | ✅ |
 | Userscripts | ✅ Built in | 🧩 With Tampermonkey | 🧩 With Tampermonkey |
 | Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | ✅ Off at first |
 | **VIDEO** | | | |
@@ -89,6 +91,7 @@
 | Reopen closed tabs | ✅ | ✅ | ✅ |
 | Tabs come back next time | ✅ On TV, off at first | ✅ On TV, off at first | ✅ |
 | Tab groups | ❌ | ❌ | ✅ |
+| Pictures of the open tabs | ❌ | ✅ Off at first | ✅ |
 | Private browsing | ✅ | ✅ | ✅ |
 | **PASSWORDS AND FORMS** | | | |
 | Saved passwords | ❌ | ✅ Encrypted, with a PIN, off at first | ✅ Encrypted, with a PIN, off at first |
@@ -106,8 +109,9 @@
 | Share pages and links | ✅ | ✅ | ✅ |
 | **MAKE IT YOURS** | | | |
 | Light and dark | ✅ | ✅ | ✅ |
-| Dark web pages | ✅ Built in, one button | 🧩 With Dark Reader | 🧩 With Dark Reader |
+| Dark web pages | ✅ Built in, one button | ✅ Built in, one button, or with Dark Reader | 🧩 With Dark Reader |
 | Highlight color | ✅ Any color | ✅ Any color | ✅ A set of colors |
+| Themes from a store | ❌ | ✅ Firefox themes | ✅ Chrome themes |
 | User agent switcher | ✅ 6 to pick from, or your own | ✅ 6 to pick from, or your own | ✔️ Desktop or phone site |
 | Settings for single sites | ✅ | ✅ | ✅ |
 | Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ Off at first |
@@ -172,7 +176,7 @@
 
 ## 🦍 Chunky
 
-**Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. It suggests five good ones, one press each. It also saves passwords behind a PIN, keeps videos in a small window, and does nearly everything Slim does. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
+**Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. It suggests five good ones, one press each, and their buttons can sit in the toolbar: open Dark Reader over the page and watch the page change as you set it. Firefox themes work too. It also saves passwords behind a PIN, keeps videos in a small window, and does nearly everything Slim does. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
 
 <img src="docs/art/slide-chunky.jpg" width="100%" alt="Chunky, a TV browser with Firefox add-ons: uBlock Origin, YouTube without ads, blue video fix"/>
 
@@ -215,13 +219,24 @@
 - Ten highlight colors, or mix your own with Left and Right, or type a color code  
 - The highlight always stays easy to see, whatever color you pick  
 
-**🌗 Dark Pages (Slim)**
+**🌗 Dark Pages (Slim & Chunky)**
 
 - The half-filled circle in the toolbar turns web pages dark and back. On phones it is at the top of the menu  
 - Photos keep their colors, and sites with their own dark design use that  
 - Off until you turn it on, and remembered for next time  
 - Grown from a userscript by burnSYMBOL  
-- In Chunky, the Dark Reader add-on does this  
+- In Chunky, the Dark Reader add-on gives you more to set. Use one or the other  
+
+**🎨 Firefox Themes (Chunky)**
+
+- Menu → **Theme** → **Firefox themes**: the popular ones from Mozilla's add-on store with a picture of each, or search for one  
+- Press one to try it on. Colors and pictures go on the toolbar, and the menus take the same colors  
+- Themes with a light and a dark look switch between the two  
+
+**🗂️ Pictures of the Tabs (Chunky)**
+
+- The list of tabs can show what each page looks like  
+- Off until you turn it on. Kept in memory only  
 
 **🖱️ Dual Navigation Modes**
 
@@ -408,6 +423,9 @@
 - Install from `.xpi` links 
 - Install from URL 
 - Full extensions manager   
+- After an install, Chunky asks if you want the extension's button in the toolbar. It holds six  
+- The button opens the extension's controls over the page, so you see each change as you make it  
+- Extensions can update by themselves once a day. Off until you turn it on. An update that wants more access waits for your yes  
 - Settings pages of extensions scroll and click with the remote  
 - Takes the place of Slim's built-in ad blocker and userscripts
 

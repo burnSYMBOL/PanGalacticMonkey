@@ -80,7 +80,7 @@ final class TopBar extends LinearLayout {
     /** Upright phones only have room for the address, Reload, the tabs and the menu. */
     boolean small() { return getResources().getConfiguration().screenWidthDp < 600; }
 
-    private boolean stays(View v) { return v == address || v == reload || v == tabs || v == getChildAt(getChildCount() - 1); }
+    private boolean stays(View v) { return v instanceof PinnedButton && ((PinnedButton) v).first || v == address || v == reload || v == tabs || v == getChildAt(getChildCount() - 1); }
 
     void fit() {
         for (int i = 0; i < getChildCount(); i++) {
@@ -116,17 +116,42 @@ final class TopBar extends LinearLayout {
 
     /** Puts on the colours of the current theme. */
     void paint() {
-        setBackgroundColor(Ui.bar);
-        ColorStateList ink = new ColorStateList(
-                new int[][]{{android.R.attr.state_focused}, {android.R.attr.state_activated}, {}},
-                new int[]{Ui.onAccent, Ui.onAccent, Ui.ink});
+        if (Ui.skin != null && Ui.skin.picture != null) setBackground(Ui.skin.picture);
+        else setBackgroundColor(Ui.bar);
+        ColorStateList ink = ink(Ui.skin != null ? Ui.skin.ink : Ui.ink);
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            v.setBackground(Ui.buttonBackground(getContext(), v == address ? Ui.button : v == tabs ? 1 : 0));
+            v.setBackground(Ui.buttonBackground(getContext(), v == address ? Ui.skin != null ? Ui.skin.field : Ui.button : v == tabs ? 1 : 0));
             if (v instanceof ImageButton) ((ImageButton) v).setImageTintList(ink);
             else ((TextView) v).setTextColor(ink);
         }
         address.setHintTextColor(Ui.faint);
+        if (Ui.skin != null) address.setTextColor(ink(Ui.skin.fieldInk));
+    }
+
+    private static ColorStateList ink(int normal) {
+        return new ColorStateList(new int[][]{{android.R.attr.state_focused}, {android.R.attr.state_activated}, {}},
+                new int[]{Ui.onAccent, Ui.onAccent, normal});
+    }
+
+    // ---- buttons of add-ons ----
+
+    PinnedButton pin(String label, Runnable r) {
+        PinnedButton b = new PinnedButton(getContext());
+        b.setContentDescription(label);
+        b.setBackground(Ui.buttonBackground(getContext(), 0));
+        int before = 0;
+        for (int i = 0; i < getChildCount(); i++) if (getChildAt(i) instanceof PinnedButton) before++;
+        b.first = before < 2;
+        add(b, Ui.dp(getContext(), 44), r);
+        removeView(b);
+        addView(b, indexOfChild(dark != null ? dark : cursor));
+        if (Kind.TOUCH) fit();
+        return b;
+    }
+
+    void unpin() {
+        for (int i = getChildCount() - 1; i >= 0; i--) if (getChildAt(i) instanceof PinnedButton) removeViewAt(i);
     }
 
     private ImageButton icon(String outline, String label, Runnable r) {

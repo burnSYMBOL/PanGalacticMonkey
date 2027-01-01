@@ -74,6 +74,17 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected boolean darkens() { return false; }
     protected abstract void addEditionMenu(List<Panel.Row> rows);
     protected abstract Downloads.Fetcher fetcher();
+    /** What a tab looked like, where pictures of tabs are kept, and the choice to keep them. */
+    protected android.graphics.Bitmap picture(Tab t) { return null; }
+    protected void addTabChoices(List<Panel.Row> rows) { }
+    /** Tabs that aren't pages of their own. */
+    protected int popups() { return 0; }
+    /** Installed themes: the way to them, going from light to dark inside one, and taking it off. */
+    protected void addThemes(List<Panel.Row> rows) { }
+    protected boolean flipTheme() { return false; }
+    protected void takeOffTheme() { }
+    protected PinnedButton pin(String label, Runnable r) { return bar.pin(label, r); }
+    protected void unpin() { bar.unpin(); }
     /** Extra choices when OK is held on a link. */
     protected void addLinkActions(List<Panel.Row> rows, String url) { }
     protected void onPrivateModeEnded() { }
@@ -473,7 +484,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     private void showTabCount() {
-        bar.tabs.setText("" + tabs.size());
+        bar.tabs.setText("" + (tabs.size() - popups()));
     }
 
     protected void load(String url) {
@@ -1134,12 +1145,13 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 rows.add(new Panel.Row((t.isPrivate ? "[Private] " : "") + name, () -> {
                     switchTo(t);
                     focusPage();
-                }).subtitle(t.atStart ? null : t.url).value(t == tab ? "\u25CF" : null).extra("\u2715", () -> closeTab(t)));
+                }).subtitle(t.atStart ? null : t.url).value(t == tab ? "\u25CF" : null).picture(picture(t)).extra("\u2715", () -> closeTab(t)));
             }
             rows.add(new Panel.Row("+ New tab", () -> openTab(store.home, null, true)));
             if (!closed.isEmpty()) rows.add(new Panel.Row("Reopen closed tab", () -> openTab(closed.remove(closed.size() - 1).url, null, true))
                     .subtitle(closed.get(closed.size() - 1).title));
             rows.add(new Panel.Row("Keep tabs for next time", () -> store.keepTabs(!store.keepTabs())).value(onOff(store.keepTabs())).stay());
+            addTabChoices(rows);
         });
         p[0].show();
     }
@@ -1232,24 +1244,29 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         Panel[] p = new Panel[1];
         p[0] = new Panel(this, "Theme").rows(rows -> {
             rows.add(new Panel.Row("Address bar and menus", () -> {
-                store.light = !store.light;
+                if (!flipTheme()) {
+                    takeOffTheme();
+                    store.light = !store.light;
+                }
                 themeChanged(p[0]);
-            }).value(store.light ? "Light" : "Dark").stay());
+            }).value(Ui.light ? "Light" : "Dark").stay());
+            addThemes(rows);
             boolean own = true;
             for (int i = 0; i < Theme.ACCENTS.length; i++) {
                 int c = Theme.ACCENTS[i];
                 boolean on = c == store.accent;
                 own &= !on;
                 Panel.Row r = new Panel.Row(Theme.NAMES[i], () -> accent(c, p[0])).stay();
-                rows.add(on ? r.value("\u2713") : r.swatch(c));
+                rows.add(on && Ui.skin == null ? r.value("\u2713") : r.swatch(c));
             }
-            rows.add(new Panel.Row("Mix your own\u2026", this::mixColor).value(own ? "\u2713" : null));
+            rows.add(new Panel.Row("Mix your own\u2026", this::mixColor).value(own && Ui.skin == null ? "\u2713" : null));
             rows.add(new Panel.Row("Type a color code\u2026", this::typeColor).subtitle(Theme.code(store.accent)));
         });
         p[0].show();
     }
 
     private void accent(int color, Panel p) {
+        takeOffTheme();
         store.accent = color;
         themeChanged(p);
     }
@@ -1288,7 +1305,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 }).show();
     }
 
-    private void themeChanged(Panel p) {
+    protected void themeChanged(Panel p) {
         store.saveSettings();
         Ui.theme(store.light, store.accent);
         bar.paint();
