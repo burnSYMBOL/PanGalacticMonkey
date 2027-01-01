@@ -343,9 +343,17 @@ final class GeckoTab extends Tab {
      */
     private String nameFor(String address, Store.Look look) {
         String host = Urls.host(address);
+        if (host.equals("addons.mozilla.org")) return STORE_NAME;
         if (UserAgents.needsTrueName(host) || (look.agent.equals(UserAgents.SILK) && isYoutube(host))) return null;
         return UserAgents.text(activity, look);
     }
+
+    /**
+     * Mozilla's add-on store sends Android to a small store of its own, without themes and most add-ons. So it is told
+     * the engine's true version, but on a computer. That also makes its Install buttons real ones.
+     */
+    private static final String STORE_NAME = GeckoSession.getDefaultUserAgent().replaceFirst("\\([^)]*rv:", "(Windows NT 10.0; Win64; x64; rv:")
+            .replaceFirst("Gecko/\\S+", "Gecko/20100101");
 
     private static boolean isYoutube(String host) {
         return host.equals("youtu.be") || host.matches("(.+\\.)?youtube(kids|-nocookie)?\\.com");

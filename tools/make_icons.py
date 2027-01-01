@@ -16,7 +16,7 @@ def save(im, size, path, quality=None):
 for letter, edition, q in (("S", "Slim", 36), ("C", "Chunky", 80)):
     icon, head, banner = m.porthole(letter), m.head(letter), m.banner(letter).convert("RGB")
     small = m.banner(letter, 14).convert("RGB") if letter == "S" else banner   # every byte counts in Slim
-    save(icon, (144, 144), f"{edition}/src/main/res/drawable-xhdpi/ic_launcher.webp", q); save(small, (320, 180), f"{edition}/src/main/res/drawable-xhdpi/ic_banner.webp", q)
+    save(icon, (144, 144), f"{edition}/src/main/res/drawable-xhdpi/ic_launcher.webp", q); save(small, (320, 180), f"{edition}/src/main/res/drawable-xhdpi/ic_banner.webp", 18 if letter == "S" else q)
     save(head, (192, 192), f"{edition}/src/mobile/res/drawable-xxhdpi/ic_monkey.webp", q)
     for kind in ("", ".mobile"): save(icon, (192, 192), f"metadata/{edition.lower()}{kind}/en-US/images/icon.png")
     save(banner, (320, 180), f"metadata/{edition.lower()}/en-US/images/tvBanner.png")

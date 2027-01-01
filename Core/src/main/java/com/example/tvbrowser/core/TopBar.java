@@ -15,6 +15,9 @@ final class TopBar extends LinearLayout {
     /** The last two have a soft background while they are on. The very last is only there where this edition makes pages dark. */
     final ImageButton star, reload, cursor, dark;
     private View hovered;
+    /** A letter for each button as they are made below. A capital one is hidden. */
+    static final String ORDER = "abcdefghijk";
+    private String order = ORDER;
 
     interface Actions {
         void home(); void address(); void star(); void back(); void forward(); void reload();
@@ -71,21 +74,37 @@ final class TopBar extends LinearLayout {
         tabs.setContentDescription("Tabs");
         tabs.setMinWidth(Ui.dp(c, 44));
         icon(Icon.MENU, "Menu", a::menu);
+        for (int i = 0; i < ORDER.length(); i++) getChildAt(i).setId(ORDER.charAt(i));
         paint();
-        if (Kind.TOUCH) fit();
     }
+
+    /** Puts the buttons in this order. Those of add-ons stay behind the one that lists them. */
+    String arrange(String to) {
+        order = to.matches("(?i)(?!.*(.).*\\1)[a-k]{11}") ? to : ORDER;
+        java.util.List<View> pins = new java.util.ArrayList<>();
+        for (int i = 0; i < getChildCount(); i++) if (getChildAt(i) instanceof PinnedButton) pins.add(getChildAt(i));
+        for (char c : order.toCharArray()) {
+            findViewById(Character.toLowerCase(c)).bringToFront();
+            if (c == 'g' || c == 'G') for (View v : pins) v.bringToFront();
+        }
+        fit();
+        return order;
+    }
+
+    /** Never the address and the menu, or there would be no way back. */
+    boolean hidden(View v) { return v != address && v.getId() != 'k' && order.indexOf(v.getId() - 32) >= 0; }
 
     // ---- phones ----
 
     /** Upright phones only have room for the address, Reload, the tabs and the menu. */
     boolean small() { return getResources().getConfiguration().screenWidthDp < 600; }
 
-    private boolean stays(View v) { return v instanceof PinnedButton && ((PinnedButton) v).first || v == address || v == reload || v == tabs || v == getChildAt(getChildCount() - 1); }
+    private boolean stays(View v) { return v instanceof PinnedButton && ((PinnedButton) v).first || v == address || v == reload || v == tabs || v.getId() == 'k'; }
 
     void fit() {
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            v.setVisibility(v == cursor || small() && !stays(v) ? GONE : VISIBLE);
+            v.setVisibility(hidden(v) || Kind.TOUCH && (v == cursor || small() && !stays(v)) ? GONE : VISIBLE);
         }
     }
 
@@ -94,7 +113,7 @@ final class TopBar extends LinearLayout {
         LinearLayout l = new LinearLayout(getContext());
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            if (v == cursor || stays(v)) continue;
+            if (v == cursor || stays(v) || hidden(v)) continue;
             ImageButton b = new ImageButton(getContext());
             b.setImageDrawable(((ImageButton) v).getDrawable().getConstantState() == null ? ((ImageButton) v).getDrawable()
                     : ((ImageButton) v).getDrawable().getConstantState().newDrawable());
@@ -144,9 +163,7 @@ final class TopBar extends LinearLayout {
         for (int i = 0; i < getChildCount(); i++) if (getChildAt(i) instanceof PinnedButton) before++;
         b.first = before < 2;
         add(b, Ui.dp(getContext(), 44), r);
-        removeView(b);
-        addView(b, indexOfChild(dark != null ? dark : cursor));
-        if (Kind.TOUCH) fit();
+        arrange(order);
         return b;
     }
 
@@ -186,7 +203,7 @@ final class TopBar extends LinearLayout {
     View childAt(float x, float y) {
         for (int i = 0; i < getChildCount(); i++) {
             View v = getChildAt(i);
-            if (x >= v.getLeft() && x < v.getRight() && y >= 0 && y < getHeight()) return v;
+            if (v.getVisibility() == VISIBLE && x >= v.getLeft() && x < v.getRight() && y >= 0 && y < getHeight()) return v;
         }
         return null;
     }

@@ -440,7 +440,7 @@ public final class Panel extends Dialog {
             if (isShowing()) refresh();
             return;
         }
-        if (r.adjust != null) {
+        if (r.adjust != null && r.click == null) {
             r.adjust.by(1);
             refresh();
             return;

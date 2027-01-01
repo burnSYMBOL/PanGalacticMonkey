@@ -73,6 +73,8 @@ public final class Store {
     public String home, search, agent, customAgent;
     public float cursorSpeed, scrollSpeed;
     public boolean javascript, desktop, cursorMode, cursorAutoHide, keepBar;
+    /** The buttons of the top bar in their order, see {@link TopBar#arrange}. */
+    String bar;
     public float zoom;
     public String downloadDir;
     /** Settings by site, under the host name without "www." */
@@ -105,6 +107,7 @@ public final class Store {
         cursorMode = prefs.getBoolean("cursor_mode", true);
         cursorAutoHide = prefs.getBoolean("cursor_auto_hide", true);
         keepBar = prefs.getBoolean("keep_bar", Kind.TOUCH);
+        bar = prefs.getString("bar", TopBar.ORDER);
         zoom = prefs.getFloat("zoom", 1f);
         light = prefs.getBoolean("light", false);
         accent = Theme.current(prefs.getInt("accent", Theme.DEFAULT_ACCENT));
@@ -151,6 +154,7 @@ public final class Store {
                 .putBoolean("cursor_mode", cursorMode)
                 .putBoolean("cursor_auto_hide", cursorAutoHide)
                 .putBoolean("keep_bar", keepBar)
+                .putString("bar", bar)
                 .putFloat("zoom", zoom)
                 .putBoolean("light", light)
                 .putInt("accent", accent)
@@ -323,7 +327,7 @@ public final class Store {
         return (o == null ? new JSONObject() : o).put("home", home).put("search", search).put("agent", agent)
                 .put("custom_agent", customAgent).put("cursor_speed", cursorSpeed).put("scroll_speed", scrollSpeed)
                 .put("javascript", javascript).put("desktop", desktop).put("cursor_mode", cursorMode)
-                .put("cursor_auto_hide", cursorAutoHide).put("keep_bar", keepBar).put("zoom", zoom)
+                .put("cursor_auto_hide", cursorAutoHide).put("keep_bar", keepBar).put("bar", bar).put("zoom", zoom)
                 .put("light", light).put("accent", Theme.code(accent))
                 .put("keep_tabs", keepTabs()).put("skip_sponsors", skipSponsors()).put("dark_pages", darkPages())
                 .put("sites", sitesToJson());
@@ -343,6 +347,7 @@ public final class Store {
         cursorMode = o.optBoolean("cursor_mode", cursorMode);
         cursorAutoHide = o.optBoolean("cursor_auto_hide", cursorAutoHide);
         keepBar = o.optBoolean("keep_bar", keepBar);
+        bar = o.optString("bar", bar);
         zoom = clamp((float) o.optDouble("zoom", zoom), 0.5f, 3f);
         light = o.optBoolean("light", light);
         Integer color = Theme.parse(o.optString("accent"));

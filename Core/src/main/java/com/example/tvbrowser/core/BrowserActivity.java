@@ -206,6 +206,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         stage.addView(start, new FrameLayout.LayoutParams(-1, -1));
         bar = new TopBar(this, this, editionIcon(), editionLabel(), darkens());
         if (darkens()) bar.dark.setSelected(store.darkPages());
+        store.bar = bar.arrange(store.bar);
         root.addView(bar, new FrameLayout.LayoutParams(-1, barHeight));
         progress = new View(this);
         progress.setBackgroundColor(Ui.accentText);
@@ -282,7 +283,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 pullY = e.getY();
                 pullAsked = pullFits = false;
                 float y = pullY - root.getPaddingTop() - stage.getTranslationY();
-                pulling = store.pullReloads() && !fullscreen && !keyboardUp && !tab.atStart && !tab.canScrollUp()
+                pulling = store.pullReloads() && reading != tab && !fullscreen && !keyboardUp && !tab.atStart && !tab.canScrollUp()
                         && y > 0 && (!barVisible || y < root.getHeight() - root.getPaddingTop() - root.getPaddingBottom() - barHeight);
                 return;
             case MotionEvent.ACTION_MOVE:
@@ -1299,6 +1300,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 rows.add(new Panel.Row("Pull down to reload", () -> store.pullReloads(!store.pullReloads())).value(onOff(store.pullReloads())).stay());
             }
             if (full()) extras.addMenuSize(rows, menu);
+            rows.add(new Panel.Row("Toolbar buttons\u2026", this::barButtons));
             rows.add(new Panel.Row("Always show the address bar", () -> {
                 store.keepBar = !store.keepBar;
                 store.saveSettings();
@@ -1332,6 +1334,36 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("Created by burnSYMBOL.com", () -> load("https://burnsymbol.com"))
                     .subtitle("Version " + version()));
         }).show();
+    }
+
+    private void barButtons() {
+        Panel[] p = new Panel[1];
+        p[0] = new Panel(this, "Toolbar buttons").message(Kind.TOUCH ? "Tap to show or hide. \u2212 and + move it."
+                : "OK shows or hides. Left and Right move it.").rows(rows -> {
+            for (int i = 0; i < store.bar.length(); i++) {
+                int n = i;
+                char c = store.bar.charAt(i);
+                View v = bar.findViewById(Character.toLowerCase(c));
+                if (v == null || Kind.TOUCH && v == bar.cursor) continue;
+                rows.add(new Panel.Row(v == bar.address ? "Address" : "" + v.getContentDescription(), () -> barOrder(store.bar.substring(0, n) + (char) (c ^ 32) + store.bar.substring(n + 1)))
+                        .value(onOff(!bar.hidden(v))).adjust(d -> {
+                            int to = n + d;
+                            if (Kind.TOUCH && to > 0 && to < store.bar.length() && store.bar.charAt(to) == 'i') to += d; // no cursor there
+                            if (to < 0 || to >= store.bar.length()) return;
+                            StringBuilder s = new StringBuilder(store.bar).deleteCharAt(n).insert(to, c);
+                            barOrder(s.toString());
+                            p[0].select(to);
+                        }));
+            }
+            rows.add(new Panel.Row("As it was at first", () -> barOrder(TopBar.ORDER)).stay());
+        });
+        p[0].show();
+    }
+
+    private void barOrder(String to) {
+        store.bar = to;
+        store.saveSettings();
+        bar.arrange(to);
     }
 
     // ---- theme ----
@@ -1408,6 +1440,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         store.saveSettings();
         Ui.theme(store.light, store.accent);
         bar.paint();
+        store.bar = bar.arrange(store.bar);
         progress.setBackgroundColor(Ui.accentText);
         refreshStart();
         if (p != null) p.repaint();

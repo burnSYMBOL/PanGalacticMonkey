@@ -247,7 +247,7 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
                     new Panel(activity, "Extension address").input("https://example.com/extension.xpi", "", true,
                             t -> install(Urls.asAddress(t))).show()));
             rows.add(new Panel.Row("Browse addons.mozilla.org", () ->
-                    activity.openPage("https://addons.mozilla.org/android/")));
+                    activity.openPage("https://addons.mozilla.org/firefox/")));
         });
         panel.show();
         refresh();

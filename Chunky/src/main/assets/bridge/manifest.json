@@ -1,14 +1,18 @@
 {
   "manifest_version": 2,
   "name": "PanGalacticMonkey page helper",
-  "version": "3.3.0",
+  "version": "3.4.1",
   "description": "Lets the remote control work inside pages. Raise the version whenever a script here changes, or installed copies keep the old one.",
   "browser_specific_settings": { "gecko": { "id": "js-bridge@tvbrowser" } },
-  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons"],
+  "permissions": ["nativeMessaging", "nativeMessagingFromContent", "geckoViewAddons", "mozillaAddons"],
   "content_scripts": [{
     "matches": ["<all_urls>"],
     "js": ["page.js", "content.js"],
     "run_at": "document_start",
     "match_about_blank": true
+  }, {
+    "matches": ["https://addons.mozilla.org/*"],
+    "js": ["store.js"],
+    "run_at": "document_start"
   }]
 }
