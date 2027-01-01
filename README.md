@@ -341,6 +341,7 @@
 
 **⬆️ Update Notices**
 
+- Only when something in your edition changed, not when it just got a new number
 - Once a day the browser asks GitHub for a newer version, and nothing about you is sent. Menu → **Updates…** turns it off  
 
 **💙 Fix Blue Videos**

@@ -1,0 +1,84 @@
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java
+index 5e2f05c..dec1a40 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java
+@@ -57,8 +57,16 @@ public class BareUpdateCheck {
+      */
+     private static final String REPO = "https://github.com/BareBrowser/bare-browser";
+ 
+-    /** The public release feed. No API token, no rate limit worth worrying about. */
+-    private static final String RELEASES_FEED = REPO + "/releases.atom";
++    /** Hefty: what GitHub says about the newest release, its notes included. No token needed. */
++    private static final String RELEASES_FEED =
++            "https://api.github.com/repos/burnSYMBOL/PanGalacticMonkey/releases/latest";
++
++    /**
++     * Hefty: Slim, Chunky and Hefty come out together under one number, also when only one of them
++     * changed. A hidden line in the notes says since which version each file is the same, such as
++     * {@code <!-- changed Slim=3.4.1 ARM64-Hefty=3.4.0 -->}.
++     */
++    private static final String CHANGED = "<!-- changed ";
+ 
+     /** Where a user is sent to read about and download a release. */
+     public static final String RELEASES_PAGE = REPO + "/releases/latest";
+@@ -257,7 +265,7 @@ public class BareUpdateCheck {
+             connection.setReadTimeout(TIMEOUT_MS);
+             connection.setInstanceFollowRedirects(true);
+             connection.setUseCaches(false);
+-            connection.setRequestProperty("Accept", "application/atom+xml");
++            connection.setRequestProperty("Accept", "application/json");
+             // The platform default carries the device model and Android build. The server has
+             // no use for either, so send the product and its version and nothing else.
+             String version = currentVersion();
+@@ -266,17 +274,15 @@ public class BareUpdateCheck {
+             if (connection.getResponseCode() != HttpURLConnection.HTTP_OK) return null;
+             try (BufferedReader reader =
+                     new BufferedReader(new InputStreamReader(connection.getInputStream()))) {
+-                String line;
+-                int read = 0;
+-                // The feed is newest first, so the first tag link is the latest release.
+-                while ((line = reader.readLine()) != null) {
+-                    read += line.length() + 1;
+-                    if (read > MAX_FEED_BYTES) return null;
+-                    Matcher matcher = TAG_IN_LINK.matcher(line);
+-                    if (matcher.find()) return matcher.group(1);
++                StringBuilder text = new StringBuilder();
++                char[] part = new char[8192];
++                int count;
++                while ((count = reader.read(part)) > 0) {
++                    text.append(part, 0, count);
++                    if (text.length() > MAX_FEED_BYTES) return null;
+                 }
++                return wanted(text.toString(), android.os.Process.is64Bit(), version);
+             }
+-            return null;
+         } catch (Exception e) {
+             // An update check is not worth reporting to the user or crashing over.
+             return null;
+@@ -285,6 +291,26 @@ public class BareUpdateCheck {
+         }
+     }
+ 
++    /**
++     * The newest release's tag, or the version in which Hefty last changed if this install already
++     * has that: then there is nothing to fetch, and the browser is up to date.
++     */
++    static @Nullable String wanted(String release, boolean is64Bit, @Nullable String current) {
++        Matcher link = TAG_IN_LINK.matcher(release);
++        if (!link.find()) return null;
++        int start = release.indexOf(CHANGED);
++        if (start < 0 || current == null) return link.group(1);
++        Matcher changed =
++                Pattern.compile(
++                                (is64Bit ? " ARM64" : " ARM32")
++                                        + "-Hefty=(\\d{1,4}\\.\\d{1,4}\\.\\d{1,4})(?![\\d.])")
++                        .matcher(release.substring(start));
++        if (changed.find() && compare(changed.group(1), current) <= 0) {
++            return "V" + changed.group(1);
++        }
++        return link.group(1);
++    }
++
+     /** True when the tag names a version above the running one. */
+     public static boolean isNewerThanCurrent(String tag) {
+         String current = currentVersion();

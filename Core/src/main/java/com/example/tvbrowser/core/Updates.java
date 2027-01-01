@@ -20,7 +20,7 @@ final class Updates {
     private Updates() {}
 
     /** Remembers what it found in the store. The answer comes on a background thread. */
-    static void check(Store s, String filePrefix, Answer done) {
+    static void check(Store s, String filePrefix, String mine, Answer done) {
         Http.IO.execute(() -> {
             boolean ok = false;
             try {
@@ -30,7 +30,7 @@ final class Updates {
                 try {
                     if (c.getResponseCode() == 200) {
                         JSONObject o = new JSONObject(new String(Http.bytes(c.getInputStream(), 2_000_000), "UTF-8"));
-                        s.saveUpdate(plain(o.getString("tag_name")), fileFor(o, filePrefix));
+                        s.saveUpdate(wanted(plain(o.getString("tag_name")), o.optString("body"), filePrefix, mine), fileFor(o, filePrefix));
                         ok = true;
                     }
                 } finally {
@@ -41,6 +41,17 @@ final class Updates {
             }
             done.on(ok);
         });
+    }
+
+    /**
+     * The newest version, or "0" if nothing changed for this edition since the one it has. All editions come out
+     * together under one number, and a hidden line in the release notes says since when each file is the same:
+     * <!-- changed Slim=3.4.1 ARM64-Chunky=3.4.0 -->. tools/changed.py writes it.
+     */
+    static String wanted(String newest, String notes, String prefix, String mine) {
+        int i = notes.indexOf("<!-- changed "), at = i < 0 ? i : notes.indexOf(" " + prefix + "=", i);
+        if (at >= 0 && !newer(notes.substring(at + prefix.length() + 2).split(" ", 2)[0], mine)) return "0";
+        return newest;
     }
 
     /** The address of this edition's file, or null when the release doesn't have it. */

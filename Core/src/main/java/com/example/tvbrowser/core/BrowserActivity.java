@@ -1572,7 +1572,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         long since = System.currentTimeMillis() - store.updateChecked;
         if (!store.updates) return;
         if (since >= 0 && since < Updates.EVERY_MS) announceUpdate();
-        else Updates.check(store, updateFile(), ok -> runOnUiThread(this::announceUpdate));
+        else Updates.check(store, updateFile(), version(), ok -> runOnUiThread(this::announceUpdate));
     }
 
     /** Once for each version, and never over a video or while typing. The menu keeps showing it. */
@@ -1598,7 +1598,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 + ". Checks GitHub once a day. Nothing about you is sent.").rows(rows -> {
             rows.add(new Panel.Row("Check now", () -> {
                 Ui.toast(this, "Checking\u2026");
-                Updates.check(store, updateFile(), ok -> runOnUiThread(() -> {
+                Updates.check(store, updateFile(), version(), ok -> runOnUiThread(() -> {
                     if (isFinishing()) return;
                     if (!ok) Ui.toast(this, "Can't reach GitHub right now");
                     else if (updateReady()) offerUpdate();

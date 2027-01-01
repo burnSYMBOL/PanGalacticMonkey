@@ -19,6 +19,8 @@ A new Chrome engine takes about 12 hours to build, a new Firefox engine about 15
 
 Slim, Chunky and Hefty always have the same version. If Hefty didn't change, the last one comes out again under the new number, without a new build.
 
+Nobody is asked to download an app that only got a new number. A hidden line in the release notes, `<!-- changed Slim=3.4.0 ... -->`, says for each file since which version it is the same, and the apps look there before they tell anyone about an update. **Make a release** writes that line by itself, so leave it in when you change the text. For a release made by hand, `tools/changed.py` writes it. Name a file after the command to keep quiet about a change that isn't worth a download. Apps older than 3.4.0 don't know the line and announce every release.
+
 For a new Hefty, first run **Actions → Build Hefty** twice, once with `arm` and once with `arm64`, on the branch with your change. When both are done, run **Make a release** with that branch as *hefty_branch*.
 
 ## The signing key
@@ -36,4 +38,4 @@ Without the secret everything still builds, but without your signature, and the 
 
 ## The F-Droid catalog
 
-It has a key of its own that stays on the Mac (`.android/pangalacticmonkey-catalog.p12` and `.pass`; keep a copy of those as well). After publishing, download the release's files into a folder and run `tools/catalog.sh V3.2.1 that-folder`, then commit and push. Until then F-Droid simply offers the version before.
+It has a key of its own that stays on the Mac (`.android/pangalacticmonkey-catalog.p12` and `.pass`; keep a copy of those as well). After publishing, download the release's files into a folder and run `tools/catalog.sh V3.2.1 that-folder`, then commit and push. F-Droid goes by the number alone, so for an app that didn't change, take its file from the release in which it last did: `tools/catalog.sh V3.2.1 changed-apps V3.2.0 the-other-apps`. Until then F-Droid simply offers the version before.

@@ -136,6 +136,11 @@ jobs:
                 Mobile-Slim*) w='Any phone or tablet with Android 5 or newer';; Mobile-ARM64*) w='Nearly every phone and tablet with Android 8 or newer. Firefox add-ons';; *) w='Older 32-bit phones and tablets. Firefox add-ons';; esac
               echo "| **$f** | $(size "$f") | $w |"
             done; echo; echo "They install over earlier versions and keep your bookmarks and settings."; } > "$RUNNER_TEMP/notes.md"
+          # The hidden line by which each edition knows whether this release has anything new for it.
+          tag=$(jq -r '[.[] | select(.draft | not) | .tag_name | select(startswith("V"))][0]' "$RUNNER_TEMP/releases.json")
+          jq -r --arg t "$tag" '.[] | select(.tag_name == $t) | .body' "$RUNNER_TEMP/releases.json" > "$RUNNER_TEMP/last.md"
+          mkdir -p "$RUNNER_TEMP/last"; gh release download "$tag" -p '*.apk' -D "$RUNNER_TEMP/last"
+          { echo; python3 tools/changed.py "$V" out "$RUNNER_TEMP/last" "$RUNNER_TEMP/last.md"; } >> "$RUNNER_TEMP/notes.md"
           # Older drafts are in this one, so nobody should publish them any more.
           jq -r '.[] | select(.draft) | select(.tag_name | startswith("V")) | select(.name | startswith("OLD") | not) | "\(.id) \(.name)"' "$RUNNER_TEMP/releases.json" | while read -r id name; do
             gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$id" -f name="OLD, delete this draft: $name" > /dev/null
