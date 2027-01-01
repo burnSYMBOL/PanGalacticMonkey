@@ -49,6 +49,12 @@ P = {  # Line icons, 24 x 24
  'mic': '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.500 11.500a6.500 6.500 0 0 0 13 0M12 18v3"/>',
  'key': '<circle cx="8" cy="15" r="4.500"/><path d="M11.500 11.500L20 3M16 7l3 3"/>',
  'phone': '<rect x="7" y="2.500" width="10" height="19" rx="2.500"/><path d="M11 18.500h2"/>',
+ 'sync': '<path d="M4 11a8 8 0 0 1 14-4.500L20.500 9M20.500 4v5h-5M20 13a8 8 0 0 1-14 4.500L3.500 15M3.500 20v-5h5"/>',
+ 'pad': '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 15h18M12 15v5"/>',
+ 'page': '<path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5"/>',
+ 'group': '<rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/>',
+ 'cam': '<rect x="2" y="6" width="13" height="12" rx="3"/><path d="M15 11l6-3.500v9L15 13"/>',
+ 'undo': '<path d="M8 4L4 8l4 4M4 8h10a6 6 0 0 1 0 12H8"/>',
  'gear': '<circle cx="12" cy="12" r="3.500"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.800 2.800M16.200 16.200L19 19M19 5l-2.800 2.800M7.800 16.200L5 19"/>',
 }
 def ic(name, color='#1d1d1f', size=48, w=1.8):
@@ -145,15 +151,17 @@ def chunky():
     hot = 'linear-gradient(120deg,#ff9f0a,#ff375f)'
     row = lambda n, c, s='ON': f'<div style="display:flex;align-items:center;gap:14px;background:#2a2a2e;border-radius:13px;padding:12px 16px;margin-top:10px;font-size:18px;font-weight:500"><span style="width:30px;height:30px;border-radius:8px;background:{c}"></span>{n}<span style="margin-left:auto;color:#6fcf87;font-size:15px;font-weight:600">{s}</span></div>'
     return [t(1, 9, 7, 9, '<svg style="position:absolute;inset:0" width="100%" height="100%" viewBox="0 0 600 500" preserveAspectRatio="none"><circle cx="70" cy="30" r="190" fill="#fff" opacity=".16"/><circle cx="560" cy="470" r="230" fill="#fff" opacity=".14"/></svg>' + f'<div class="in">{face(230)}</div><div class="in" style="font-size:112px;font-weight:900;letter-spacing:-6px;line-height:1;margin-top:8px">Chunky</div><div class="in sub" style="font-size:27px;font-weight:700;letter-spacing:-.8px;color:#1d1d1f">Firefox add-ons,<br>made for your TV remote</div>', SKY),
-        t(1, 1, 7, 8, f'<div style="width:380px;text-align:left"><div style="display:flex;align-items:center;gap:14px">{puzzle(52, "#ffbd2e", "#e0357a", "pc")}<span style="font-size:27px;font-weight:700;letter-spacing:-.8px">Firefox add-ons</span></div><div style="height:8px"></div>{row("uBlock Origin", "linear-gradient(#ff5a4f,#a3140c)")}{row("Tampermonkey", "linear-gradient(#5c5c66,#222)")}{row("Dark Reader", "linear-gradient(#3b6fd1,#17233f)")}<div class="sub" style="margin-top:14px">Install them from Mozilla\'s own site, with the remote.</div></div>', '', 'dark'),
+        t(1, 1, 7, 8, f'<div style="width:380px;text-align:left"><div style="display:flex;align-items:center;gap:14px">{puzzle(52, "#ffbd2e", "#e0357a", "pc")}<span style="font-size:27px;font-weight:700;letter-spacing:-.8px">Firefox add-ons</span></div><div style="height:8px"></div>{row("uBlock Origin", "linear-gradient(#ff5a4f,#a3140c)")}{row("Tampermonkey", "linear-gradient(#5c5c66,#222)")}{row("Dark Reader", "linear-gradient(#3b6fd1,#17233f)")}<div class="sub" style="margin-top:14px">Install them from Mozilla\'s own site, with the remote.</div></div>' + note('* Off until you turn it on', '#a1a1a6'), '', 'dark'),
         t(1, 18, 4, 4, number('29 fps', 'With the blue fix on', '30 fps video in a page,<br>emulator test', hot).replace('62px', '56px')), t(1, 22, 4, 3, ic('key', '#ff6a3d', 60) + cap('Saved<br>passwords', 'Behind your PIN', 19)),
         t(5, 18, 3, 7, f'<div style="display:flex;align-items:center;gap:26px">{NOADS}<div style="text-align:left"><div style="font-size:19px">No ads, and no<br>one-minute stop</div><div class="sub">Built in and on from the start</div></div></div>'),
-        t(8, 1, 5, 4, SPLIT.replace('width=74 height=74', 'width=104 height=104', 1) + cap('Fixes blue<br>videos', 'With almost no<br>frames lost', 20)),
-        t(8, 5, 5, 4, ic('gear', '#ff6a3d', 84) + cap('Add-on settings', 'Scroll and click them<br>with the remote', 20), 'background:linear-gradient(160deg,#fff7ec,#ffe3cf)'),
-        t(8, 9, 5, 5, screen('start-chunky.png', 276) + cap('Start page', 'Your bookmarks as tiles', 19), '', 'dark'),
-        t(8, 14, 5, 4, themes('Light or dark,<br>in any color', 4, 34)),
-        small(8, 18, 'phone', 'Type from your phone', '#0a84ff', w=4, h=3, size=42), small(8, 22, 'mask', 'Private', '#bf5af2', h=3, size=42),
-        small(11, 18, 'chip', 'Low memory', '#1f9d45', h=2), small(11, 21, 'book', 'Reader view, translation', '#5e5ce6', h=2, w=4)]
+        t(8, 1, 3, 4, SPLIT.replace('width=74 height=74', 'width=66 height=66', 1) + cap('Fixes blue videos', 'With almost no frames lost', 18)),
+        t(8, 5, 3, 4, ic('sync', '#ff6a3d', 62) + cap('Sync', 'Bookmarks and tabs, no account', 18), 'background:linear-gradient(160deg,#fff7ec,#ffe3cf)'),
+        t(8, 9, 3, 5, screen('start-chunky.png', 196) + cap('Start page', '', 17), '', 'dark'),
+        t(8, 14, 3, 4, themes('Firefox themes too', 4, 30)),
+        t(8, 18, 3, 4, ic('pad', '#0a84ff', 62) + cap('Your phone is the touchpad', 'And the keyboard', 17)),
+        small(8, 22, 'group', 'Tab groups', '#bf5af2', h=3, size=46)] + [small(11, 1 + 3 * n, i, x, c, h=2) for n, (i, x, c) in enumerate([
+            ('page', 'Save as PDF', '#ff375f'), ('half', 'Dark pages', '#5e5ce6'), ('shield', 'Private DNS*', '#1f9d45'), ('cam', 'Camera and mic', '#0a84ff'),
+            ('gear', 'Your own remote buttons', '#ff6a3d'), ('undo', 'Undo', '#bf5af2'), ('globe', 'Translation', '#0a84ff'), ('chip', 'Low memory', '#1f9d45')])]
 
 def hefty():
     violet = 'background:linear-gradient(150deg,#2b1b66,#170d38);color:#fff'
@@ -167,8 +175,8 @@ def hefty():
         v(1, 18, 4, 7, f'<div class="h" style="font-size:96px;letter-spacing:-5px;padding:0 8px 6px 0;{GREEN}">159</div>' + cap('Chromium, up to date', '', 22) + sub('With the latest web features')),
         v(5, 18, 5, 7, '<div>' + '<div style="font-size:22px;font-weight:700">For newer sticks</div>' + stick('Fire TV Stick 4K', '2nd generation') + stick('Fire TV Stick 4K Max', '2nd generation') + stick('Fire TV Stick 4K Plus', '2025') + '</div>'),
         v(10, 1, 3, 7, f'<div style="display:flex;align-items:center;gap:22px">{REMOTE.replace("width=112 height=112", "width=104 height=104", 1)}<div style="text-align:left"><div style="font-size:21px">Remote ready</div>{sub("Jump between links, or hold<br>OK for a pointer")}</div></div>'),
-        v(10, 8, 3, 5, ic('chip', '#7ef7a4', 56) + cap('2 GB of memory', '', 20) + sub('Android 10 or newer')),
-        v(10, 13, 3, 5, ic('js', '#7ef7a4', 56, 2) + cap('Open source', '', 20) + sub('BSD license')),
+        v(10, 8, 3, 5, ic('chip', '#7ef7a4', 56) + cap('2 GB of memory', '', 20) + sub('With a low-memory mode')),
+        v(10, 13, 3, 5, ic('phone', '#7ef7a4', 56, 2) + cap('Type from your phone', '', 20) + sub('And send links to the TV')),
         v(10, 18, 3, 7, f'<div style="display:flex;align-items:center;gap:20px">{face(104)}<div style="text-align:left"><div style="font-size:21px">Big sibling of<br>Slim and Chunky</div>{sub("Install it next to them")}</div></div>')]
 
 def draw(item):

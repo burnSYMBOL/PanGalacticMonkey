@@ -7,4 +7,7 @@ A web browser for Fire TV and Android TV that needs nothing but the remote. Chun
 <li>Backup and restore of bookmarks and settings</li>
 <li>Works with home screen shortcuts, mice and keyboards</li>
 <li>Firefox extensions, with their settings pages usable from the remote</li>
+<li>Firefox themes, dark pages, tab groups, and pages saved as PDF</li>
+<li>Sync with your other Chunky on the same Wi-Fi, without an account</li>
+<li>Sites ask before they use the camera, microphone, location or notifications</li>
 </ul>

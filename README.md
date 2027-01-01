@@ -50,7 +50,7 @@
 | **Powered by** | Android WebView | Firefox's GeckoView | Our own Chromium build |
 | **Add-ons** | Userscripts | **Firefox add-ons** | **Chrome extensions** |
 | **Ad blocker** | Built in | uBlock Origin add-on | uBlock Origin included |
-| **Only here** | Smallest, runs on almost anything | Passwords with a PIN, small video window, smooth blue-video fix | Tab groups |
+| **Only here** | Smallest, runs on almost anything | Sync between your devices, your phone as a touchpad, private DNS, your own remote buttons | Extensions from the Chrome Web Store |
 | **Size** | **0.12 MB (120 KB)** | About 90 MB | About 140 MB |
 | **Best for** | Any Fire TV with Fire OS | Add-on fans, 2 GB of memory | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
@@ -88,9 +88,14 @@
 | Find on the page | ✅ | ✅ | ✅ |
 | Reader view | ✅ | ✅ | ✅ |
 | Translate pages | ✅ Through Google | ✅ Through Google, or on the device if it's 64-bit | ✅ Through Google |
-| Reopen closed tabs | ✅ | ✅ | ✅ |
+| Reopen closed tabs | ✅ | ✅ With a list of them, off at first | ✅ |
+| Undo a closed tab or a deleted bookmark | ❌ | ✅ | ✅ |
 | Tabs come back next time | ✅ On TV, off at first | ✅ On TV, off at first | ✅ |
-| Tab groups | ❌ | ❌ | ✅ |
+| Tab groups | ❌ | ✅ | ✅ |
+| Open a link in a private tab | ❌ | ✅ | ✅ |
+| Save a page as PDF, or print it | ❌ | ✅ | ✅ |
+| Copy a picture | ❌ | ✅ | ✅ |
+| Ask for a name before saving a file | ❌ | ✅ Off at first | ✅ |
 | Pictures of the open tabs | ❌ | ✅ Off at first | ✅ |
 | Private browsing | ✅ | ✅ | ✅ |
 | **PASSWORDS AND FORMS** | | | |
@@ -99,9 +104,19 @@
 | Fill in addresses | ❌ | ✅ With the PIN | ✅ Without a PIN, on at first |
 | **REMOTE AND TYPING** | | | |
 | Pointer and link-by-link control | ✅ | ✅ | ✅ On devices that report themselves as a TV |
-| Type from your phone, send pages to the TV | ✅ | ✅ | ❌ |
-| Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ❌ |
+| Type from your phone, send pages to the TV | ✅ | ✅ | ✅ |
+| Your phone as a touchpad | ❌ | ✅ | ❌ |
+| Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps |
 | Pointer speed | ✅ | ✅ | ✅ |
+| Pointer size and color | ❌ | ✅ | ❌ |
+| Give spare remote buttons a job | ❌ | ✅ | ❌ |
+| Keyboard shortcuts | ❌ | ✅ | ✅ |
+| Paste an address and go | ❌ | ✅ | ✅ |
+| **WHAT SITES MAY USE** | | | |
+| Camera, microphone and location | ❌ | ✅ Asks first | ✅ Asks first |
+| Notifications from websites | ❌ | ✅ While the browser runs, asks first | ✅ Asks first |
+| Private DNS | ❌ | ✅ Off at first | ✅ |
+| Block trackers and their cookies | ✔️ With its ad blocker | ✅ Off at first | ✅ With uBlock Origin |
 | **ON PHONES AND TABLETS** | | | |
 | Address bar at the bottom | ✅ | ✅ | ✅ |
 | Swipe over the bar to change tabs | ✅ | ✅ | ✅ |
@@ -114,12 +129,19 @@
 | Themes from a store | ❌ | ✅ Firefox themes | ✅ Chrome themes |
 | User agent switcher | ✅ 6 to pick from, or your own | ✅ 6 to pick from, or your own | ✔️ Desktop or phone site |
 | Settings for single sites | ✅ | ✅ | ✅ |
-| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ Off at first |
-| Low-memory mode | ✅ Off at first | ✅ On at first | ❌ In the works |
-| Drops extras by itself when memory runs out | ❌ | ✅ On at first | ❌ |
+| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ As the new-tab page |
+| Your own background on the start page | ❌ | ✅ | ❌ |
+| Most visited sites on the start page | ❌ | ✅ Off at first | ❌ |
+| Icons of the websites in lists | ❌ | ✅ | ✅ |
+| Bigger menu text | ❌ | ✅ | ✔️ Follows the device |
+| Several pages at startup | ❌ | ✅ | ❌ |
+| A website on the home screen | ❌ | ✅ Where the device allows it | ✅ Where the device allows it |
+| Low-memory mode | ✅ Off at first | ✅ On at first | ✅ Off at first |
+| Drops extras by itself when memory runs out | ❌ | ✅ On at first | ✅ |
 | **YOUR DATA** | | | |
 | Import and export bookmarks | ✅ Files of every common browser | ✅ Files of every common browser | ✅ Files of every common browser |
 | Backup and restore | ✅ | ✅ Also reads Slim's, and the other way round | ✅ Also reads Slim's and Chunky's, and the other way round |
+| Sync bookmarks and tabs without an account | ❌ | ✅ Between devices with Chunky on the same Wi-Fi, off at first | ❌ |
 | Clear browsing data | ✅ | ✅ | ✅ |
 | Update notices | ✅ Picks the right file | ✅ Picks the right file | ✅ |
 
@@ -176,13 +198,13 @@
 
 ## 🦍 Chunky
 
-**Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. It suggests five good ones, one press each, and their buttons can sit in the toolbar: open Dark Reader over the page and watch the page change as you set it. Firefox themes work too. It also saves passwords behind a PIN, keeps videos in a small window, and does nearly everything Slim does. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
+**Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. It suggests five good ones, one press each, and their buttons can sit in the toolbar: open Dark Reader over the page and watch the page change as you set it. Firefox themes work too. It also saves passwords behind a PIN, keeps videos in a small window, groups tabs, saves pages as PDF, and does nearly everything Slim does. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
 
 <img src="docs/art/slide-chunky.jpg" width="100%" alt="Chunky, a TV browser with Firefox add-ons: uBlock Origin, YouTube without ads, blue video fix"/>
 
 ## 🏋️ Hefty
 
-**The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
+**The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. Chrome themes work, your phone can be the keyboard, and a low-memory mode helps small devices. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
 
 **[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 
@@ -271,6 +293,36 @@
 - Skips the sponsored parts of YouTube videos, with the times people share at [SponsorBlock](https://sponsor.ajay.app)  
 - Chunky only: Home shrinks a full-screen video instead of stopping it, on devices that allow it  
 
+**📲 Phone as a Touchpad & Sync (Chunky)**
+
+- Open the page of **Phone and Send to TV…** on your phone and it is a touchpad too: slide to move the pointer, tap to click, two fingers to scroll  
+- **Sync** keeps bookmarks the same on two devices with Chunky, and shows the tabs of the other one. No account and no server: both are open on the same Wi-Fi, and a code connects them. Off until you turn it on  
+
+**🗂️ Tab Groups & Undo (Chunky)**
+
+- Put tabs in groups with a name and a color, and close or ungroup them together  
+- **Undo** brings back a tab you closed or a bookmark you removed  
+- Hold **OK** on a link to open it in a private tab  
+- Open several pages at startup. Only the first one loads right away  
+
+**🖨️ PDF, Print & Shortcuts (Chunky)**
+
+- Save a page as a PDF, or print it where the device has a print service  
+- Put a website on the home screen, where the home screen allows it  
+- Hold **OK** on a picture to copy it. If you like, Chunky asks for a name before it saves a file  
+
+**🎛️ Your Remote, Your Way (Chunky)**
+
+- Give spare buttons something to do, such as the colored ones or the numbers  
+- Cursor size and color, and bigger menu text  
+- Keyboard shortcuts for those who have one: Ctrl T, Ctrl W, Ctrl L and more  
+
+**🔒 Privacy & What Sites May Use (Chunky)**
+
+- A website has to ask before it gets the camera, the microphone, your location or notifications. Menu → **Privacy…** lists what you allowed  
+- Notifications arrive while the browser is running  
+- **Block trackers** stops known trackers and their cookies. **Private DNS** hides from your internet provider which names you look up. Both off until you turn them on  
+
 **🔖 Bookmarks**
 
 - One-tap star icon  
@@ -318,6 +370,7 @@
 - Use any website, or the built-in **start page** (menu → Homepage…)  
 - Start page: search bar, bookmark tiles and folders, works without internet  
 - Hold **OK** on a tile to rename it, move it or change its picture  
+- Chunky: your own picture behind it, and your most visited sites if you turn that on  
 - Hold **OK** on any picture on a website to use it for a tile  
 
 **🔎 Search Engines**

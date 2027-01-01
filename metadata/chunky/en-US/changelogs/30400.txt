@@ -1,7 +1,8 @@
-- Firefox themes: pick one from Mozilla's add-on store, with a picture of each
-- Extension buttons in the toolbar. Chunky asks after each install
-- An extension's controls open over the page, so you see changes as you make them
-- Dark pages built in, with one button
-- Extensions can update by themselves (off at first)
-- The list of tabs can show pictures of the pages (off at first)
+- Camera, microphone, location and notifications, when you allow a site
+- Save pages as PDF, print, copy pictures, put sites on the home screen
+- Tab groups, and undo for closed tabs
+- Sync bookmarks with your other Chunky on the same Wi-Fi
+- Private DNS and tracker blocking (off at first)
+- Your phone as a touchpad, your own remote buttons, cursor size and color
+- Firefox themes, extension buttons in the toolbar, dark pages
 - New icon

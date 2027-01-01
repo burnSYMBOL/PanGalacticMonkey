@@ -8,5 +8,8 @@ A web browser for phones and tablets with Firefox's engine and extensions.
 <li>Tabs that come back after Android closed the app</li>
 <li>Bookmarks with folders, with import and export</li>
 <li>History, private browsing, downloads, themes and settings for each site</li>
+<li>Firefox themes, dark pages, tab groups, and pages saved as PDF</li>
+<li>Sync with your other Chunky on the same Wi-Fi, without an account</li>
+<li>Sites ask before they use the camera, microphone, location or notifications</li>
 </ul>
 For TVs there is a separate version that is made for the remote.
