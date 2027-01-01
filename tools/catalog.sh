@@ -11,6 +11,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SITE=https://burnsymbol.github.io/PanGalacticMonkey
 FILES=https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download
 KEY=~/.android/pangalacticmonkey-catalog.p12; PASS=~/.android/pangalacticmonkey-catalog.pass
+command -v fdroid > /dev/null || { echo "F-Droid's tool is missing: uv tool install fdroidserver" >&2; exit 1; }
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 [ $# -ge 2 ] || { sed -n '2,9p' "$0"; exit 2; }
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT; cd "$WORK"; mkdir -p repo metadata
@@ -65,7 +66,7 @@ M
   done
 done
 fdroid update --use-date-from-apk 2>&1 | grep -v "^20.*INFO" || true
-test -s repo/entry.jar && test -s repo/index-v1.jar
+[ -s repo/entry.jar ] && [ -s repo/index-v1.jar ] || { echo "No catalog came out" >&2; exit 1; }
 OUT="$ROOT/catalog"; rm -rf "$OUT/repo"; mkdir -p "$OUT/repo"
 (cd repo; find . -type f ! -name "*.apk" ! -path "./status/*" ! -name "index.xml" ! -name "index.html" ! -name "index.css" ! -name "index.png" | cpio -pdm "$OUT/repo" 2>/dev/null)
 cp apks.txt "$OUT/apks.txt"
