@@ -1,8 +1,8 @@
-46f5a1866f2f0e62f69131faff607084461c2e6232c79011cd554f1057aa524a https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/ARM32-ChunkyPanGalacticMonkey3.3.0.apk
-8bb3d5736aa4fa07baa02a719ae4d1b1fb7d835c5afa7d763d1663ea6354f1a1 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/ARM32-HeftyPanGalacticMonkey3.3.0.apk
-fcf7fc63d9106c4bf52c40bf76be6240a22b760f2714fc1a283c357ef071574f https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/ARM64-ChunkyPanGalacticMonkey3.3.0.apk
-1514dbe9773fd4f677c1e56f89357d8c9a16c264daa6bdeec54ed500bdd2e267 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/ARM64-HeftyPanGalacticMonkey3.3.0.apk
-79d1957164f30bc6a8f065e4b582f508cc72bc1f1e3851d428bb30754dfceada https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/Mobile-ARM32-ChunkyPanGalacticMonkey3.3.0.apk
-6519ff7891987fc1518ea3bef5d4e7d52d71cc89fbef2e9350c1fd3173797327 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/Mobile-ARM64-ChunkyPanGalacticMonkey3.3.0.apk
-e6e6b1e4041865636db5a77a6782ec49131d73530234bbf0b402ceb3a53e624d https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/Mobile-SlimPanGalacticMonkey3.3.0.apk
-880222942135b7ff24d42fca43ac01e37018e29c0f63ede9b3e114da554fe686 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.0/SlimPanGalacticMonkey3.3.0.apk
+419f5f85dcd2f3c74adb695225871795a3abb5bb7de7b400b79975d098568f26 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/ARM32-ChunkyPanGalacticMonkey3.3.1.apk
+87e28c27dfc0895d901ae1409cdbdb941fee3658c878a285636251f1c625af57 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/ARM32-HeftyPanGalacticMonkey3.3.1.apk
+a251e53d96ce1ffc0f5ec81a9330c11d572502145ad4a9ec1d285a98d1d0243c https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/ARM64-ChunkyPanGalacticMonkey3.3.1.apk
+f479de63108dc4d32a008d6e5abe5eda1d925a2fdf861f1d946a4e2091c92bb8 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/ARM64-HeftyPanGalacticMonkey3.3.1.apk
+7eae76f31bd1dc24a813dbd36725393a296d3809a0a7e9a0e251667a9f224245 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/Mobile-ARM32-ChunkyPanGalacticMonkey3.3.1.apk
+4098591b0b1501b76d5dc43b2a2eae6a91edb569446c3e3902cba5252f9df551 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/Mobile-ARM64-ChunkyPanGalacticMonkey3.3.1.apk
+42780b0b90284da3491ebdbb8bcbb0cf44fc87861eb5890604adeeab825a9b1b https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/Mobile-SlimPanGalacticMonkey3.3.1.apk
+e3075426b556656423d7ad633db161d35af02bb2b4a69e2435108f8c60a78628 https://github.com/burnSYMBOL/PanGalacticMonkey/releases/download/V3.3.1/SlimPanGalacticMonkey3.3.1.apk
