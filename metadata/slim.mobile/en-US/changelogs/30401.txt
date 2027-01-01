@@ -1,0 +1,2 @@
+- Choose which buttons are in the toolbar, and in which order
+- Pulling down in reader view no longer closes the article

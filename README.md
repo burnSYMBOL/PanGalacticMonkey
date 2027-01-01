@@ -16,7 +16,7 @@
 
 ### 🏋️ The world's first TV browser with Chrome extensions\*\*
 
-**[Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/V3.3.1) installs them from the Chrome Web Store.**
+**[Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) installs them from the Chrome Web Store.**
 
 ### 🦍 Firefox add-ons on your TV
 
@@ -53,13 +53,13 @@
 | **Only here** | Smallest, runs on almost anything | Sync between your devices, your phone as a touchpad, private DNS, your own remote buttons | Extensions from the Chrome Web Store |
 | **Size** | **0.12 MB (120 KB)** | About 90 MB | About 140 MB |
 | **Best for** | Any Fire TV with Fire OS | Add-on fans, 2 GB of memory | 2 GB sticks, Fire OS 8+ |
-| | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/V3.3.1) |
+| | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
 
 <details>
 <summary><b>📊 Everything compared: which edition can do what</b></summary>
 <br>
 
-✅ yes &nbsp; ✔️ partly &nbsp; ⏳ being built &nbsp; 🧩 with an extension &nbsp; ❌ no
+✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
 |:--|:--|:--|:--|
@@ -104,9 +104,9 @@
 | Fill in addresses | ❌ | ✅ With the PIN | ✅ Without a PIN, on at first |
 | **REMOTE AND TYPING** | | | |
 | Pointer and link-by-link control | ✅ | ✅ | ✅ On devices that report themselves as a TV |
-| Type from your phone, send pages to the TV | ✅ | ✅ | ⏳ In the next Hefty |
+| Type from your phone, send pages to the TV | ✅ | ✅ | ✅ |
 | Your phone as a touchpad | ❌ | ✅ | ❌ |
-| Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ⏳ In the next Hefty |
+| Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps |
 | Pointer speed | ✅ | ✅ | ✅ |
 | Pointer size and color | ❌ | ✅ | ❌ |
 | Give spare remote buttons a job | ❌ | ✅ | ❌ |
@@ -126,18 +126,19 @@
 | Light and dark | ✅ | ✅ | ✅ |
 | Dark web pages | ✅ Built in, one button | ✅ Built in, one button, or with Dark Reader | 🧩 With Dark Reader |
 | Highlight color | ✅ Any color | ✅ Any color | ✅ A set of colors |
-| Themes from a store | ❌ | ✅ Firefox themes | ⏳ In the next Hefty |
+| Themes from a store | ❌ | ✅ Firefox themes | ✅ Chrome themes |
 | User agent switcher | ✅ 6 to pick from, or your own | ✅ 6 to pick from, or your own | ✔️ Desktop or phone site |
 | Settings for single sites | ✅ | ✅ | ✅ |
-| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ Off at first |
+| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ As the new-tab page |
 | Your own background on the start page | ❌ | ✅ | ❌ |
 | Most visited sites on the start page | ❌ | ✅ Off at first | ❌ |
 | Icons of the websites in lists | ❌ | ✅ | ✅ |
+| Choose and sort the toolbar buttons | ✅ | ✅ | ❌ |
 | Bigger menu text | ❌ | ✅ | ✔️ Follows the device |
 | Several pages at startup | ❌ | ✅ | ❌ |
 | A website on the home screen | ❌ | ✅ Where the device allows it | ✅ Where the device allows it |
-| Low-memory mode | ✅ Off at first | ✅ On at first | ⏳ In the next Hefty |
-| Drops extras by itself when memory runs out | ❌ | ✅ On at first | ⏳ In the next Hefty |
+| Low-memory mode | ✅ Off at first | ✅ On at first | ✅ Off at first |
+| Drops extras by itself when memory runs out | ❌ | ✅ On at first | ✅ |
 | **YOUR DATA** | | | |
 | Import and export bookmarks | ✅ Files of every common browser | ✅ Files of every common browser | ✅ Files of every common browser |
 | Backup and restore | ✅ | ✅ Also reads Slim's, and the other way round | ✅ Also reads Slim's and Chunky's, and the other way round |
@@ -204,9 +205,9 @@
 
 ## 🏋️ Hefty
 
-**The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
+**The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. Chrome themes work, your phone can be the keyboard, and a low-memory mode helps small devices. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
 
-**[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/V3.3.1)**
+**[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 
 > The ARM64 file was checked on a real tablet and in an Android emulator, and the ARM32 file in an emulator with Android 11 for TVs, where web pages, a video and an extension from the Chrome Web Store worked. That emulator only runs a [slightly changed copy](.github/arm32-test-copy.py) of the ARM32 file. A real Fire TV is still to be tried, so please [tell us](https://github.com/burnSYMBOL/PanGalacticMonkey/issues) how it goes on yours.
 
@@ -522,7 +523,7 @@ Build with JDK 21 and the Android SDK: `./gradlew :Slim:assembleRelease :Chunky:
 As far as we know, PanGalactic Monkey Slim. Its APK is 120 KB (0.12 MB), checked in December 2026. It still has an ad blocker, dark pages, userscripts, tabs, downloads, a reader view, translation and typing from your phone.
 
 ### Which TV browser supports Chrome extensions?
-PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/tag/V3.3.1).
+PanGalactic Monkey Hefty installs Chrome extensions from the Chrome Web Store on Fire TV and Android TV, and comes with uBlock Origin. It needs Android 10 or newer (Fire OS 8). As far as we know, it is the first TV browser that can. [Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).
 
 ### Which TV browser supports Firefox add-ons?
 PanGalactic Monkey Chunky installs Firefox add-ons such as uBlock Origin, Tampermonkey and Dark Reader from addons.mozilla.org, with the TV remote. Together with Hefty, that makes PanGalactic Monkey the first TV browser family we know of with both Firefox add-ons and Chrome extensions.
