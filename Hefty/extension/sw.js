@@ -1,5 +1,5 @@
 // Puts each helper into pages only while its switch is on, so a helper that is off costs nothing.
-importScripts('config.js', 'vault.js');
+importScripts('config.js', 'vault.js', 'scripts.js');
 const YOUTUBE = ['*://*.youtube.com/*', '*://*.youtube-nocookie.com/*', '*://*.youtubekids.com/*'];
 
 let applying = Promise.resolve();
@@ -10,6 +10,7 @@ async function change() {
   if (s.youtube) want.push({ id: 'youtube', js: ['youtube.js'], matches: YOUTUBE, allFrames: true, runAt: 'document_start', world: 'MAIN' });
   if (s.sponsors) want.push({ id: 'sponsors', js: ['sponsor.js'], matches: YOUTUBE, allFrames: true, runAt: 'document_start' });
   if (s.highlight) want.push({ id: 'highlight', js: ['highlight.js'], matches: ['<all_urls>'], allFrames: true, runAt: 'document_start' });
+  if (s.frames) want.push({ id: 'frames', js: ['frames.js'], matches: ['<all_urls>'], allFrames: true, runAt: 'document_start', world: 'MAIN' });
   if (s.passwords) want.push({ id: 'fill', js: ['fill.js'], matches: ['https://*/*', 'http://localhost/*'], runAt: 'document_idle' });
   const have = await chrome.scripting.getRegisteredContentScripts();
   if (have.length) await chrome.scripting.unregisterContentScripts();
@@ -19,9 +20,38 @@ async function change() {
 chrome.runtime.onInstalled.addListener(apply);
 chrome.runtime.onStartup.addListener(apply);
 chrome.storage.onChanged.addListener((now, area) => {
-  if (area === 'local' && ['youtube', 'sponsors', 'highlight', 'passwords'].some(k => k in now)) apply();
+  if (area === 'local' && ['youtube', 'sponsors', 'highlight', 'passwords', 'frames'].some(k => k in now)) apply();
+  if (area === 'local') scriptsChanged(now);
 });
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+
+// ---- userscripts ----
+
+Scripts.listen();
+let writing = Promise.resolve();
+const inTurn = f => writing = writing.then(f).catch(e => console.error(e));
+function scriptsChanged(now) {
+  for (const k in now) {
+    if (k.startsWith(Scripts.KEY)) return inTurn(Scripts.apply);
+    // A value that a script saved goes into its next start.
+    if (k.startsWith(Scripts.VALUES)) inTurn(() => Scripts.again(k.slice(Scripts.VALUES.length)));
+  }
+}
+chrome.runtime.onInstalled.addListener(() => inTurn(Scripts.apply));
+chrome.runtime.onStartup.addListener(() => inTurn(Scripts.apply));
+
+// A userscript that is opened gets a page that says what it does and offers to install it.
+chrome.tabs.onUpdated.addListener((id, now, t) => {
+  if (now.url && !t.incognito && /^https?:\/\/[^?#]+\.user\.js([?#].*)?$/i.test(now.url)) chrome.tabs.update(id, { url: 'install.html?' + encodeURIComponent(now.url) });
+});
+
+// ---- pages at startup ----
+
+chrome.runtime.onStartup.addListener(async () => {
+  const { startup = [] } = await chrome.storage.local.get('startup');
+  const open = new Set((await chrome.tabs.query({})).map(t => t.pendingUrl || t.url));
+  const missing = startup.filter(u => !open.has(u) && !open.has(u + '/'));
+  for (const [i, url] of missing.entries()) await chrome.tabs.create({ url, active: i === 0 });
+});
 
 // The start page takes the place of a new tab, if someone wants that. As a tab of its own: sending the new tab there
 // leaves the address bar focused, with the keyboard over half the screen.
@@ -42,7 +72,7 @@ const answers = {
     const held = await pending(page);
     if (held) return { save: held.user || 'no name', isNew: true };
     const all = await Vault.list();
-    return { locked: !all, count: all ? all.filter(l => Vault.fits(l.site, page.origin)).length : 0, on: await Vault.exists() };
+    return { locked: !all, count: all ? all.filter(l => Vault.fits(l.site, page.origin)).length : 0, on: await Vault.exists(), addresses: (await chrome.storage.local.get('addresses')).addresses || 0 };
   },
   /** Kept in memory, not on the disk, until the person answers whether to save it. */
   async typed(m, page) {
@@ -66,6 +96,7 @@ const answers = {
     await chrome.storage.session.remove('typed' + page.tab);
   },
   async fill(m, page) { ask(page, 'fill'); },
+  async address(m, page) { ask(page, 'address'); },
 };
 
 const never = async () => (await chrome.storage.local.get({ never: [] })).never;

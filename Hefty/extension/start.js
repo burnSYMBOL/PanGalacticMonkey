@@ -4,7 +4,7 @@ let s, path = [], roots = [];
 
 async function show(focus) {
   roots = (await chrome.bookmarks.getTree())[0].children;
-  const tiles = [], at = path.at(-1);
+  const tiles = [], at = path.at(-1), marks = {};
   // The outermost folders are the browser's own, so what is in them goes together.
   let inside;
   try { inside = at ? (await chrome.bookmarks.getSubTree(at.id))[0].children : roots.flatMap(f => f.children || []); }
@@ -15,13 +15,21 @@ async function show(focus) {
   for (const b of inside) {
     if (!/^https?:/.test(b.url)) continue;
     const host = new URL(b.url).hostname.replace(/^www\./, ''), name = b.title.trim() || host;
-    tiles.push(tile([...name][0].toUpperCase(), name, COLOURS[[...host].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % COLOURS.length], b.url, b));
+    tiles.push(marks[b.url] = site(name, host, b.url, b));
   }
   tiles.push(tile('+', 'Add a tile', '', () => edit()));
   if (!at) tiles.push(tile('\u2699', 'Hefty Monkey', '', () => chrome.runtime.openOptionsPage()));
+  // Before they are shown, so nothing flickers.
+  const pictures = await Pictures.of(Object.keys(marks));
+  for (const u in pictures) { marks[u].style.backgroundImage = `url(${pictures[u]})`; marks[u].classList.add('pictured'); }
   $('tiles').replaceChildren(...tiles);
+  const most = at || !s.most ? [] : (await chrome.topSites.get()).filter(m => /^https?:/.test(m.url) && !marks[m.url]).slice(0, 10);
+  $('mostname').hidden = !most.length;
+  $('most').replaceChildren(...most.map(m => { const host = new URL(m.url).hostname.replace(/^www\./, ''); return site(m.title || host, host, m.url); }));
   if (focus) tiles[0].focus();
 }
+
+const site = (name, host, url, mark) => tile([...name][0].toUpperCase(), name, COLOURS[[...host].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % COLOURS.length], url, mark);
 
 function tile(sign, name, colour, to, mark) {
   const link = typeof to === 'string', t = el(link ? 'a' : 'button', { className: colour ? 'tile' : 'tile plain', title: name }, el('i', { textContent: sign }), el('span', { textContent: name }));
@@ -47,11 +55,23 @@ async function move(b, by) {
 }
 
 function menu(b) {
-  ask(b.title || b.url, choice(b.url ? 'Edit' : 'Rename', () => edit(b)), choice('Move left', () => move(b, -1)), choice('Move right', () => move(b, 1)),
+  ask(b.title || b.url, choice(b.url ? 'Edit' : 'Rename', () => edit(b)), choice('Move left', () => move(b, -1)), choice('Move right', () => move(b, 1)), ...b.url ? [choice('Picture\u2026', () => picture(b))] : [],
     choice('Remove\u2026', () => ask(b.url ? 'Remove this bookmark?' : 'Remove this folder and everything in it?', choice('Remove', async () => {
       await (b.url ? chrome.bookmarks.remove(b.id) : chrome.bookmarks.removeTree(b.id));
       show();
     }), choice('Cancel', () => {}))), choice('Cancel', () => {}));
+}
+
+async function picture(b) {
+  const field = el('input', { type: 'text', placeholder: 'Address of a picture', autocomplete: 'off', inputMode: 'url' });
+  const use = async get => {
+    try { await Pictures.set(b.url, await get()); } catch (e) { return ask(e.message, choice('OK', () => picture(b))); }
+    show();
+  };
+  const form = el('form', {}, field, el('button', { className: 'row' }, el('span', { textContent: 'Get it from this address' })));
+  form.onsubmit = e => { e.preventDefault(); if (field.value.trim()) { $('ask').close(); use(() => Pictures.get(field.value.trim())); } };
+  ask('Picture of the tile', choice('Choose a picture\u2026', () => use(Pictures.pick)), form,
+    ...(await Pictures.of([b.url]))[b.url] ? [choice('Remove the picture', () => Pictures.remove(b.url).then(() => show()))] : [], choice('Cancel', () => {}));
 }
 
 function edit(b) {
@@ -63,6 +83,7 @@ function edit(b) {
     const url = folder ? '' : address.value.trim().replace(/^(?!https?:\/\/)/i, 'https://');
     if (!folder && (!URL.canParse(url) || !address.value.trim())) return address.focus();
     const title = name.value.trim() || (folder ? b.title : new URL(url).hostname.replace(/^www\./, ''));
+    if (b && !folder) await Pictures.move(b.url, new URL(url).href);
     if (b) await chrome.bookmarks.update(b.id, folder ? { title } : { title, url });
     // Without a folder, Chromium puts a new bookmark into its "other" one.
     else await chrome.bookmarks.create({ title, url, ...path.length ? { parentId: path.at(-1).id } : {} });
@@ -86,4 +107,10 @@ $('search').onsubmit = e => {
   const text = $('find').value;
   if (text.trim()) location.href = go(text, s.search);
 };
-settings().then(x => { paint(s = x); engine(); show(); });
+settings().then(async x => {
+  paint(s = x);
+  engine();
+  const back = await Pictures.background();
+  if (back) { document.body.style.backgroundImage = `linear-gradient(#0006, #0006), url(${back})`; document.body.classList.add('pictured'); }
+  show();
+});

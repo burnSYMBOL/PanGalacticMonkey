@@ -1,0 +1,3181 @@
+diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
+index 95a094f..35c5f49 100644
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -354,9 +354,15 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/bare/BareTabSwitcher.java",
+   "java/src/org/chromium/chrome/browser/bare/BareToolbarActionCatalogue.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvCursor.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java",
+   "java/src/org/chromium/chrome/browser/bare/HeftyMemory.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyMenu.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyPanel.java",
+   "java/src/org/chromium/chrome/browser/bare/HeftyPhone.java",
+   "java/src/org/chromium/chrome/browser/bare/HeftyQr.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyRemote.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftySync.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftySyncLine.java",
+   "java/src/org/chromium/chrome/browser/bare/HeftyTheme.java",
+   "java/src/org/chromium/chrome/browser/bare/HeftyVoice.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvFocus.java",
+diff --git a/chrome/android/java/res/raw/hefty_phone.html b/chrome/android/java/res/raw/hefty_phone.html
+index 284c668..9368e14 100644
+--- a/chrome/android/java/res/raw/hefty_phone.html
++++ b/chrome/android/java/res/raw/hefty_phone.html
+@@ -19,6 +19,9 @@ details{margin-top:26px;color:#c9c1e6}summary{color:#fff;padding:8px 0}
+ .mark{display:inline-block;padding:10px 16px;border-radius:10px;background:#3a2a75;color:#fff;text-decoration:none;margin:6px 0}
+ small{color:#a79dcb}
+ [hidden]{display:none}
++#pad{height:260px;margin-top:18px;border:2px solid #4b3b87;border-radius:16px;background:#0d0822;color:#8d80bd;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
++#pad.on{border-color:#6fcf87}
++.three{display:flex;gap:12px}
+ </style>
+ <main>
+ <h1>PanGalactic Monkey</h1>
+@@ -29,7 +32,13 @@ small{color:#a79dcb}
+ <button class="main" id="open">Open on TV</button>
+ <div class="two"><button id="type">Type into TV</button><button id="enter">Press Enter</button></div>
+ <label><input type="checkbox" id="hide"> Hide what I type</label>
++<div id="pad" role="application" aria-label="Touchpad"><small>Slide to move, tap to click<br>Hold for more, two fingers to scroll</small></div>
++<div class="three"><button data-k="back">Back</button><button data-k="home">Home</button><button data-k="menu">Menu</button></div>
+ <p id="said" role="status"><!--said--></p>
++<details><summary>Bookmarks</summary>
++<button id="star">Save the address above as a bookmark</button>
++<p style="margin-top:18px">Or send all your bookmarks: export them as a file in the browser on your phone or computer, then choose the file here.</p>
++<button id="choose">Choose a bookmark file</button><input type="file" id="file" accept=".html,.htm,text/html" hidden></details>
+ <details><summary>Send links with one tap</summary>
+ <p>Save the button below as a bookmark (hold it, or drag it to your bookmarks). On any page, open that bookmark and the page opens on your TV.</p>
+ <a class="mark" id="mark">Send to TV</a>
+@@ -58,7 +67,73 @@ small{color:#a79dcb}
+   $('text').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();open()}};
+   $('type').onclick=function(){send('type',$('text').value)};
+   $('enter').onclick=function(){send('enter','')};
++  $('star').onclick=function(){send('star',$('text').value)};
++  $('choose').onclick=function(){$('file').click()};
++  $('file').onchange=function(){
++    var f=this.files[0];if(!f)return;
++    var r=new FileReader();
++    r.onload=function(){
++      var page=new DOMParser().parseFromString(r.result,'text/html'),out=[];
++      Array.prototype.forEach.call(page.querySelectorAll('a[href]'),function(a){
++        if(!/^https?:/.test(a.getAttribute('href')))return;
++        // A folder's name is the heading right before its list. The outermost ones are the browser's own.
++        var list=a.closest('dl'),name='',deep=0;
++        for(var l=list;l;l=l.parentElement&&l.parentElement.closest('dl'))deep++;
++        if(list&&deep>2){var h=list.previousElementSibling;while(h&&h.tagName!=='H3')h=h.previousElementSibling;
++          if(!h&&list.parentElement)h=list.parentElement.querySelector('h3');name=h?h.textContent.trim():''}
++        out.push({t:a.textContent.trim(),u:a.getAttribute('href'),f:name});
++      });
++      send('bookmarks',JSON.stringify(out));
++    };
++    r.readAsText(f);this.value='';
++  };
+   $('hide').onchange=function(){$('text').type=this.checked?'password':'text'};
+   $('mark').href="javascript:location.href='"+location.origin+'/'+code+"/send?u='+encodeURIComponent(location.href)";
+ })();
+-</script></html>
++</script>
++<script>
++addEventListener('load',function(){
++  var pad=document.getElementById('pad'),at='/'+location.pathname.split('/')[1]+'/pad';
++  if(!/^\/[a-z2-9]{8}\/pad$/.test(at))return;
++  var queue=[],busy=false,dx=0,dy=0,sx=0,sy=0,last={},began=0,moved=0,most=0,hold=0;
++  function next(){
++    if(busy)return;
++    if(dx||dy){queue.push('m '+dx.toFixed(1)+' '+dy.toFixed(1));dx=dy=0}
++    if(sx||sy){queue.push('s '+sx.toFixed(1)+' '+sy.toFixed(1));sx=sy=0}
++    var m=queue.shift();if(!m)return;
++    busy=true;
++    fetch(at,{method:'POST',body:m}).then(function(r){if(r.status===404)throw 0},0).catch(function(){
++      document.getElementById('said').textContent="Can't reach the TV. Is the browser open on it?"}).then(function(){busy=false;next()});
++  }
++  function say(m){queue.push(m);next()}
++  // Slow is exact, fast goes far.
++  function speed(d,ms){var v=Math.abs(d)/Math.max(ms,1);return d*(1.6+Math.min(v,2.5)*1.6)}
++  pad.addEventListener('pointerdown',function(e){
++    pad.setPointerCapture(e.pointerId);pad.classList.add('on');
++    last[e.pointerId]={x:e.clientX,y:e.clientY,t:e.timeStamp};
++    var n=Object.keys(last).length;
++    if(n===1){began=e.timeStamp;moved=0;most=1;hold=setTimeout(function(){if(moved<8&&most===1){most=0;say('h')}},550)}
++    most=most&&Math.max(most,n);
++  });
++  pad.addEventListener('pointermove',function(e){
++    var l=last[e.pointerId];if(!l)return;
++    var x=e.clientX-l.x,y=e.clientY-l.y,ms=e.timeStamp-l.t,n=Object.keys(last).length;
++    last[e.pointerId]={x:e.clientX,y:e.clientY,t:e.timeStamp};
++    moved+=Math.abs(x)+Math.abs(y);
++    if(moved<4)return;
++    if(n>1){sx+=x*2/n;sy+=y*2/n}else{dx+=speed(x,ms);dy+=speed(y,ms)}
++    next();
++  });
++  function up(e){
++    if(!last[e.pointerId])return;
++    delete last[e.pointerId];
++    if(Object.keys(last).length)return;
++    clearTimeout(hold);pad.classList.remove('on');
++    if(e.type==='pointerup'&&most===1&&moved<8&&e.timeStamp-began<550)say('t');
++  }
++  pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
++  pad.addEventListener('contextmenu',function(e){e.preventDefault()});
++  Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),function(b){b.onclick=function(){say('k '+b.dataset.k)}});
++});
++</script>
++</html>
+diff --git a/chrome/android/java/res/values/ids.xml b/chrome/android/java/res/values/ids.xml
+index 6a28fe6..3dfaa8e 100644
+--- a/chrome/android/java/res/values/ids.xml
++++ b/chrome/android/java/res/values/ids.xml
+@@ -297,6 +297,8 @@ found in the LICENSE file.
+     <item type="id" name="bare_immersive_check_id" />
+     <item type="id" name="bare_add_code_id" />
+     <item type="id" name="bare_passwords_menu_id" />
++    <item type="id" name="hefty_dark_id" />
++    <item type="id" name="hefty_panel_id" />
+     <item type="id" name="hefty_phone_id" />
+     <item type="id" name="hefty_voice_id" />
+     <item type="id" name="bare_tab_view_toggle_id" />
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index 017a6e4..5c6d12a 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -152,6 +152,14 @@ found in the LICENSE file.
+     <string name="hefty_news_3">The Chrome Web Store installs straight from its own page on tablets too.</string>
+     <string name="hefty_news_4">On a TV, Phone and Send to TV in the menu lets you type on your phone and send links from it.</string>
+     <string name="hefty_news_5">Settings, under Media, has the Hefty Monkey page: YouTube sponsors, passwords with a PIN, colors and backup.</string>
++    <string name="hefty_news_6">On a TV, Remote, pointer and sync in the menu sets up spare buttons and the pointer. Your phone can be a touchpad.</string>
++    <string name="hefty_news_7">Sync keeps bookmarks the same on your devices, without an account.</string>
++    <string name="hefty_panel_menu">Sync and toolbar</string>
++    <string name="hefty_panel_menu_tv">Remote, pointer and sync</string>
++    <string name="hefty_panel_summary">Toolbar buttons, dark websites and bookmarks on all your devices</string>
++    <string name="hefty_shortcut_none">Nothing</string>
++    <string name="hefty_dark">Dark websites</string>
++    <string name="hefty_user_agent_silk">Amazon Silk (Fire TV)</string>
+     <string name="hefty_phone_menu">Phone and Send to TV</string>
+     <string name="hefty_phone_title">Type from your phone</string>
+     <string name="hefty_phone_how">Point your phone\'s camera at this, or open %1$s and type %2$s.\n\nThen type or send links from your phone, on the same Wi-Fi.</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 84863e5..32c61bc 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -127,7 +127,10 @@ import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHan
+ import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
+ import org.chromium.chrome.browser.bare.BareUpdateCheck;
+ import org.chromium.chrome.browser.bare.HeftyMemory;
++import org.chromium.chrome.browser.bare.HeftyPanel;
+ import org.chromium.chrome.browser.bare.HeftyPhone;
++import org.chromium.chrome.browser.bare.HeftyRemote;
++import org.chromium.chrome.browser.bare.HeftySync;
+ import org.chromium.chrome.browser.bare.HeftyTheme;
+ import org.chromium.chrome.browser.bare.HeftyVoice;
+ import org.chromium.chrome.browser.bare.BareStartupProgress;
+@@ -647,8 +650,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             new OneshotSupplierImpl<>();
+     private final OneshotSupplierImpl<HubManager> mHubManagerSupplier = new OneshotSupplierImpl<>();
+     private final BareTvCursor mBareTvCursor = new BareTvCursor(this);
+-    private final HeftyPhone mHeftyPhone = new HeftyPhone(this, this::getActivityTab);
+-    private final HeftyMemory mHeftyMemory = new HeftyMemory(this, () -> mTabModelSelector);
++    private final HeftyRemote mHeftyRemote = new HeftyRemote(this, mBareTvCursor);
++    private final HeftyPhone mHeftyPhone =
++            new HeftyPhone(this, this::getActivityTab, mHeftyRemote);
++    private final HeftySync mHeftySync = new HeftySync(this, () -> this.mTabModelSelector);
++    private final HeftyMemory mHeftyMemory = new HeftyMemory(this, () -> this.mTabModelSelector);
+     private final OneshotSupplierImpl<ModuleRegistry> mModuleRegistrySupplier =
+             new OneshotSupplierImpl<>();
+     private final TransitiveTopInsetProvider mTransitiveTopInsetProvider =
+@@ -1849,6 +1855,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             maybeClearWebstoreDesktopSiteException(originalProfile);
+             // Bare Player watches fullscreen from here on; it acts only while it is switched on.
+             BarePlayerController.attach(this, getFullscreenManager());
++            HeftyPanel.watchFullscreen(this);
+             // Snackbars are kept for the Notifications page unless the user wants them shown.
+             BareNotices.install();
+             new NavigationPredictorBridge(
+@@ -1937,6 +1944,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         // open. In manual mode this touches no network at all.
+         BareUpdateCheck.onBrowserForegrounded();
+         mHeftyPhone.start();
++        mHeftySync.start();
+         mHeftyMemory.start();
+         // While the super#onResumeWithNative call below also invokes #startUmaSession, we call
+         // it here (early) as well to setup the UMA activity state for any metrics emitted prior
+@@ -2004,6 +2012,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     @Override
+     public void onPauseWithNative() {
+         mHeftyPhone.stop();
++        mHeftySync.stop();
+         mHeftyMemory.stop();
+         mTabModelSelector.commitAllTabClosures();
+ 
+@@ -4803,6 +4812,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             mHeftyPhone.show();
+             return true;
+         }
++        if (id == R.id.hefty_panel_id) {
++            new HeftyPanel(this, mHeftyRemote, mHeftySync).show();
++            return true;
++        }
++        if (id == R.id.hefty_dark_id) {
++            HeftyPanel.setDark(this, !HeftyPanel.isDark());
++            return true;
++        }
+         if (id == R.id.hefty_voice_id) {
+             HeftyVoice.start(assertNonNull(getWindowAndroid()), currentTab);
+             return true;
+@@ -5858,6 +5875,11 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         }
+     }
+ 
++    /** Hefty: for a button of a remote. */
++    public void showHeftyTabs() {
++        if (!isInOverviewMode()) showOverview();
++    }
++
+     private void showOverview() {
+         if (mLayoutManager == null || TabSwitcherUtils.isGridTabSwitcherDisabled()) return;
+ 
+@@ -5935,6 +5957,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     @Override
+     @SuppressWarnings("NullAway")
+     public void onDestroyInternal() {
++        mHeftySync.destroy();
++        mHeftyRemote.destroy();
+         BarePlayerController.detach(this);
+ 
+         if (mPrefChangeRegistrar != null) {
+@@ -6131,6 +6155,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+     @Override
+     public boolean dispatchKeyEvent(KeyEvent event) {
+         if (mBareTvCursor.dispatchKeyEvent(getActivityTab(), event)) return true;
++        if (mUiWithNativeInitialized && mHeftyRemote.dispatchKeyEvent(event)) return true;
+         Boolean result =
+                 KeyboardShortcuts.dispatchKeyEvent(
+                         event,
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java
+index 66db553..5ecd798 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java
+@@ -88,6 +88,7 @@ public final class BareAppMenuCustomization {
+         "immersive",
+         "add_code",
+         "bare_passwords",
++        "hefty_panel",
+         "hefty_phone",
+         "hefty_voice",
+         "developer_tools",
+@@ -157,6 +158,7 @@ public final class BareAppMenuCustomization {
+         R.id.bare_immersive_id,
+         R.id.bare_add_code_id,
+         R.id.bare_passwords_menu_id,
++        R.id.hefty_panel_id,
+         R.id.hefty_phone_id,
+         R.id.hefty_voice_id,
+         R.id.dev_tools,
+@@ -674,6 +676,7 @@ public final class BareAppMenuCustomization {
+         if (id == R.id.downloads_menu_id) return 2;
+         if (id == R.id.bare_passwords_menu_id) return 2;
+         if (id == R.id.bare_notifications_id) return 2;
++        if (id == R.id.hefty_panel_id) return 2;
+         if (id == R.id.hefty_phone_id || id == R.id.hefty_voice_id) return 2;
+         if (id == R.id.quick_delete_menu_id) return 3;
+         if (id == R.id.new_tab_menu_id) return 10;
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareCrxDownloadWatcher.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareCrxDownloadWatcher.java
+index 35730a5..ed897a6 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareCrxDownloadWatcher.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareCrxDownloadWatcher.java
+@@ -146,7 +146,18 @@ public final class BareCrxDownloadWatcher implements OfflineContentProvider.Obse
+ 
+     private static void offer(ContentId id, String name, String path) {
+         Activity activity = ApplicationStatus.getLastTrackedFocusedActivity();
+-        if (!(activity instanceof ChromeActivity chromeActivity)) return;
++        ChromeActivity chromeActivity = null;
++        if (activity instanceof ChromeActivity chrome) {
++            chromeActivity = chrome;
++        } else {
++            // A small file is there before the list of downloads that opened has been looked at.
++            for (Activity running : ApplicationStatus.getRunningActivities()) {
++                if (running instanceof ChromeActivity chrome && !running.isFinishing()) {
++                    chromeActivity = chrome;
++                }
++            }
++        }
++        if (activity == null || chromeActivity == null) return;
+         Tab tab = chromeActivity.getActivityTab();
+         if (tab == null || tab.isIncognito()) return;
+         WebContents webContents = tab.getWebContents();
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+index a7258a1..8c9727a 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+@@ -46,6 +46,10 @@ public final class BareTvCursor {
+     private static final int TAP_MS = 50;
+     private static final int VISIBLE_DP = 8;
+     private static final float[] SPEEDS = {0.55f, 1f, 1.7f};
++    private static final float[] SCROLL_SPEEDS = {0.5f, 1f, 1.7f, 2.6f};
++    private static final int[] SIZES_DP = {20, 28, 42, 60};
++    private static final int HIDE_MS = 4000;
++    private static final int LONG_TAP_MS = 700;
+ 
+     private final ComponentActivity mActivity;
+     private final Choreographer.FrameCallback mFrame = this::onFrame;
+@@ -53,6 +57,7 @@ public final class BareTvCursor {
+     private @Nullable Tab mTab;
+     private @Nullable OnBackPressedCallback mBackCallback;
+     private final OnGlobalFocusChangeListener mFocusListener = this::onFocusChanged;
++    private final Runnable mRest = this::rest;
+     private @Nullable KeyEvent mCenterDown;
+     private boolean mCenterHeld;
+     private boolean mReplaying;
+@@ -93,6 +98,140 @@ public final class BareTvCursor {
+                 .writeInt(ChromePreferenceKeys.BARE_TV_CURSOR_SPEED, speed);
+     }
+ 
++    private static int read(String key, int normal, int most) {
++        return Math.max(
++                0, Math.min(ChromeSharedPreferences.getInstance().readInt(key, normal), most));
++    }
++
++    /** 0 slow to 3 very fast. */
++    static int getScrollSpeed() {
++        return read(ChromePreferenceKeys.HEFTY_SCROLL_SPEED, 1, SCROLL_SPEEDS.length - 1);
++    }
++
++    static void setScrollSpeed(int speed) {
++        ChromeSharedPreferences.getInstance()
++                .writeInt(ChromePreferenceKeys.HEFTY_SCROLL_SPEED, speed);
++    }
++
++    /** 0 small to 3 very large. */
++    static int getSize() {
++        return read(ChromePreferenceKeys.HEFTY_POINTER_SIZE, 1, SIZES_DP.length - 1);
++    }
++
++    static void setSize(int size) {
++        ChromeSharedPreferences.getInstance()
++                .writeInt(ChromePreferenceKeys.HEFTY_POINTER_SIZE, size);
++    }
++
++    static int getColor() {
++        return ChromeSharedPreferences.getInstance()
++                .readInt(ChromePreferenceKeys.HEFTY_POINTER_COLOR, Color.WHITE);
++    }
++
++    static void setColor(int color) {
++        ChromeSharedPreferences.getInstance()
++                .writeInt(ChromePreferenceKeys.HEFTY_POINTER_COLOR, color);
++    }
++
++    /** Whether the pointer goes out of sight when it isn't used. */
++    static boolean hidesIdle() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.HEFTY_POINTER_HIDE, false);
++    }
++
++    static void setHidesIdle(boolean hides) {
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.HEFTY_POINTER_HIDE, hides);
++    }
++
++    private void rest() {
++        if (mView != null && mHeldKey == 0) mView.setVisibility(View.INVISIBLE);
++    }
++
++    /** Shows a pointer that was hidden, and starts the wait again. */
++    private void wake() {
++        CursorView view = mView;
++        if (view == null) return;
++        view.setVisibility(View.VISIBLE);
++        view.removeCallbacks(mRest);
++        if (hidesIdle()) view.postDelayed(mRest, HIDE_MS);
++    }
++
++    // ---- for other buttons of the remote, and for a phone used as a touchpad ----
++
++    /** The page, which gets the focus if something else had it. */
++    private @Nullable View pageFor(@Nullable Tab tab) {
++        mTab = tab;
++        View page = focusedPage(tab);
++        if (page != null || tab == null) return page;
++        View content = tab.getContentView();
++        if (content != null) content.requestFocus();
++        return focusedPage(tab);
++    }
++
++    /** Turns the pointer on and off. */
++    public void toggle(@Nullable Tab tab) {
++        if (mView != null) {
++            hide();
++            return;
++        }
++        View page = pageFor(tab);
++        if (page != null) show(page);
++    }
++
++    /** Moves the pointer by pixels, and the page where the pointer can't go further. */
++    void nudge(@Nullable Tab tab, float dx, float dy) {
++        View page = pageFor(tab);
++        if (page == null) return;
++        if (mView == null) show(page);
++        mTopBarAllowed = true;
++        mBottomBarAllowed = true;
++        mX += dx;
++        float wanted = mY + dy;
++        mY = wanted;
++        place(page);
++        float rest = wanted - mY;
++        if (rest != 0) scroll(-rest / (WHEEL_TICK_DP * density()), /* side= */ 0);
++    }
++
++    /** Scrolls by pixels, the way a finger on the page would. */
++    void scrollBy(@Nullable Tab tab, float dx, float dy) {
++        View page = pageFor(tab);
++        if (page == null) return;
++        center(page);
++        float tick = WHEEL_TICK_DP * density();
++        scroll(dy / tick, dx / tick);
++    }
++
++    /**
++     * @param screens how much of the page's height to go up by. Less than 0 goes down.
++     */
++    void scrollPage(@Nullable Tab tab, float screens) {
++        View page = pageFor(tab);
++        if (page == null) return;
++        center(page);
++        scroll(screens * page.getHeight() / (WHEEL_TICK_DP * density()), /* side= */ 0);
++    }
++
++    /** Without a pointer on the screen, scrolling happens in the middle. */
++    private void center(View page) {
++        ViewGroup content = mActivity.findViewById(android.R.id.content);
++        if (mView != null || content == null) return;
++        int[] at = positionIn(content, page);
++        mX = at[0] + page.getWidth() / 2f;
++        mY = at[1] + page.getHeight() / 2f;
++    }
++
++    /** Presses where the pointer is. False without a pointer. */
++    boolean press(boolean hold) {
++        View page = mActivity.findViewById(R.id.compositor_view_holder);
++        if (mView == null || page == null) return false;
++        wake();
++        tap(hold ? LONG_TAP_MS : TAP_MS);
++        if (isInBar(page)) hide();
++        return true;
++    }
++
+     /** Takes the remote's keys while a web page has focus. */
+     public boolean dispatchKeyEvent(@Nullable Tab tab, KeyEvent event) {
+         if (!DeviceInfo.isTV() || mReplaying) return false;
+@@ -133,7 +272,8 @@ public final class BareTvCursor {
+         mCenterDown = null;
+         if (down == null || mCenterHeld) return true;
+         if (mView != null) {
+-            tap();
++            wake();
++            tap(TAP_MS);
+             // A button in a bar leads away from the page.
+             if (isInBar(page)) hide();
+             return true;
+@@ -163,6 +303,7 @@ public final class BareTvCursor {
+         content.addView(view, new ViewGroup.LayoutParams(view.sizePx(), view.sizePx()));
+         mView = view;
+         place(page);
++        wake();
+         OnBackPressedCallback back =
+                 new OnBackPressedCallback(true) {
+                     @Override
+@@ -177,6 +318,7 @@ public final class BareTvCursor {
+ 
+     private void hide() {
+         stop();
++        if (mView != null) mView.removeCallbacks(mRest);
+         if (mView != null && mView.getParent() instanceof ViewGroup parent) {
+             parent.getViewTreeObserver().removeOnGlobalFocusChangeListener(mFocusListener);
+             parent.removeView(mView);
+@@ -188,6 +330,7 @@ public final class BareTvCursor {
+ 
+     private void start(View page, int key) {
+         boolean moving = mHeldKey != 0;
++        wake();
+         mSpeed = SPEEDS[getSpeed()];
+         mHeldKey = key;
+         mHeldSinceMs = SystemClock.uptimeMillis();
+@@ -202,6 +345,7 @@ public final class BareTvCursor {
+     private void stop() {
+         mHeldKey = 0;
+         Choreographer.getInstance().removeFrameCallback(mFrame);
++        wake();
+     }
+ 
+     private void onFrame(long nanos) {
+@@ -217,7 +361,12 @@ public final class BareTvCursor {
+             boolean allowed =
+                     mHeldKey == KeyEvent.KEYCODE_DPAD_UP ? mTopBarAllowed : mBottomBarAllowed;
+             if (isAtEdge(page, mHeldKey) && !allowed) {
+-                scroll(SCROLL_SPEED_DP_PER_S * seconds / WHEEL_TICK_DP);
++                float ticks =
++                        SCROLL_SPEEDS[getScrollSpeed()]
++                                * SCROLL_SPEED_DP_PER_S
++                                * seconds
++                                / WHEEL_TICK_DP;
++                scroll(mHeldKey == KeyEvent.KEYCODE_DPAD_UP ? ticks : -ticks, /* side= */ 0);
+             } else {
+                 move(page, speed * density() * seconds);
+             }
+@@ -248,7 +397,7 @@ public final class BareTvCursor {
+         mY = Math.max(top, Math.min(mY, bottom));
+         view.setTranslationX(mX);
+         view.setTranslationY(mY);
+-        send(MotionEvent.ACTION_HOVER_MOVE, 0);
++        send(MotionEvent.ACTION_HOVER_MOVE, 0, 0);
+     }
+ 
+     private boolean isInBar(View page) {
+@@ -294,9 +443,9 @@ public final class BareTvCursor {
+         return bottom;
+     }
+ 
+-    private void scroll(float ticks) {
+-        boolean up = mHeldKey == KeyEvent.KEYCODE_DPAD_UP;
+-        send(MotionEvent.ACTION_SCROLL, up ? ticks : -ticks);
++    /** In steps of a mouse wheel: more than 0 goes up, and to the left. */
++    private void scroll(float ticks, float side) {
++        send(MotionEvent.ACTION_SCROLL, ticks, side);
+     }
+ 
+     /**
+@@ -304,7 +453,7 @@ public final class BareTvCursor {
+      * which also tells it how far the toolbar moves it. A scroll goes straight to the page, because
+      * those views drop it on the right of a wide window.
+      */
+-    private void send(int action, float ticks) {
++    private void send(int action, float ticks, float side) {
+         ViewGroup content = mActivity.findViewById(android.R.id.content);
+         View holder = mActivity.findViewById(R.id.compositor_view_holder);
+         View page = mTab == null ? null : mTab.getContentView();
+@@ -315,6 +464,8 @@ public final class BareTvCursor {
+         coords.x = mX - at[0];
+         coords.y = mY - at[1];
+         coords.setAxisValue(MotionEvent.AXIS_VSCROLL, ticks);
++        // Android counts this one the other way around.
++        coords.setAxisValue(MotionEvent.AXIS_HSCROLL, -side);
+         MotionEvent event =
+                 obtain(
+                         SystemClock.uptimeMillis(),
+@@ -327,7 +478,7 @@ public final class BareTvCursor {
+         event.recycle();
+     }
+ 
+-    private void tap() {
++    private void tap(int forMs) {
+         View root = mActivity.getWindow().getDecorView();
+         ViewGroup content = mActivity.findViewById(android.R.id.content);
+         if (content == null) return;
+@@ -340,7 +491,7 @@ public final class BareTvCursor {
+         coords.size = 1;
+         long down = SystemClock.uptimeMillis();
+         touch(down, MotionEvent.ACTION_DOWN, coords);
+-        root.postDelayed(() -> touch(down, MotionEvent.ACTION_UP, coords), TAP_MS);
++        root.postDelayed(() -> touch(down, MotionEvent.ACTION_UP, coords), forMs);
+     }
+ 
+     private void touch(long downTime, int action, MotionEvent.PointerCoords coords) {
+@@ -420,11 +571,11 @@ public final class BareTvCursor {
+ 
+     /** An arrow whose tip is its top left corner. */
+     private static final class CursorView extends View {
+-        private static final int SIZE_DP = 28;
+-
+         private final Path mArrow = new Path();
+         private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+         private final float mDensity;
++        private final int mSizeDp = SIZES_DP[getSize()];
++        private final int mColor = getColor();
+ 
+         CursorView(Context context) {
+             super(context);
+@@ -432,7 +583,7 @@ public final class BareTvCursor {
+             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+             setElevation(64 * mDensity);
+             setOutlineProvider(null);
+-            float unit = mDensity * SIZE_DP / 24f;
++            float unit = mDensity * mSizeDp / 24f;
+             float[][] points = {
+                 {1, 1}, {1, 19}, {5.5f, 15}, {8.5f, 22}, {11.5f, 20.7f}, {8.5f, 14}, {14.5f, 14}
+             };
+@@ -444,17 +595,18 @@ public final class BareTvCursor {
+         }
+ 
+         int sizePx() {
+-            return Math.round(SIZE_DP * mDensity);
++            return Math.round(mSizeDp * mDensity);
+         }
+ 
+         @Override
+         protected void onDraw(Canvas canvas) {
+             mPaint.setStyle(Paint.Style.FILL);
+-            mPaint.setColor(Color.WHITE);
++            mPaint.setColor(mColor);
+             canvas.drawPath(mArrow, mPaint);
+             mPaint.setStyle(Paint.Style.STROKE);
+             mPaint.setStrokeWidth(1.5f * mDensity);
+-            mPaint.setColor(Color.BLACK);
++            // Always an edge that stands out.
++            mPaint.setColor(Color.luminance(mColor) < 0.18f ? Color.WHITE : Color.BLACK);
+             canvas.drawPath(mArrow, mPaint);
+         }
+     }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
+index 2d959d1..a153c84 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
+@@ -74,6 +74,8 @@ final class BareWhatsNewOverlay {
+         addLine(activity, list, activity.getString(R.string.hefty_news_3));
+         addLine(activity, list, activity.getString(R.string.hefty_news_4));
+         addLine(activity, list, activity.getString(R.string.hefty_news_5));
++        addLine(activity, list, activity.getString(R.string.hefty_news_6));
++        addLine(activity, list, activity.getString(R.string.hefty_news_7));
+         link.setOnClickListener(
+                 v -> {
+                     link.setVisibility(View.GONE);
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java
+new file mode 100644
+index 0000000..500e99f
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java
+@@ -0,0 +1,140 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import org.chromium.chrome.browser.bookmarks.BookmarkModel;
++import org.chromium.components.bookmarks.BookmarkId;
++import org.chromium.components.bookmarks.BookmarkItem;
++import org.chromium.url.GURL;
++
++import java.util.ArrayList;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Map;
++import java.util.Set;
++
++/**
++ * The browser's bookmarks the way Slim and Chunky have them: each in one folder or none. The
++ * browser's own outermost folders count as none, and of folders inside each other the inner one
++ * counts.
++ */
++final class HeftyBookmarks {
++    private static final int DEEPEST = 20;
++
++    private final BookmarkModel mModel;
++    private final List<HeftySyncLine.Link> mLinks = new ArrayList<>();
++    private final List<BookmarkId> mIds = new ArrayList<>();
++    private final Map<String, BookmarkId> mFolders = new HashMap<>();
++
++    /**
++     * @param model a loaded one
++     * @param known addresses as another device writes them. "https://example.com" is the same
++     *     bookmark as "https://example.com/", and keeps the other device's spelling.
++     */
++    HeftyBookmarks(BookmarkModel model, JSONObject known) {
++        mModel = model;
++        Map<String, String> spelling = new HashMap<>();
++        for (String url : HeftySyncLine.keys(known)) {
++            String ours = new GURL(url).getSpec();
++            if (!ours.equals(url)) spelling.put(ours, url);
++        }
++        BookmarkId[] roots = {
++            model.getDesktopFolderId(), model.getMobileFolderId(), model.getOtherFolderId()
++        };
++        for (BookmarkId root : roots) if (root != null) read(root, "", spelling, 0);
++    }
++
++    private void read(BookmarkId folder, String name, Map<String, String> spelling, int depth) {
++        if (depth > DEEPEST) return;
++        for (BookmarkId id : mModel.getChildIds(folder)) {
++            BookmarkItem item = mModel.getBookmarkById(id);
++            if (item == null) continue;
++            if (item.isFolder()) {
++                String inner = item.getTitle().isEmpty() ? "Folder" : item.getTitle();
++                mFolders.putIfAbsent(inner, id);
++                read(id, inner, spelling, depth + 1);
++                continue;
++            }
++            String url = item.getUrl().getSpec();
++            String spelled = spelling.get(url);
++            mLinks.add(
++                    new HeftySyncLine.Link(spelled == null ? url : spelled, item.getTitle(), name));
++            mIds.add(id);
++        }
++    }
++
++    List<HeftySyncLine.Link> links() {
++        return mLinks;
++    }
++
++    private BookmarkId folder(String name) {
++        BookmarkId top = mModel.getDesktopFolderId();
++        if (name.isEmpty()) return top;
++        BookmarkId have = mFolders.get(name);
++        if (have != null) return have;
++        BookmarkId made = mModel.addFolder(top, mModel.getChildCount(top), name);
++        if (made == null) return top;
++        mFolders.put(name, made);
++        return made;
++    }
++
++    private boolean add(String title, String url, String folder) {
++        GURL gurl = new GURL(url);
++        if (!gurl.isValid()) return false;
++        BookmarkId into = folder(folder);
++        return mModel.addBookmark(into, mModel.getChildCount(into), title, gurl) != null;
++    }
++
++    /** Makes the bookmarks what the notes say. The order stays. */
++    void apply(JSONObject state) throws JSONException {
++        JSONObject m = HeftySyncLine.part(state, "m");
++        JSONObject x = HeftySyncLine.part(state, "x");
++        Set<String> have = new HashSet<>();
++        for (int i = 0; i < mLinks.size(); i++) {
++            HeftySyncLine.Link l = mLinks.get(i);
++            BookmarkId id = mIds.get(i);
++            JSONObject now = m.optJSONObject(l.url);
++            if (now == null) {
++                if (x.has(l.url)) mModel.deleteBookmark(id);
++                continue;
++            }
++            if (!have.add(l.url)) continue;
++            String title = now.optString("t", l.title);
++            String folder = now.optString("f");
++            if (!title.equals(l.title)) mModel.setBookmarkTitle(id, title);
++            if (!folder.equals(l.folder)) {
++                BookmarkId into = folder(folder);
++                mModel.moveBookmark(id, into, mModel.getChildCount(into));
++            }
++        }
++        for (String url : HeftySyncLine.keys(m)) {
++            if (have.contains(url)) continue;
++            JSONObject o = m.getJSONObject(url);
++            add(o.optString("t"), url, o.optString("f"));
++        }
++    }
++
++    /** Adds the ones that aren't there yet, as [{"t": title, "u": address, "f": folder}]. */
++    int add(JSONArray found) {
++        Set<String> have = new HashSet<>();
++        for (HeftySyncLine.Link l : mLinks) have.add(l.url);
++        int added = 0;
++        for (int i = 0; i < found.length(); i++) {
++            JSONObject o = found.optJSONObject(i);
++            String url = o == null ? "" : o.optString("u");
++            if (!url.startsWith("http://") && !url.startsWith("https://")) continue;
++            url = new GURL(url).getSpec();
++            if (!have.add(url)) continue;
++            String title = o.optString("t").trim();
++            if (add(title.isEmpty() ? url : title, url, o.optString("f").trim())) added++;
++        }
++        return added;
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMenu.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMenu.java
+new file mode 100644
+index 0000000..13643d2
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMenu.java
+@@ -0,0 +1,120 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.content.Context;
++import android.view.KeyEvent;
++import android.view.View;
++import android.view.ViewGroup;
++import android.widget.ArrayAdapter;
++import android.widget.EditText;
++import android.widget.TextView;
++
++import androidx.appcompat.app.AlertDialog;
++
++import org.chromium.chrome.R;
++
++import java.util.ArrayList;
++import java.util.List;
++import java.util.function.Consumer;
++
++/** A list of choices over the page, for a remote, a finger and a mouse. Each row has a note. */
++final class HeftyMenu {
++    private static final class Row {
++        final String mName;
++        final String mNote;
++        final Runnable mRun;
++
++        Row(String name, String note, Runnable run) {
++            mName = name;
++            mNote = note;
++            mRun = run;
++        }
++    }
++
++    private final Context mContext;
++    private final String mTitle;
++    private final List<Row> mRows = new ArrayList<>();
++
++    HeftyMenu(Context context, String title) {
++        mContext = context;
++        mTitle = title;
++    }
++
++    void add(String name, String note, Runnable run) {
++        mRows.add(new Row(name, note, run));
++    }
++
++    void flip(String name, String note, boolean on, Runnable run) {
++        add(name + ": " + (on ? "On" : "Off"), note, run);
++    }
++
++    boolean isEmpty() {
++        return mRows.isEmpty();
++    }
++
++    void show() {
++        if (mContext instanceof Activity activity && activity.isFinishing()) return;
++        ArrayAdapter<Row> rows =
++                new ArrayAdapter<>(
++                        mContext,
++                        android.R.layout.simple_list_item_2,
++                        android.R.id.text1,
++                        mRows) {
++                    @Override
++                    public View getView(int at, View old, ViewGroup parent) {
++                        View view = super.getView(at, old, parent);
++                        Row row = mRows.get(at);
++                        ((TextView) view.findViewById(android.R.id.text1)).setText(row.mName);
++                        TextView note = view.findViewById(android.R.id.text2);
++                        note.setText(row.mNote);
++                        note.setVisibility(row.mNote.isEmpty() ? View.GONE : View.VISIBLE);
++                        return view;
++                    }
++                };
++        new AlertDialog.Builder(mContext, R.style.ThemeOverlay_BrowserUI_AlertDialog)
++                .setTitle(mTitle)
++                .setAdapter(rows, (dialog, which) -> mRows.get(which).mRun.run())
++                .setNegativeButton(R.string.close, null)
++                .show();
++    }
++
++    /** Asks for a line of text. */
++    static void ask(Context context, String title, EditText field, Consumer<String> then) {
++        field.setSingleLine(true);
++        AlertDialog dialog =
++                new AlertDialog.Builder(context, R.style.ThemeOverlay_BrowserUI_AlertDialog)
++                        .setTitle(title)
++                        .setView(field)
++                        .setPositiveButton(
++                                android.R.string.ok,
++                                (d, which) -> then.accept(field.getText().toString()))
++                        .setNegativeButton(R.string.cancel, null)
++                        .create();
++        dialog.show();
++        field.requestFocus();
++    }
++
++    /** Waits for a button of the remote. */
++    static void askKey(Context context, String title, String note, Consumer<Integer> then) {
++        AlertDialog dialog =
++                new AlertDialog.Builder(context, R.style.ThemeOverlay_BrowserUI_AlertDialog)
++                        .setTitle(title)
++                        .setMessage(note)
++                        .setNegativeButton(R.string.cancel, null)
++                        .create();
++        dialog.setOnKeyListener(
++                (d, key, event) -> {
++                    if (HeftyRemote.isFixed(key)) return false;
++                    if (event.getAction() == KeyEvent.ACTION_UP) {
++                        d.dismiss();
++                        then.accept(key);
++                    }
++                    return true;
++                });
++        dialog.show();
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
+new file mode 100644
+index 0000000..26a2dcd
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
+@@ -0,0 +1,286 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.graphics.Color;
++import android.os.Handler;
++import android.os.Looper;
++import android.text.InputType;
++import android.widget.EditText;
++
++import org.chromium.base.ActivityState;
++import org.chromium.base.ApplicationStatus;
++import org.chromium.base.DeviceInfo;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.ChromeTabbedActivity;
++import org.chromium.chrome.browser.bare.adaptive.AdaptiveRowController;
++import org.chromium.chrome.browser.fullscreen.FullscreenManager;
++import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
++import org.chromium.chrome.browser.night_mode.WebContentsDarkModeController;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.chrome.browser.tabmodel.TabModel;
++import org.chromium.chrome.browser.tracing.settings.DeveloperSettings;
++import org.chromium.content_public.browser.WebContents;
++import org.chromium.ui.base.WindowAndroid;
++import org.chromium.ui.widget.Toast;
++
++import java.util.Locale;
++
++/** Hefty's own settings that change what is on the screen right now. */
++public final class HeftyPanel {
++    private static final String[] SPEEDS = {"Slow", "Normal", "Fast"};
++    private static final String[] SCROLL = {"Slow", "Normal", "Fast", "Very fast"};
++    private static final String[] SIZES = {"Small", "Normal", "Large", "Very large"};
++    private static final String[] COLORS = {
++        "White", "Black", "Yellow", "Orange", "Red", "Pink", "Purple", "Blue", "Green"
++    };
++    private static final int[] COLOR_VALUES = {
++        0xFFFFFFFF, 0xFF000000, 0xFFFFD60A, 0xFFFF9500, 0xFFFF453A, 0xFFFF5FA2, 0xFFBF6BFF,
++        0xFF3F8CFF, 0xFF5FBF7A
++    };
++
++    private final ChromeTabbedActivity mActivity;
++    private final HeftyRemote mRemote;
++    private final HeftySync mSync;
++
++    public HeftyPanel(ChromeTabbedActivity activity, HeftyRemote remote, HeftySync sync) {
++        mActivity = activity;
++        mRemote = remote;
++        mSync = sync;
++    }
++
++    /** From the settings, which are a window of their own, back to the browser's. */
++    public static void openFrom(Activity settings) {
++        for (Activity running : ApplicationStatus.getRunningActivities()) {
++            if (!(running instanceof ChromeTabbedActivity browser) || running.isFinishing()) {
++                continue;
++            }
++            settings.finish();
++            open(browser, 20);
++            return;
++        }
++    }
++
++    private static void open(ChromeTabbedActivity browser, int tries) {
++        new Handler(Looper.getMainLooper())
++                .postDelayed(
++                        () -> {
++                            if (browser.isFinishing() || tries == 0) return;
++                            if (ApplicationStatus.getStateForActivity(browser)
++                                    == ActivityState.RESUMED) {
++                                browser.onMenuOrKeyboardAction(R.id.hefty_panel_id, false);
++                            } else {
++                                open(browser, tries - 1);
++                            }
++                        },
++                        150);
++    }
++
++    public void show() {
++        boolean tv = DeviceInfo.isTV();
++        HeftyMenu menu =
++                new HeftyMenu(
++                        mActivity,
++                        mActivity.getString(
++                                tv ? R.string.hefty_panel_menu_tv : R.string.hefty_panel_menu));
++        if (tv) {
++            menu.add("Remote buttons\u2026", "Give the spare ones something to do", mRemote::show);
++            menu.add("Pointer\u2026", "Size, color and speed", this::pointer);
++        }
++        menu.add("Sync with your devices\u2026", mSync.isOn() ? "On" : "Off", mSync::show);
++        if (AdaptiveRowController.isShown()) {
++            menu.add("Toolbar buttons\u2026", "Choose, move or remove them", this::toolbar);
++        }
++        menu.flip(
++                "Dark websites",
++                "Darkens every page. The menu leaves out single sites",
++                isDark(),
++                () -> {
++                    setDark(mActivity, !isDark());
++                    show();
++                });
++        if (tv) {
++            boolean matches = matchesRate();
++            menu.flip(
++                    "Match the TV to the video",
++                    "Full-screen videos play without judder. The screen can go black for a moment",
++                    matches,
++                    () -> {
++                        ChromeSharedPreferences.getInstance()
++                                .writeBoolean(ChromePreferenceKeys.HEFTY_MATCH_RATE, !matches);
++                        applyRate(mActivity, /* fullscreen= */ false);
++                        show();
++                    });
++        }
++        menu.add(
++                "Browser identity\u2026",
++                "Amazon Silk, Chrome, Firefox, Safari and more, under User agent",
++                () ->
++                        SettingsNavigationFactory.createSettingsNavigation()
++                                .startSettings(mActivity, DeveloperSettings.class));
++        menu.show();
++    }
++
++    // ---- pointer ----
++
++    private void pointer() {
++        HeftyMenu menu = new HeftyMenu(mActivity, "Pointer");
++        menu.flip(
++                "Pointer",
++                "Hold the center button on a page to get it",
++                BareTvCursor.isEnabled(),
++                () -> {
++                    BareTvCursor.setEnabled(!BareTvCursor.isEnabled());
++                    pointer();
++                });
++        int speed = BareTvCursor.getSpeed();
++        menu.add(
++                "Speed: " + SPEEDS[speed],
++                "",
++                () -> {
++                    BareTvCursor.setSpeed((speed + 1) % SPEEDS.length);
++                    pointer();
++                });
++        int scroll = BareTvCursor.getScrollSpeed();
++        menu.add(
++                "Scrolling: " + SCROLL[scroll],
++                "",
++                () -> {
++                    BareTvCursor.setScrollSpeed((scroll + 1) % SCROLL.length);
++                    pointer();
++                });
++        int size = BareTvCursor.getSize();
++        menu.add(
++                "Size: " + SIZES[size],
++                "",
++                () -> {
++                    BareTvCursor.setSize((size + 1) % SIZES.length);
++                    pointer();
++                });
++        menu.add("Color: " + colorName(BareTvCursor.getColor()), "", this::color);
++        menu.flip(
++                "Hide it when it rests",
++                "After 4 seconds, until the next press",
++                BareTvCursor.hidesIdle(),
++                () -> {
++                    BareTvCursor.setHidesIdle(!BareTvCursor.hidesIdle());
++                    pointer();
++                });
++        menu.add("Back", "", this::show);
++        menu.show();
++    }
++
++    private static String colorName(int color) {
++        for (int i = 0; i < COLORS.length; i++) if (COLOR_VALUES[i] == color) return COLORS[i];
++        return String.format(Locale.ROOT, "#%06X", color & 0xFFFFFF);
++    }
++
++    private void color() {
++        HeftyMenu menu = new HeftyMenu(mActivity, "Color of the pointer");
++        for (int i = 0; i < COLORS.length; i++) {
++            int color = COLOR_VALUES[i];
++            menu.add(
++                    (BareTvCursor.getColor() == color ? "\u25CF " : "") + COLORS[i],
++                    "",
++                    () -> {
++                        BareTvCursor.setColor(color);
++                        pointer();
++                    });
++        }
++        menu.add("Another color\u2026", "With its code, such as #40C0FF", this::ownColor);
++        menu.show();
++    }
++
++    private void ownColor() {
++        EditText field = new EditText(mActivity);
++        field.setHint("#40C0FF");
++        field.setInputType(
++                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
++        HeftyMenu.ask(
++                mActivity,
++                "Color code",
++                field,
++                text -> {
++                    String code = text.trim().replaceFirst("^#", "");
++                    if (code.matches("[0-9a-fA-F]{6}")) {
++                        BareTvCursor.setColor(Color.parseColor("#" + code));
++                        pointer();
++                    } else {
++                        Toast.makeText(
++                                        mActivity,
++                                        "A code has 6 letters or numbers, such as #40C0FF",
++                                        Toast.LENGTH_LONG)
++                                .show();
++                    }
++                });
++    }
++
++    // ---- toolbar ----
++
++    private void toolbar() {
++        HeftyMenu menu = new HeftyMenu(mActivity, "Toolbar buttons, from left to right");
++        for (int i = 0; i < AdaptiveRowController.slots(); i++) {
++            int slot = AdaptiveRowController.slotAt(i);
++            menu.add(
++                    (i + 1) + ". " + AdaptiveRowController.nameIn(mActivity, slot),
++                    "",
++                    () -> AdaptiveRowController.chooseFor(slot));
++        }
++        menu.add("Back", "You can also hold a button on the toolbar to change it", this::show);
++        menu.show();
++    }
++
++    // ---- dark websites ----
++
++    public static boolean isDark() {
++        return WebContentsDarkModeController.isDarkEverywhere();
++    }
++
++    public static void setDark(ChromeTabbedActivity activity, boolean dark) {
++        WebContentsDarkModeController.setDarkEverywhere(dark);
++        if (activity.getTabModelSelectorSupplier().get() == null) return;
++        for (TabModel model : activity.getTabModelSelectorSupplier().get().getModels()) {
++            for (int i = 0; i < model.getCount(); i++) {
++                Tab tab = model.getTabAt(i);
++                WebContents page = tab == null ? null : tab.getWebContents();
++                if (page != null) page.notifyRendererPreferenceUpdate();
++            }
++        }
++    }
++
++    // ---- the TV's refresh rate ----
++
++    private static boolean matchesRate() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.HEFTY_MATCH_RATE, false);
++    }
++
++    private static void applyRate(ChromeTabbedActivity activity, boolean fullscreen) {
++        WindowAndroid window = activity.getWindowAndroid();
++        if (window != null) window.setHeftyMatchesRate(matchesRate(), fullscreen);
++    }
++
++    public static void watchFullscreen(ChromeTabbedActivity activity) {
++        if (!DeviceInfo.isTV()) return;
++        activity.getFullscreenManager()
++                .addObserver(
++                        new FullscreenManager.Observer() {
++                            @Override
++                            public void onEnterFullscreen(Tab tab, FullscreenOptions options) {
++                                applyRate(activity, true);
++                            }
++
++                            @Override
++                            public void onExitFullscreen(Tab tab) {
++                                applyRate(activity, false);
++                            }
++                        });
++        applyRate(activity, false);
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
+index fa5b2a1..2db0f9b 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
+@@ -16,13 +16,17 @@ import android.widget.ImageView;
+ 
+ import androidx.appcompat.app.AlertDialog;
+ 
++import org.json.JSONArray;
++import org.json.JSONException;
+ import org.json.JSONObject;
+ 
+ import org.chromium.base.Callback;
+ import org.chromium.base.Log;
+ import org.chromium.chrome.R;
++import org.chromium.chrome.browser.bookmarks.BookmarkModel;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++import org.chromium.chrome.browser.profiles.ProfileManager;
+ import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
+ import org.chromium.chrome.browser.tab.Tab;
+ import org.chromium.chrome.browser.tab.TabLaunchType;
+@@ -59,6 +63,7 @@ public final class HeftyPhone {
+     private static final int PORT = 8765;
+     private static final int MOST_TEXT = 8000;
+     private static final int MOST_HEAD = 16000;
++    private static final int MOST_BOOKMARKS = 3_000_000;
+     /** None that look alike. */
+     private static final String LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
+ 
+@@ -82,6 +87,7 @@ public final class HeftyPhone {
+ 
+     private final Activity mActivity;
+     private final Supplier<Tab> mTab;
++    private final HeftyRemote mRemote;
+     private final Handler mUi = new Handler(Looper.getMainLooper());
+     private ServerSocket mServer;
+     private Thread mListener;
+@@ -89,8 +95,9 @@ public final class HeftyPhone {
+     private String mPage;
+     private volatile String mCode;
+ 
+-    public HeftyPhone(Activity activity, Supplier<Tab> tab) {
++    public HeftyPhone(Activity activity, Supplier<Tab> tab, HeftyRemote remote) {
+         mActivity = activity;
++        mRemote = remote;
+         mTab = tab;
+     }
+ 
+@@ -108,11 +115,18 @@ public final class HeftyPhone {
+                 ChromeSharedPreferences.getInstance()
+                         .readString(ChromePreferenceKeys.HEFTY_PHONE_CODE, "");
+         if (code != null && code.length() == 8 && !fresh) return code;
++        code = newCode(8);
++        ChromeSharedPreferences.getInstance()
++                .writeString(ChromePreferenceKeys.HEFTY_PHONE_CODE, code);
++        return code;
++    }
++
++    static String newCode(int length) {
+         SecureRandom random = new SecureRandom();
+         StringBuilder made = new StringBuilder();
+-        for (int i = 0; i < 8; i++) made.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
+-        ChromeSharedPreferences.getInstance()
+-                .writeString(ChromePreferenceKeys.HEFTY_PHONE_CODE, made.toString());
++        for (int i = 0; i < length; i++) {
++            made.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
++        }
+         return made.toString();
+     }
+ 
+@@ -226,7 +240,7 @@ public final class HeftyPhone {
+     }
+ 
+     /** "http://192.168.1.20:8765", or null without a home network. */
+-    private static String address() {
++    static String address() {
+         String found = null;
+         try {
+             for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+@@ -317,6 +331,46 @@ public final class HeftyPhone {
+                                         : "Choose a text box on the TV first"));
+     }
+ 
++    private void star(String text, Callback<String> answer) {
++        String url = text.trim();
++        if (!url.startsWith("http")) url = "https://" + url;
++        if (!url.matches("https?://[^\\s/]+\\.\\S+")) {
++            answer.onResult("Type an address first");
++            return;
++        }
++        try {
++            String title = url.replaceFirst("https?://(www\\.)?", "").replaceFirst("/$", "");
++            add(new JSONArray().put(new JSONObject().put("u", url).put("t", title)), answer);
++        } catch (JSONException e) {
++            answer.onResult("The TV can't save that");
++        }
++    }
++
++    /** What the page on the phone read out of a browser's bookmark file. */
++    private void bookmarks(String text, Callback<String> answer) {
++        try {
++            add(new JSONArray(text), answer);
++        } catch (JSONException e) {
++            answer.onResult("There are no bookmarks in that file");
++        }
++    }
++
++    private static void add(JSONArray found, Callback<String> answer) {
++        BookmarkModel model =
++                BookmarkModel.getForProfile(ProfileManager.getLastUsedRegularProfile());
++        Runnable work =
++                () -> {
++                    int added = new HeftyBookmarks(model, new JSONObject()).add(found);
++                    answer.onResult(
++                            added == 0
++                                    ? "Your TV has those already"
++                                    : added == 1
++                                            ? "Bookmark saved on your TV"
++                                            : added + " bookmarks saved on your TV");
++                };
++        if (!model.finishLoadingBookmarkModel(work)) answer.onResult("Try again in a moment");
++    }
++
+     private void enter(Callback<String> answer) {
+         // Typing doesn't need the page to have the focus, but a key does.
+         Tab tab = mTab.get();
+@@ -342,7 +396,8 @@ public final class HeftyPhone {
+                     length = Integer.parseInt(line.substring(15).trim());
+                 }
+             }
+-            if (length < 0 || length > MOST_TEXT * 4) {
++            boolean marks = first[1].equals("/" + mCode + "/bookmarks");
++            if (length < 0 || length > (marks ? MOST_BOOKMARKS : MOST_TEXT * 4)) {
+                 answer(socket, 413, "text/plain", "That's too long");
+                 return;
+             }
+@@ -411,6 +466,13 @@ public final class HeftyPhone {
+             answer(socket, 200, "text/plain", ask(a -> type(body, a)));
+         } else if (post && action.equals("enter")) {
+             answer(socket, 200, "text/plain", ask(this::enter));
++        } else if (post && action.equals("pad")) {
++            mUi.post(() -> mRemote.pad(body));
++            answer(socket, 200, "text/plain", "");
++        } else if (post && action.equals("star")) {
++            answer(socket, 200, "text/plain", ask(a -> star(body, a)));
++        } else if (post && action.equals("bookmarks")) {
++            answer(socket, 200, "text/plain", ask(a -> bookmarks(body, a)));
+         } else {
+             answer(socket, 404, "text/plain", "Not found");
+         }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyRemote.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyRemote.java
+new file mode 100644
+index 0000000..a9eb3bc
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyRemote.java
+@@ -0,0 +1,434 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Instrumentation;
++import android.os.Handler;
++import android.os.Looper;
++import android.view.KeyEvent;
++import android.view.inputmethod.InputMethodManager;
++import android.widget.EditText;
++
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import org.chromium.base.DeviceInfo;
++import org.chromium.base.Log;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.ChromeTabbedActivity;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.content_public.browser.MediaSession;
++import org.chromium.content_public.browser.WebContents;
++
++import java.util.Locale;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++
++/**
++ * What the other buttons of a TV remote do: the media and channel buttons have a use by themselves,
++ * and any spare one can be given a job. A phone that is used as a touchpad ends up here too.
++ */
++public final class HeftyRemote {
++    private static final String TAG = "HeftyRemote";
++    private static final float SCREEN = 0.8f;
++    private static final int SEEK_S = 10;
++
++    /** Name in the settings, and what the person sees. */
++    private static final String[][] ACTIONS = {
++        {"address", "Address and search"},
++        {"home", "Homepage"},
++        {"tabs", "Tabs"},
++        {"new", "New tab"},
++        {"close", "Close this tab"},
++        {"next", "Next tab"},
++        {"previous", "Previous tab"},
++        {"back", "Back"},
++        {"forward", "Forward"},
++        {"reload", "Reload"},
++        {"star", "Bookmark this page"},
++        {"bookmarks", "Bookmarks"},
++        {"history", "History"},
++        {"downloads", "Downloads"},
++        {"dark", "Dark websites"},
++        {"cursor", "Pointer on or off"},
++        {"find", "Find on the page"},
++        {"up", "One screen up"},
++        {"down", "One screen down"},
++        {"bigger", "Zoom in"},
++        {"smaller", "Zoom out"},
++        {"play", "Play or pause"},
++        {"voice", "Voice search"},
++        {"menu", "Menu"},
++    };
++
++    /** Finds the page's video: the one that fills the screen, else the largest one. */
++    private static final String MEDIA =
++            "(function(by){var all=[];(function find(root){root.querySelectorAll('*').forEach("
++                    + "function(e){if(e.tagName==='VIDEO')all.push(e);"
++                    + "if(e.shadowRoot)find(e.shadowRoot)})})(document);"
++                    + "all=all.filter(function(v){return v.readyState>0});if(!all.length)return 0;"
++                    + "all.sort(function(a,b){return b.clientWidth*b.clientHeight-"
++                    + "a.clientWidth*a.clientHeight});var v=all[0];"
++                    + "if(by)v.currentTime=Math.max(0,Math.min(v.currentTime+by,"
++                    + "isFinite(v.duration)?v.duration:1e9));else if(v.paused)v.play();"
++                    + "else v.pause();return 1})(";
++
++    private final ChromeTabbedActivity mActivity;
++    private final BareTvCursor mCursor;
++    private final Handler mUi = new Handler(Looper.getMainLooper());
++    private ExecutorService mPresser;
++    private boolean mPaused;
++    private float mPadY;
++
++    public HeftyRemote(ChromeTabbedActivity activity, BareTvCursor cursor) {
++        mActivity = activity;
++        mCursor = cursor;
++    }
++
++    // ---- keys ----
++
++    private static JSONObject buttons() {
++        try {
++            String saved =
++                    ChromeSharedPreferences.getInstance()
++                            .readString(ChromePreferenceKeys.HEFTY_BUTTONS, "{}");
++            return new JSONObject(saved == null ? "{}" : saved);
++        } catch (JSONException e) {
++            return new JSONObject();
++        }
++    }
++
++    private static void save(JSONObject buttons) {
++        ChromeSharedPreferences.getInstance()
++                .writeString(ChromePreferenceKeys.HEFTY_BUTTONS, buttons.toString());
++    }
++
++    /** The ones that are needed to get around, or out of here again. */
++    static boolean isFixed(int key) {
++        switch (key) {
++            case KeyEvent.KEYCODE_DPAD_UP:
++            case KeyEvent.KEYCODE_DPAD_DOWN:
++            case KeyEvent.KEYCODE_DPAD_LEFT:
++            case KeyEvent.KEYCODE_DPAD_RIGHT:
++            case KeyEvent.KEYCODE_DPAD_CENTER:
++            case KeyEvent.KEYCODE_ENTER:
++            case KeyEvent.KEYCODE_NUMPAD_ENTER:
++            case KeyEvent.KEYCODE_BACK:
++            case KeyEvent.KEYCODE_HOME:
++            case KeyEvent.KEYCODE_VOLUME_UP:
++            case KeyEvent.KEYCODE_VOLUME_DOWN:
++            case KeyEvent.KEYCODE_VOLUME_MUTE:
++            case KeyEvent.KEYCODE_POWER:
++            case KeyEvent.KEYCODE_UNKNOWN:
++                return true;
++            default:
++                return KeyEvent.isModifierKey(key);
++        }
++    }
++
++    public boolean dispatchKeyEvent(KeyEvent event) {
++        if (!DeviceInfo.isTV()) return false;
++        int key = event.getKeyCode();
++        if (isFixed(key)) return false;
++        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
++        boolean press = down && event.getRepeatCount() == 0;
++        String own = buttons().optString(Integer.toString(key));
++        if (!own.isEmpty()) {
++            // A keyboard's letter goes into the text box it is meant for.
++            if (event.isPrintingKey() && isTyping()) return false;
++            if (press || (down && (own.equals("up") || own.equals("down")))) run(own);
++            return true;
++        }
++        switch (key) {
++            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
++            case KeyEvent.KEYCODE_MEDIA_PLAY:
++            case KeyEvent.KEYCODE_MEDIA_PAUSE:
++                if (press) run(isFullscreen() ? "play" : "cursor");
++                return true;
++            case KeyEvent.KEYCODE_MEDIA_REWIND:
++            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
++                boolean on = key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD;
++                if (down && isFullscreen()) media(on ? SEEK_S : -SEEK_S);
++                else if (press) run(on ? "forward" : "back");
++                return true;
++            case KeyEvent.KEYCODE_CHANNEL_UP:
++            case KeyEvent.KEYCODE_CHANNEL_DOWN:
++                if (down) run(key == KeyEvent.KEYCODE_CHANNEL_UP ? "up" : "down");
++                return true;
++            default:
++                return false;
++        }
++    }
++
++    private boolean isFullscreen() {
++        return mActivity.getFullscreenManager().getPersistentFullscreenMode();
++    }
++
++    private boolean isTyping() {
++        if (mActivity.getCurrentFocus() instanceof EditText) return true;
++        InputMethodManager keyboard = mActivity.getSystemService(InputMethodManager.class);
++        return keyboard != null && keyboard.isAcceptingText();
++    }
++
++    private void run(String action) {
++        Tab tab = mActivity.getActivityTab();
++        switch (action) {
++            case "address":
++                menu(R.id.focus_url_bar);
++                break;
++            case "home":
++                menu(R.id.open_home_page);
++                break;
++            case "tabs":
++                mActivity.showHeftyTabs();
++                break;
++            case "new":
++                menu(R.id.new_tab_menu_id);
++                break;
++            case "close":
++                menu(R.id.close_tab);
++                break;
++            case "next":
++                menu(R.id.select_next_tab);
++                break;
++            case "previous":
++                menu(R.id.select_previous_tab);
++                break;
++            case "back":
++                menu(R.id.back_menu_id);
++                break;
++            case "forward":
++                menu(R.id.forward_menu_id);
++                break;
++            case "reload":
++                if (tab != null) tab.reload();
++                break;
++            case "star":
++                menu(R.id.bookmark_this_page_id);
++                break;
++            case "bookmarks":
++                menu(R.id.all_bookmarks_menu_id);
++                break;
++            case "history":
++                menu(R.id.open_history_menu_id);
++                break;
++            case "downloads":
++                menu(R.id.downloads_menu_id);
++                break;
++            case "dark":
++                menu(R.id.hefty_dark_id);
++                break;
++            case "cursor":
++                mCursor.toggle(tab);
++                break;
++            case "find":
++                menu(R.id.find_in_page_id);
++                break;
++            case "up":
++                mCursor.scrollPage(tab, SCREEN);
++                break;
++            case "down":
++                mCursor.scrollPage(tab, -SCREEN);
++                break;
++            case "bigger":
++                menu(R.id.zoom_in);
++                break;
++            case "smaller":
++                menu(R.id.zoom_out);
++                break;
++            case "play":
++                media(0);
++                break;
++            case "voice":
++                if (HeftyVoice.isAvailable(mActivity)) menu(R.id.hefty_voice_id);
++                break;
++            case "menu":
++                menu(R.id.show_menu);
++                break;
++            default:
++                break;
++        }
++    }
++
++    private void menu(int id) {
++        mActivity.onMenuOrKeyboardAction(id, /* fromMenu= */ false);
++    }
++
++    /** Skips by so many seconds, or plays and pauses for 0. */
++    private void media(int seconds) {
++        Tab tab = mActivity.getActivityTab();
++        WebContents page = tab == null ? null : tab.getWebContents();
++        if (page == null) return;
++        BareScriptBridge.evaluate(
++                page,
++                MEDIA + seconds + ")",
++                result -> {
++                    if ("1".equals(result) || page.isDestroyed()) return;
++                    // The player sits in a frame of another site. Only the browser reaches that.
++                    MediaSession session = MediaSession.fromWebContents(page);
++                    if (session == null) return;
++                    if (seconds != 0) {
++                        session.seek(seconds * 1000L);
++                        return;
++                    }
++                    if (mPaused) session.resume(0);
++                    else session.suspend(0);
++                    mPaused = !mPaused;
++                });
++    }
++
++    // ---- the phone as a touchpad ----
++
++    private static float number(String s) {
++        try {
++            float f = Float.parseFloat(s);
++            return f > -3000 && f < 3000 ? f : 0; // also not for "NaN"
++        } catch (NumberFormatException e) {
++            return 0;
++        }
++    }
++
++    /** "m 12 -3" moves, "s 0 40" scrolls, "t" presses, "h" holds, "k back" is a button. */
++    void pad(String said) {
++        String[] w = said.trim().split(" ");
++        Tab tab = mActivity.getActivityTab();
++        // A menu or a question is a window of its own, which the pointer doesn't reach.
++        boolean over = !mActivity.hasWindowFocus();
++        switch (w[0]) {
++            case "m":
++            case "s":
++                if (w.length < 3) return;
++                float dx = number(w[1]);
++                float dy = number(w[2]);
++                if (over) {
++                    float step = 26 * mActivity.getResources().getDisplayMetrics().density;
++                    mPadY += dy;
++                    for (; Math.abs(mPadY) >= step; mPadY -= Math.signum(mPadY) * step) {
++                        press(
++                                mPadY < 0
++                                        ? KeyEvent.KEYCODE_DPAD_UP
++                                        : KeyEvent.KEYCODE_DPAD_DOWN);
++                    }
++                } else if (w[0].equals("m")) {
++                    mCursor.nudge(tab, dx, dy);
++                } else {
++                    mCursor.scrollBy(tab, dx, dy);
++                }
++                return;
++            case "t":
++            case "h":
++                if (over || !mCursor.press(w[0].equals("h"))) press(KeyEvent.KEYCODE_DPAD_CENTER);
++                return;
++            case "k":
++                String key = w.length > 1 ? w[1] : "";
++                if (key.equals("back")) press(KeyEvent.KEYCODE_BACK);
++                else if (key.equals("menu")) run("menu");
++                else if (key.equals("home")) run("home");
++                return;
++            default:
++        }
++    }
++
++    /** Presses a key in whichever of the browser's windows is in front. */
++    private void press(int key) {
++        if (mPresser == null) mPresser = Executors.newSingleThreadExecutor();
++        mPresser.execute(
++                () -> {
++                    try {
++                        new Instrumentation().sendKeyDownUpSync(key);
++                    } catch (SecurityException e) {
++                        // Another app is in front.
++                        Log.i(TAG, "press", e);
++                    }
++                });
++    }
++
++    public void destroy() {
++        if (mPresser != null) mPresser.shutdownNow();
++    }
++
++    // ---- screens ----
++
++    private static String nameOf(String action) {
++        for (String[] a : ACTIONS) if (a[0].equals(action)) return a[1];
++        return action;
++    }
++
++    private static String nameOf(int key) {
++        String n =
++                KeyEvent.keyCodeToString(key)
++                        .replace("KEYCODE_", "")
++                        .replace("PROG_", "")
++                        .replace('_', ' ')
++                        .toLowerCase(Locale.ROOT);
++        return n.isEmpty() ? "" + key : n.substring(0, 1).toUpperCase(Locale.ROOT) + n.substring(1);
++    }
++
++    /** Gives the spare buttons of a remote something to do. */
++    void show() {
++        JSONObject buttons = buttons();
++        HeftyMenu menu = new HeftyMenu(mActivity, "Remote buttons");
++        for (String k : HeftySyncLine.keys(buttons)) {
++            int key;
++            try {
++                key = Integer.parseInt(k);
++            } catch (NumberFormatException e) {
++                continue;
++            }
++            menu.add(
++                    nameOf(key) + ": " + nameOf(buttons.optString(k)), "", () -> choose(key));
++        }
++        menu.add(
++                "+ Choose a button\u2026",
++                "Such as the numbers or the colored ones",
++                () ->
++                        HeftyMenu.askKey(
++                                mActivity,
++                                "Press the button",
++                                "Press the button you want to use. If nothing happens, your TV"
++                                        + " keeps it for itself.",
++                                key -> mUi.post(() -> choose(key))));
++        menu.add(
++                "What they do by themselves",
++                "Rewind and Fast forward go back and forward, and skip 10 seconds in a full-screen"
++                        + " video. Play turns the pointer on and off, and plays and pauses in full"
++                        + " screen. Channel up and down move by a screen",
++                this::show);
++        menu.show();
++    }
++
++    private void choose(int key) {
++        JSONObject buttons = buttons();
++        String now = buttons.optString(Integer.toString(key));
++        HeftyMenu menu = new HeftyMenu(mActivity, "What should " + nameOf(key) + " do?");
++        if (!now.isEmpty()) {
++            menu.add(
++                    "Nothing of its own",
++                    "",
++                    () -> {
++                        buttons.remove(Integer.toString(key));
++                        save(buttons);
++                        show();
++                    });
++        }
++        for (String[] a : ACTIONS) {
++            menu.add(
++                    a[0].equals(now) ? "\u25CF " + a[1] : a[1],
++                    "",
++                    () -> {
++                        try {
++                            buttons.put(Integer.toString(key), a[0]);
++                        } catch (JSONException e) {
++                            return;
++                        }
++                        save(buttons);
++                        show();
++                    });
++        }
++        menu.show();
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java
+new file mode 100644
+index 0000000..54e0a26
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java
+@@ -0,0 +1,457 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.content.SharedPreferences;
++import android.os.Build;
++import android.os.Handler;
++import android.os.Looper;
++import android.text.InputType;
++import android.text.format.DateUtils;
++import android.util.Base64;
++import android.widget.EditText;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import org.chromium.base.Log;
++import org.chromium.chrome.browser.bookmarks.BookmarkModel;
++import org.chromium.chrome.browser.profiles.Profile;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.chrome.browser.tab.TabLaunchType;
++import org.chromium.chrome.browser.tabmodel.TabModel;
++import org.chromium.chrome.browser.tabmodel.TabModelSelector;
++import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
++import org.chromium.ui.widget.Toast;
++
++import java.io.IOException;
++import java.net.InetSocketAddress;
++import java.net.Socket;
++import java.security.GeneralSecurityException;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.LinkedHashSet;
++import java.util.List;
++import java.util.Locale;
++import java.util.Set;
++import java.util.UUID;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.Executors;
++import java.util.concurrent.TimeUnit;
++import java.util.function.IntConsumer;
++import java.util.function.Supplier;
++
++/**
++ * Keeps bookmarks the same on a person's own devices with Chunky or Hefty, and shows the tabs of
++ * the others. Off until someone turns it on. The screens around {@link HeftySyncLine}, and when it
++ * runs: while the browser is on screen.
++ */
++public final class HeftySync implements HeftySyncLine.Browser {
++    private static final String TAG = "HeftySync";
++    private static final long LOOK_AGAIN_MS = 20L * 3600 * 1000;
++    private static final int PATIENCE_MS = 900;
++
++    private final Activity mActivity;
++    private final Supplier<TabModelSelector> mTabs;
++    private final Handler mUi = new Handler(Looper.getMainLooper());
++    private final ExecutorService mWorker = Executors.newSingleThreadExecutor();
++    private final Runnable mSoon = () -> run(false, n -> {});
++    private SharedPreferences mPrefs;
++    private HeftySyncLine.Server mServer;
++    private volatile boolean mVisible;
++    private boolean mBusy;
++
++    public HeftySync(Activity activity, Supplier<TabModelSelector> tabs) {
++        mActivity = activity;
++        mTabs = tabs;
++    }
++
++    private SharedPreferences prefs() {
++        if (mPrefs == null) mPrefs = mActivity.getSharedPreferences("hefty_sync", 0);
++        return mPrefs;
++    }
++
++    public boolean isOn() {
++        return prefs().getString("code", null) != null;
++    }
++
++    /** Derived once for each code, because that takes a moment. */
++    private byte[] key() throws GeneralSecurityException {
++        String saved = prefs().getString("key", null);
++        if (saved != null) return Base64.decode(saved, Base64.NO_WRAP);
++        byte[] made = HeftySyncLine.key(prefs().getString("code", ""));
++        prefs().edit().putString("key", Base64.encodeToString(made, Base64.NO_WRAP)).apply();
++        return made;
++    }
++
++    private String self() {
++        String id = prefs().getString("id", null);
++        if (id == null) {
++            id = UUID.randomUUID().toString();
++            prefs().edit().putString("id", id).apply();
++        }
++        return id;
++    }
++
++    private JSONObject read(String name) {
++        try {
++            return new JSONObject(prefs().getString(name, "{}"));
++        } catch (JSONException e) {
++            return new JSONObject();
++        }
++    }
++
++    // ---- when it runs ----
++
++    public void start() {
++        mVisible = true;
++        mWorker.execute(
++                () -> {
++                    if (!isOn()) return;
++                    listen();
++                    mUi.postDelayed(mSoon, 4000);
++                });
++    }
++
++    public void stop() {
++        mVisible = false;
++        mUi.removeCallbacks(mSoon);
++        hangUp();
++    }
++
++    public void destroy() {
++        stop();
++        mWorker.shutdownNow();
++    }
++
++    private synchronized void listen() {
++        if (!mVisible || mServer != null || !isOn()) return;
++        try {
++            mServer = new HeftySyncLine.Server(HeftySyncLine.PORT, key(), this);
++        } catch (IOException | GeneralSecurityException e) {
++            Log.w(TAG, "listen", e);
++        }
++    }
++
++    private synchronized void hangUp() {
++        if (mServer != null) mServer.close();
++        mServer = null;
++    }
++
++    /**
++     * @param look searches the home network for the others, which takes a few seconds
++     */
++    private void run(boolean look, IntConsumer done) {
++        if (mBusy || !mVisible) return;
++        mBusy = true;
++        mWorker.execute(
++                () -> {
++                    int found = 0;
++                    try {
++                        found = meet(look);
++                    } catch (GeneralSecurityException | JSONException | RuntimeException e) {
++                        Log.w(TAG, "sync", e);
++                    }
++                    int devices = found;
++                    mUi.post(
++                            () -> {
++                                mBusy = false;
++                                if (!mActivity.isFinishing()) done.accept(devices);
++                            });
++                });
++    }
++
++    private int meet(boolean look) throws GeneralSecurityException, JSONException {
++        if (!isOn()) return 0;
++        byte[] key = key();
++        Set<String> known =
++                new LinkedHashSet<>(prefs().getStringSet("at", Collections.emptySet()));
++        Set<String> working = new LinkedHashSet<>();
++        for (String host : known) if (ask(host, key)) working.add(host);
++        long since = System.currentTimeMillis() - prefs().getLong("looked", 0);
++        // The router may have given them other addresses. By itself it looks about once a day.
++        if (look || (working.isEmpty() && (since < 0 || since > LOOK_AGAIN_MS))) {
++            prefs().edit().putLong("looked", System.currentTimeMillis()).apply();
++            for (String host : nearby()) {
++                if (!working.contains(host) && ask(host, key)) working.add(host);
++            }
++        }
++        known.addAll(working);
++        if (!working.isEmpty()) {
++            prefs().edit()
++                    .putStringSet("at", look ? working : known)
++                    .putLong("done", System.currentTimeMillis())
++                    .apply();
++        }
++        return working.size();
++    }
++
++    private boolean ask(String host, byte[] key) throws JSONException {
++        return HeftySyncLine.exchange(host, HeftySyncLine.PORT, PATIENCE_MS, key, this);
++    }
++
++    /** Who answers on our port in this home network. */
++    private static List<String> nearby() {
++        List<String> found = Collections.synchronizedList(new ArrayList<>());
++        String address = HeftyPhone.address();
++        if (address == null) return found;
++        String mine = address.substring(7, address.lastIndexOf(':'));
++        String net = mine.substring(0, mine.lastIndexOf('.') + 1);
++        ExecutorService many = Executors.newFixedThreadPool(32);
++        for (int i = 1; i < 255; i++) {
++            String host = net + i;
++            if (host.equals(mine)) continue;
++            many.execute(
++                    () -> {
++                        try (Socket s = new Socket()) {
++                            s.connect(new InetSocketAddress(host, HeftySyncLine.PORT), 500);
++                            found.add(host);
++                        } catch (IOException e) {
++                            // Nobody there.
++                        }
++                    });
++        }
++        many.shutdown();
++        try {
++            many.awaitTermination(15, TimeUnit.SECONDS);
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++        }
++        return new ArrayList<>(found);
++    }
++
++    // ---- what goes over ----
++
++    private interface Job {
++        void run(BookmarkModel model) throws JSONException;
++    }
++
++    /** Bookmarks and tabs belong to the main thread. */
++    private void onMain(Job job) throws JSONException {
++        String[] wrong = {null};
++        CountDownLatch done = new CountDownLatch(1);
++        mUi.post(
++                () -> {
++                    BookmarkModel model = BookmarkModel.getForProfile(profile());
++                    Runnable work =
++                            () -> {
++                                try {
++                                    job.run(model);
++                                } catch (JSONException | RuntimeException e) {
++                                    wrong[0] = e.toString();
++                                }
++                                done.countDown();
++                            };
++                    if (!model.finishLoadingBookmarkModel(work)) done.countDown();
++                });
++        try {
++            if (!done.await(6, TimeUnit.SECONDS)) throw new JSONException("busy");
++        } catch (InterruptedException e) {
++            throw new JSONException("stopped");
++        }
++        if (wrong[0] != null) throw new JSONException(wrong[0]);
++    }
++
++    private static Profile profile() {
++        return org.chromium.chrome.browser.profiles.ProfileManager.getLastUsedRegularProfile();
++    }
++
++    private JSONObject stamped(BookmarkModel model) throws JSONException {
++        JSONObject state = read("state");
++        HeftyBookmarks marks = new HeftyBookmarks(model, HeftySyncLine.part(state, "m"));
++        HeftySyncLine.stamp(state, marks.links(), System.currentTimeMillis());
++        prefs().edit().putString("state", state.toString()).apply();
++        return state;
++    }
++
++    @Override
++    public JSONObject ours() throws JSONException {
++        JSONObject out = new JSONObject();
++        onMain(
++                model -> {
++                    out.put("marks", stamped(model));
++                    JSONArray open = new JSONArray();
++                    TabModelSelector selector = mTabs.get();
++                    TabModel tabs = selector == null ? null : selector.getModel(false);
++                    boolean shared = !prefs().getBoolean("no_tabs", false);
++                    for (int i = 0; shared && tabs != null && i < tabs.getCount(); i++) {
++                        Tab tab = tabs.getTabAt(i);
++                        String url = tab == null ? "" : tab.getUrl().getSpec();
++                        if (!url.startsWith("http")) continue;
++                        open.put(new JSONObject().put("title", tab.getTitle()).put("url", url));
++                    }
++                    JSONObject all = read("tabs");
++                    all.put(
++                            self(),
++                            new JSONObject()
++                                    .put("name", name())
++                                    .put("at", System.currentTimeMillis())
++                                    .put("tabs", open));
++                    out.put("tabs", all);
++                });
++        return out;
++    }
++
++    @Override
++    public void theirs(JSONObject message) throws JSONException {
++        onMain(
++                model -> {
++                    JSONObject state = stamped(model);
++                    JSONObject marks = message.optJSONObject("marks");
++                    if (marks != null) {
++                        HeftySyncLine.merge(state, marks);
++                        new HeftyBookmarks(model, HeftySyncLine.part(state, "m")).apply(state);
++                    }
++                    JSONObject tabs = read("tabs");
++                    JSONObject more = message.optJSONObject("tabs");
++                    if (more != null) HeftySyncLine.mergeTabs(tabs, more, self());
++                    prefs().edit()
++                            .putString("state", state.toString())
++                            .putString("tabs", tabs.toString())
++                            .apply();
++                });
++    }
++
++    private static String name() {
++        String model = Build.MODEL == null ? "Device" : Build.MODEL;
++        return model.startsWith("AFT") ? "Fire TV" : model;
++    }
++
++    // ---- screens ----
++
++    private void say(String text) {
++        Toast.makeText(mActivity, text, Toast.LENGTH_LONG).show();
++    }
++
++    private static String spaced(String code) {
++        return code.replaceAll("(.{4})(?=.)", "$1 ");
++    }
++
++    public void show() {
++        HeftyMenu menu = new HeftyMenu(mActivity, "Sync with your devices");
++        if (!isOn()) {
++            menu.add(
++                    "This is my first device",
++                    "Shows a code for the others",
++                    () -> turnOn(HeftyPhone.newCode(12)));
++            menu.add("I have a code\u2026", "From Chunky or Hefty on another device", this::askCode);
++            menu.add(
++                    "How it works",
++                    "Keeps your bookmarks the same and shows the tabs of your other devices. Over"
++                            + " your own Wi-Fi, encrypted, with no account",
++                    this::show);
++            menu.show();
++            return;
++        }
++        long done = prefs().getLong("done", 0);
++        menu.add(
++                "Code: " + spaced(prefs().getString("code", "")),
++                "Enter it on your other devices, in Chunky or Hefty",
++                this::show);
++        menu.add(
++                "Sync now",
++                done == 0
++                        ? "Not synced yet. The browser has to be open on both"
++                        : "Last time: " + DateUtils.getRelativeTimeSpanString(done),
++                this::now);
++        menu.add("Tabs on your other devices\u2026", "", this::others);
++        boolean shared = !prefs().getBoolean("no_tabs", false);
++        menu.flip(
++                "Show my tabs to them",
++                "",
++                shared,
++                () -> {
++                    prefs().edit().putBoolean("no_tabs", shared).apply();
++                    show();
++                });
++        menu.add(
++                "Turn off",
++                "Your bookmarks stay",
++                () -> {
++                    hangUp();
++                    prefs().edit().clear().apply();
++                });
++        menu.show();
++    }
++
++    private void askCode() {
++        EditText field = new EditText(mActivity);
++        field.setHint("abcd efgh jkmn");
++        field.setInputType(
++                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
++        HeftyMenu.ask(
++                mActivity,
++                "The code on your other device",
++                field,
++                text -> {
++                    String code = text.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
++                    if (code.length() == 12) turnOn(code);
++                    else say("The code has 12 letters and numbers");
++                });
++    }
++
++    private void turnOn(String code) {
++        prefs().edit().clear().putString("code", code).apply();
++        mWorker.execute(
++                () -> {
++                    listen();
++                    mUi.post(this::now);
++                });
++        show();
++    }
++
++    private void now() {
++        if (mBusy) {
++            say("Already looking");
++            return;
++        }
++        say("Looking for your devices\u2026");
++        run(
++                true,
++                n ->
++                        say(
++                                n == 0
++                                        ? "No other device found. Open the browser on it and try"
++                                                + " again"
++                                        : "Synced with " + n + (n == 1 ? " device" : " devices")));
++    }
++
++    /** The tabs that were open on the other devices. */
++    public void others() {
++        JSONObject all = read("tabs");
++        HeftyMenu menu = new HeftyMenu(mActivity, "On your other devices");
++        for (String id : HeftySyncLine.keys(all)) {
++            JSONObject device = all.optJSONObject(id);
++            if (device == null || id.equals(self())) continue;
++            JSONArray open = device.optJSONArray("tabs");
++            menu.add(
++                    device.optString("name") + ": " + (open == null ? 0 : open.length()),
++                    DateUtils.getRelativeTimeSpanString(device.optLong("at")).toString(),
++                    () -> showTabs(device.optString("name"), open));
++        }
++        if (menu.isEmpty()) menu.add("Nothing yet", "Sync once with another device", () -> {});
++        menu.show();
++    }
++
++    private void showTabs(String name, JSONArray open) {
++        HeftyMenu menu = new HeftyMenu(mActivity, name);
++        for (int i = 0; open != null && i < open.length(); i++) {
++            JSONObject tab = open.optJSONObject(i);
++            String url = tab == null ? "" : tab.optString("url");
++            if (!url.startsWith("http")) continue;
++            menu.add(
++                    tab.optString("title", url),
++                    url,
++                    () ->
++                            new ChromeAsyncTabLauncher(/* incognito= */ false)
++                                    .launchUrl(url, TabLaunchType.FROM_CHROME_UI));
++        }
++        if (menu.isEmpty()) menu.add("No open tabs", "", () -> {});
++        menu.show();
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySyncLine.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySyncLine.java
+new file mode 100644
+index 0000000..76c3841
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySyncLine.java
+@@ -0,0 +1,299 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
++
++import java.io.ByteArrayOutputStream;
++import java.io.DataInputStream;
++import java.io.DataOutputStream;
++import java.io.IOException;
++import java.net.InetSocketAddress;
++import java.net.ServerSocket;
++import java.net.Socket;
++import java.nio.charset.StandardCharsets;
++import java.security.GeneralSecurityException;
++import java.security.SecureRandom;
++import java.util.ArrayList;
++import java.util.Arrays;
++import java.util.Iterator;
++import java.util.List;
++
++import javax.crypto.Cipher;
++import javax.crypto.SecretKeyFactory;
++import javax.crypto.spec.GCMParameterSpec;
++import javax.crypto.spec.PBEKeySpec;
++import javax.crypto.spec.SecretKeySpec;
++
++/**
++ * What goes over the home network when two devices of the same person keep their bookmarks the
++ * same. Chunky speaks the same language (Sync.java in PanGalactic Monkey), so nothing here can be
++ * changed without changing it there.
++ *
++ * <p>There is no account and no server. Everything is encrypted with a key made from a code that
++ * only ever appears on the devices' own screens.
++ */
++final class HeftySyncLine {
++    static final int PORT = 8766;
++    private static final int MAGIC = 0x4D4B5931;
++    private static final int MOST = 4_000_000;
++    private static final int MOST_TABS = 100;
++    private static final long FORGET_MS = 180L * 24 * 3600 * 1000;
++    private static final byte[] ASK = {'a', 's', 'k'};
++
++    /** A bookmark: where it leads, what it is called, and its folder or "". */
++    static final class Link {
++        final String url;
++        final String title;
++        final String folder;
++
++        Link(String url, String title, String folder) {
++            this.url = url;
++            this.title = title;
++            this.folder = folder;
++        }
++    }
++
++    /** What this device holds, and what to do with another's. Called on a thread of its own. */
++    interface Browser {
++        JSONObject ours() throws JSONException;
++
++        void theirs(JSONObject message) throws JSONException;
++    }
++
++    private HeftySyncLine() {}
++
++    // ---- bookmarks ----
++
++    /**
++     * Brings the notes up to date with the bookmarks: "m" holds each with the time of its last
++     * change, "x" the removed ones with the time they went.
++     */
++    static JSONObject stamp(JSONObject state, List<Link> bookmarks, long now)
++            throws JSONException {
++        JSONObject m = part(state, "m");
++        JSONObject x = part(state, "x");
++        JSONObject seen = new JSONObject();
++        for (Link l : bookmarks) {
++            if (!l.url.startsWith("http") || seen.has(l.url)) continue;
++            seen.put(l.url, true);
++            JSONObject old = m.optJSONObject(l.url);
++            if (old == null
++                    || !old.optString("t").equals(l.title)
++                    || !old.optString("f").equals(l.folder)) {
++                m.put(
++                        l.url,
++                        new JSONObject().put("t", l.title).put("f", l.folder).put("at", now));
++            }
++            x.remove(l.url);
++        }
++        for (String url : keys(m)) {
++            if (seen.has(url)) continue;
++            m.remove(url);
++            x.put(url, now);
++        }
++        for (String url : keys(x)) if (now - x.optLong(url) > FORGET_MS) x.remove(url);
++        return state;
++    }
++
++    /** The later change counts. */
++    static void merge(JSONObject mine, JSONObject theirs) throws JSONException {
++        JSONObject m = part(mine, "m");
++        JSONObject x = part(mine, "x");
++        JSONObject tm = part(theirs, "m");
++        JSONObject tx = part(theirs, "x");
++        for (String url : keys(tm)) {
++            JSONObject t = tm.optJSONObject(url);
++            JSONObject o = m.optJSONObject(url);
++            if (t == null || !url.startsWith("http")) continue;
++            long at = t.optLong("at");
++            if (o != null ? at > o.optLong("at") : at > x.optLong(url, -1)) {
++                m.put(url, t);
++                x.remove(url);
++            }
++        }
++        for (String url : keys(tx)) {
++            long at = tx.optLong(url);
++            JSONObject o = m.optJSONObject(url);
++            if (o != null ? at > o.optLong("at") : at > x.optLong(url, -1)) {
++                m.remove(url);
++                x.put(url, at);
++            }
++        }
++    }
++
++    /** Open tabs of every device by its id. Each only speaks for itself; the newest list counts. */
++    static void mergeTabs(JSONObject mine, JSONObject theirs, String self) throws JSONException {
++        for (String id : keys(theirs)) {
++            JSONObject t = theirs.optJSONObject(id);
++            JSONObject o = mine.optJSONObject(id);
++            if (id.equals(self) || t == null) continue;
++            if (o != null && o.optLong("at") >= t.optLong("at")) continue;
++            JSONArray in = t.optJSONArray("tabs");
++            JSONArray out = new JSONArray();
++            for (int i = 0; in != null && i < in.length() && out.length() < MOST_TABS; i++) {
++                JSONObject tab = in.optJSONObject(i);
++                if (tab != null && tab.optString("url").startsWith("http")) out.put(tab);
++            }
++            mine.put(
++                    id,
++                    new JSONObject()
++                            .put("name", t.optString("name"))
++                            .put("at", t.optLong("at"))
++                            .put("tabs", out));
++        }
++    }
++
++    static JSONObject part(JSONObject o, String name) throws JSONException {
++        if (o.optJSONObject(name) == null) o.put(name, new JSONObject());
++        return o.getJSONObject(name);
++    }
++
++    static List<String> keys(JSONObject o) {
++        List<String> all = new ArrayList<>();
++        for (Iterator<String> i = o.keys(); i.hasNext(); ) all.add(i.next());
++        return all;
++    }
++
++    // ---- encryption ----
++
++    /** Takes a moment on purpose, so that guessing codes is hopeless. */
++    static byte[] key(String code) throws GeneralSecurityException {
++        PBEKeySpec spec =
++                new PBEKeySpec(
++                        code.toCharArray(),
++                        "PanGalactic Monkey sync".getBytes(StandardCharsets.UTF_8),
++                        60_000,
++                        256);
++        return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
++                .generateSecret(spec)
++                .getEncoded();
++    }
++
++    /**
++     * @param bound what this message belongs to, so an answer can't be used for another question
++     */
++    static byte[] lock(byte[] key, byte[] bound, byte[] text) throws GeneralSecurityException {
++        byte[] iv = new byte[12];
++        new SecureRandom().nextBytes(iv);
++        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
++        c.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, iv));
++        c.updateAAD(bound);
++        byte[] sealed = c.doFinal(text);
++        byte[] out = new byte[12 + sealed.length];
++        System.arraycopy(iv, 0, out, 0, 12);
++        System.arraycopy(sealed, 0, out, 12, sealed.length);
++        return out;
++    }
++
++    static byte[] open(byte[] key, byte[] bound, byte[] sealed) throws GeneralSecurityException {
++        if (sealed.length < 28) throw new GeneralSecurityException("too short");
++        Cipher c = Cipher.getInstance("AES/GCM/NoPadding");
++        c.init(
++                Cipher.DECRYPT_MODE,
++                new SecretKeySpec(key, "AES"),
++                new GCMParameterSpec(128, sealed, 0, 12));
++        c.updateAAD(bound);
++        return c.doFinal(sealed, 12, sealed.length - 12);
++    }
++
++    // ---- the line ----
++
++    private static void send(Socket s, byte[] data) throws IOException {
++        DataOutputStream out = new DataOutputStream(s.getOutputStream());
++        out.writeInt(MAGIC);
++        out.writeInt(data.length);
++        out.write(data);
++        out.flush();
++    }
++
++    private static byte[] receive(Socket s) throws IOException {
++        DataInputStream in = new DataInputStream(s.getInputStream());
++        if (in.readInt() != MAGIC) throw new IOException("something else");
++        int length = in.readInt();
++        if (length < 28 || length > MOST) throw new IOException("length " + length);
++        // Grows with what really arrives, so a made-up length takes no memory.
++        ByteArrayOutputStream out = new ByteArrayOutputStream();
++        byte[] part = new byte[16384];
++        while (out.size() < length) {
++            int n = in.read(part, 0, Math.min(part.length, length - out.size()));
++            if (n < 0) throw new IOException("cut off");
++            out.write(part, 0, n);
++        }
++        return out.toByteArray();
++    }
++
++    private static JSONObject read(byte[] text) throws JSONException {
++        return new JSONObject(new String(text, StandardCharsets.UTF_8));
++    }
++
++    private static byte[] write(JSONObject message) {
++        return message.toString().getBytes(StandardCharsets.UTF_8);
++    }
++
++    /** Asks the device at this address. Both end up the same. False when it isn't one of ours. */
++    static boolean exchange(String host, int port, int patienceMs, byte[] key, Browser b)
++            throws JSONException {
++        try (Socket s = new Socket()) {
++            s.connect(new InetSocketAddress(host, port), patienceMs);
++            s.setSoTimeout(8000);
++            byte[] asked = lock(key, ASK, write(b.ours()));
++            send(s, asked);
++            b.theirs(read(open(key, Arrays.copyOf(asked, 12), receive(s))));
++            return true;
++        } catch (IOException | GeneralSecurityException e) {
++            return false;
++        }
++    }
++
++    /** Answers the other devices. Closed whenever the browser isn't on screen. */
++    static final class Server {
++        private final ServerSocket mSocket = new ServerSocket();
++
++        Server(int port, byte[] key, Browser b) throws IOException {
++            mSocket.setReuseAddress(true);
++            mSocket.bind(new InetSocketAddress(port), 4);
++            Thread t =
++                    new Thread(
++                            () -> {
++                                while (!mSocket.isClosed()) {
++                                    try (Socket s = mSocket.accept()) {
++                                        s.setSoTimeout(5000);
++                                        byte[] asked = receive(s);
++                                        b.theirs(read(open(key, ASK, asked)));
++                                        send(
++                                                s,
++                                                lock(
++                                                        key,
++                                                        Arrays.copyOf(asked, 12),
++                                                        write(b.ours())));
++                                    } catch (IOException
++                                            | GeneralSecurityException
++                                            | JSONException
++                                            | RuntimeException e) {
++                                        // Another app, a wrong code, or the socket was closed.
++                                    }
++                                }
++                            },
++                            "HeftySync");
++            t.setDaemon(true);
++            t.start();
++        }
++
++        int port() {
++            return mSocket.getLocalPort();
++        }
++
++        void close() {
++            try {
++                mSocket.close();
++            } catch (IOException e) {
++                // It is gone either way.
++            }
++        }
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/adaptive/AdaptiveRowController.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/adaptive/AdaptiveRowController.java
+index 11227d9..02562b2 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/adaptive/AdaptiveRowController.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/adaptive/AdaptiveRowController.java
+@@ -39,6 +39,7 @@ import org.chromium.chrome.browser.bookmarks.BookmarkModel;
+ import org.chromium.chrome.browser.bare.translate.BarePageTranslator;
+ import org.chromium.chrome.browser.bare.BarePageTranslation;
+ import org.chromium.chrome.browser.bare.passwords.BarePasswordsMenuRow;
++import org.chromium.chrome.browser.night_mode.WebContentsDarkModeController;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.chrome.browser.tab.Tab;
+@@ -89,6 +90,15 @@ public final class AdaptiveRowController {
+     public static final int DESKTOP = 16;
+     public static final int IMMERSIVE = 17;
+     public static final int SETTINGS = 18;
++    public static final int NONE = 19;
++    public static final int HOME = 20;
++    public static final int BACK = 21;
++    public static final int FORWARD = 22;
++    public static final int DARK = 23;
++
++    /** The one on the screen, if there is one. */
++    private static @Nullable AdaptiveRowController sShown;
++
+     // Slots 0 to 2 are the first three there were; 3 and 4 are the two a narrow window drops.
+     private static final int[] DEFAULTS = {VERTICAL_TABS, UBO, EXTENSIONS, RELOAD, NEW_TAB};
+     /** The default up to 2.3, which a swap and back could have left written out. */
+@@ -100,7 +110,7 @@ public final class AdaptiveRowController {
+     private static final int[] ORDER = {
+         VERTICAL_TABS, EXTENSIONS, NEW_TAB, UBO, TAB_SWITCHER, SHARE, BOOKMARKS, RELOAD, DOWNLOADS,
+         PASSWORDS, TRANSLATE, FIND, NEW_PRIVATE, HISTORY, BOOKMARK_PAGE, REOPEN, DESKTOP,
+-        IMMERSIVE, SETTINGS
++        IMMERSIVE, SETTINGS, HOME, BACK, FORWARD, DARK, NONE
+     };
+ 
+     private final Activity mActivity;
+@@ -160,6 +170,7 @@ public final class AdaptiveRowController {
+             toolbar.addView(mHosts[i], new FrameLayout.LayoutParams(mSlotPx, mSlotPx));
+         }
+         toolbar.setBareRowViews(mHosts);
++        sShown = this;
+         bind();
+         place();
+         // Settings, cards and menus change what some shortcuts can do.
+@@ -176,6 +187,7 @@ public final class AdaptiveRowController {
+ 
+     /** Puts the extension views back where they were, for a clean shutdown. */
+     public void destroy() {
++        if (sShown == this) sShown = null;
+         mToolbar.getViewTreeObserver().removeOnWindowFocusChangeListener(mFocusListener);
+         for (SlotHost host : mHosts) {
+             host.removeAllViews();
+@@ -191,6 +203,29 @@ public final class AdaptiveRowController {
+         return mHosts;
+     }
+ 
++    // For choosing with a remote, which has no good way of holding an empty place
++
++    public static boolean isShown() {
++        return sShown != null;
++    }
++
++    public static int slots() {
++        return SLOTS;
++    }
++
++    /** In the order they have on the screen, with the menu on the right. */
++    public static int slotAt(int place) {
++        return new int[] {0, 1, 3, 4, 2}[place];
++    }
++
++    public static String nameIn(Activity activity, int slot) {
++        return activity.getString(labelFor(choiceOf(slot)));
++    }
++
++    public static void chooseFor(int slot) {
++        if (sShown != null) sShown.showShortcutSheet(slot);
++    }
++
+     // The choices
+ 
+     /** What a slot holds. */
+@@ -231,7 +266,7 @@ public final class AdaptiveRowController {
+         for (int i = 0; i < parts.length; i++) {
+             try {
+                 int value = Integer.parseInt(parts[i].trim());
+-                if (value >= 0 && value <= SETTINGS) now[i] = value;
++                if (value >= 0 && value <= DARK) now[i] = value;
+             } catch (NumberFormatException e) {
+                 // Keeps the default.
+             }
+@@ -252,7 +287,7 @@ public final class AdaptiveRowController {
+         int[] now = choices();
+         // A shortcut lives in one slot only: choosing one that is in another slot swaps them.
+         for (int i = 0; i < SLOTS; i++) {
+-            if (i != slot && now[i] == choice) now[i] = now[slot];
++            if (i != slot && now[i] == choice && choice != NONE) now[i] = now[slot];
+         }
+         now[slot] = choice;
+         StringBuilder stored = new StringBuilder();
+@@ -372,6 +407,18 @@ public final class AdaptiveRowController {
+             case SETTINGS:
+                 mMenuAction.accept(R.id.preferences_id);
+                 break;
++            case HOME:
++                mMenuAction.accept(R.id.open_home_page);
++                break;
++            case BACK:
++                mMenuAction.accept(R.id.back_menu_id);
++                break;
++            case FORWARD:
++                mMenuAction.accept(R.id.forward_menu_id);
++                break;
++            case DARK:
++                mMenuAction.accept(R.id.hefty_dark_id);
++                break;
+             default:
+                 break;
+         }
+@@ -423,6 +470,16 @@ public final class AdaptiveRowController {
+                 return R.drawable.ic_fullscreen_enter;
+             case SETTINGS:
+                 return R.drawable.settings_cog;
++            case NONE:
++                return R.drawable.btn_close;
++            case HOME:
++                return R.drawable.ic_home_24dp;
++            case BACK:
++                return R.drawable.ic_arrow_back_24dp;
++            case FORWARD:
++                return R.drawable.arrow_forward_24px;
++            case DARK:
++                return R.drawable.ic_brightness_medium_24dp;
+             default:
+                 return R.drawable.ic_file_download_24dp;
+         }
+@@ -466,6 +523,16 @@ public final class AdaptiveRowController {
+                 return R.string.bare_menu_immersive;
+             case SETTINGS:
+                 return R.string.menu_settings;
++            case NONE:
++                return R.string.hefty_shortcut_none;
++            case HOME:
++                return R.string.accessibility_toolbar_btn_home;
++            case BACK:
++                return R.string.accessibility_menu_back;
++            case FORWARD:
++                return R.string.accessibility_menu_forward;
++            case DARK:
++                return R.string.hefty_dark;
+             default:
+                 return R.string.menu_downloads;
+         }
+@@ -654,6 +721,10 @@ public final class AdaptiveRowController {
+                 return tab == null || IncognitoUtils.isIncognitoModeEnabled(tab.getProfile());
+             case REOPEN:
+                 return tab == null || !tab.isIncognitoBranded();
++            case BACK:
++                return tab != null && tab.canGoBack();
++            case FORWARD:
++                return tab != null && tab.canGoForward();
+             default:
+                 return true;
+         }
+@@ -661,6 +732,7 @@ public final class AdaptiveRowController {
+ 
+     /** Whether a shortcut that has two states is in its on state. */
+     private boolean isOn(int choice) {
++        if (choice == DARK) return WebContentsDarkModeController.isDarkEverywhere();
+         Tab tab = mTab.get();
+         if (tab == null || tab.isNativePage() || tab.getWebContents() == null) return false;
+         if (choice == DESKTOP) {
+@@ -698,13 +770,23 @@ public final class AdaptiveRowController {
+     private void apply(ImageButton button, int choice) {
+         boolean can = canWork(choice);
+         boolean on = can && isOn(choice);
++        if (choice == NONE) {
++            // Nothing to see, and a remote passes it by. Holding it still offers the choices.
++            button.setImageDrawable(null);
++            button.setBackground(null);
++            button.setFocusable(false);
++            button.setContentDescription(mActivity.getString(labelFor(choice)));
++            mToolbar.forgetBareSnapshot();
++            return;
++        }
+         button.setEnabled(can);
+         button.setAlpha(can ? 1f : 0.38f);
+         button.setSelected(on);
+         button.setImageResource(
+                 on && choice == BOOKMARK_PAGE ? R.drawable.ic_star_filled_24dp : iconFor(choice));
++        // The one for dark websites stays as quiet as the others: the page shows that it is on.
+         button.setImageTintList(
+-                on
++                on && choice != DARK
+                         ? ColorStateList.valueOf(
+                                 SemanticColorUtils.getDefaultControlColorActive(mActivity))
+                         : tint());
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+index 58d404b..aac11d7 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+@@ -19,6 +19,7 @@ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.bare.BareTvCursor;
+ import org.chromium.chrome.browser.bare.BareTvVideo;
+ import org.chromium.chrome.browser.bare.HeftyMemory;
++import org.chromium.chrome.browser.bare.HeftyPanel;
+ import org.chromium.chrome.browser.bare.player.BarePlayerSettings;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+@@ -99,6 +100,22 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+         getPreferenceScreen().addPreference(helper);
+     }
+ 
++    private void addPanelRow() {
++        Preference panel = new Preference(getContext());
++        panel.setKey("hefty_panel");
++        panel.setPersistent(false);
++        panel.setOrder(-3);
++        panel.setTitle(
++                DeviceInfo.isTV() ? R.string.hefty_panel_menu_tv : R.string.hefty_panel_menu);
++        panel.setSummary(R.string.hefty_panel_summary);
++        panel.setOnPreferenceClickListener(
++                preference -> {
++                    HeftyPanel.openFrom(getActivity());
++                    return true;
++                });
++        getPreferenceScreen().addPreference(panel);
++    }
++
+     private void addLowMemorySwitch() {
+         ChromeSwitchPreference memory = new ChromeSwitchPreference(getContext(), null);
+         memory.setKey("hefty_low_memory");
+@@ -174,6 +191,7 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+                 });
+ 
+         addHelperRow();
++        addPanelRow();
+         addLowMemorySwitch();
+         if (DeviceInfo.isTV()) {
+             addTvCursorSwitch();
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+index a3683d2..97d115f 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+@@ -1171,7 +1171,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+                         isMenuIconAtStart()));
+     }
+ 
+-    /** Hefty: typing from a phone on a TV, and searching by voice where the device can listen. */
++    /** Hefty: typing from a phone on a TV, voice search where the device can listen, and sync. */
+     private void addHeftyItems(ModelList modelList) {
+         if (HeftyVoice.isAvailable(mContext)) {
+             modelList.add(
+@@ -1187,6 +1187,13 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+                             R.string.hefty_phone_menu,
+                             R.drawable.smartphone_black_24dp));
+         }
++        modelList.add(
++                buildHeftyItem(
++                        R.id.hefty_panel_id,
++                        DeviceInfo.isTV()
++                                ? R.string.hefty_panel_menu_tv
++                                : R.string.hefty_panel_menu,
++                        R.drawable.ic_tune_24dp));
+     }
+ 
+     private ListItem buildHeftyItem(int id, int title, int icon) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tracing/settings/UserAgentPresets.java b/chrome/android/java/src/org/chromium/chrome/browser/tracing/settings/UserAgentPresets.java
+index 67a684d..916bfa3 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tracing/settings/UserAgentPresets.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tracing/settings/UserAgentPresets.java
+@@ -4,10 +4,12 @@
+ 
+ package org.chromium.chrome.browser.tracing.settings;
+ 
++import android.os.Build;
+ import android.text.TextUtils;
+ 
+ import org.chromium.base.CommandLine;
+ import org.chromium.base.shared_preferences.SharedPreferencesManager;
++import org.chromium.base.version_info.VersionInfo;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+@@ -31,6 +33,11 @@ public final class UserAgentPresets {
+     static final String DEFAULT = "";
+     static final String CUSTOM = "custom";
+ 
++    /** Hefty: the browser that comes with Fire TV. Native code gets it as a custom one. */
++    static final String SILK = "silk";
++
++    private static final String SWITCH_SILK = "hefty-user-agent-silk";
++
+     /** Menu order. Native code knows every id except the default. */
+     static final String[] IDS = {
+         DEFAULT,
+@@ -44,6 +51,7 @@ public final class UserAgentPresets {
+         "firefox-android",
+         "safari-mac",
+         "safari-iphone",
++        SILK,
+         CUSTOM,
+     };
+ 
+@@ -59,6 +67,7 @@ public final class UserAgentPresets {
+         R.string.bare_user_agent_firefox_android,
+         R.string.bare_user_agent_safari_mac,
+         R.string.bare_user_agent_safari_iphone,
++        R.string.hefty_user_agent_silk,
+         R.string.bare_user_agent_other,
+     };
+ 
+@@ -74,10 +83,36 @@ public final class UserAgentPresets {
+             if (!isValidCustom(custom)) return;
+             commandLine.appendSwitchWithValue(SWITCH_CUSTOM, custom);
+         }
++        if (id.equals(SILK)) {
++            commandLine.appendSwitch(SWITCH_SILK);
++            commandLine.appendSwitchWithValue(SWITCH_CUSTOM, silk());
++            id = CUSTOM;
++        }
+         commandLine.appendSwitchWithValue(SWITCH_PRESET, id);
+         if (isFitPhoneSaved()) commandLine.appendSwitch(SWITCH_FIT_PHONE);
+     }
+ 
++    /** The format Amazon documents for Silk, on a Fire TV Stick 4K Max unless this is a Fire TV. */
++    private static String silk() {
++        String device =
++                "Amazon".equalsIgnoreCase(Build.MANUFACTURER)
++                        ? "Linux; Android "
++                                + Build.VERSION.RELEASE
++                                + "; "
++                                + Build.MODEL
++                                + " Build/"
++                                + Build.ID
++                        : "Linux; Android 9; AFTKA Build/PS7633";
++        int major = VersionInfo.getProductMajorVersion();
++        return "Mozilla/5.0 ("
++                + device
++                + ") AppleWebKit/537.36 (KHTML, like Gecko) Silk/"
++                + major
++                + ".1.1 like Chrome/"
++                + VersionInfo.getProductVersion()
++                + " Safari/537.36";
++    }
++
+     /** Whether the saved choice keeps pages to the phone's width. */
+     static boolean isFitPhoneSaved() {
+         return ChromeSharedPreferences.getInstance()
+@@ -95,6 +130,7 @@ public final class UserAgentPresets {
+     }
+ 
+     static String getActive() {
++        if (CommandLine.getInstance().hasSwitch(SWITCH_SILK)) return SILK;
+         String id = CommandLine.getInstance().getSwitchValue(SWITCH_PRESET);
+         return id == null ? DEFAULT : id;
+     }
+diff --git a/chrome/browser/extensions/bare_bundled_extensions_loader.cc b/chrome/browser/extensions/bare_bundled_extensions_loader.cc
+index 0247ac8..bd819be 100644
+--- a/chrome/browser/extensions/bare_bundled_extensions_loader.cc
++++ b/chrome/browser/extensions/bare_bundled_extensions_loader.cc
+@@ -31,6 +31,7 @@
+ #include "base/json/json_reader.h"
+ #include "base/json/json_writer.h"
+ #include "base/logging.h"
++#include "base/memory/weak_ptr.h"
+ #include "base/path_service.h"
+ #include "base/task/thread_pool.h"
+ #include "chrome/browser/preferences/android/chrome_shared_preferences.h"
+@@ -40,8 +41,10 @@
+ #include "extensions/browser/api/storage/backend_task_runner.h"
+ #include "extensions/browser/disable_reason.h"
+ #include "extensions/browser/extension_registrar.h"
++#include "extensions/browser/extension_system.h"
+ #include "extensions/browser/permissions/scripting_permissions_modifier.h"
+ #include "extensions/browser/permissions_manager.h"
++#include "extensions/browser/user_script_manager.h"
+ #include "extensions/common/constants.h"
+ #include "extensions/common/extension.h"
+ #include "extensions/common/mojom/manifest.mojom-shared.h"
+@@ -80,10 +83,10 @@ constexpr base::FilePath::CharType kBundledDir[] =
+ // repository, and Hefty/tools/pack_extension.sh makes the crx. People's
+ // passwords are kept under this id, so it must never change.
+ constexpr char kHelperId[] = "emlobcfaoblmampnckkjicpnclgjcpbf";
+-constexpr char kHelperVersion[] = "3.4.0";
++constexpr char kHelperVersion[] = "3.5.0";
+ constexpr char kHelperAsset[] = "assets/bare/hefty_monkey.crx";
+ constexpr base::FilePath::CharType kHelperCrx[] =
+-    FILE_PATH_LITERAL("hefty_monkey-3.4.0.crx");
++    FILE_PATH_LITERAL("hefty_monkey-3.5.0.crx");
+ 
+ // What the store copy's user had set, kept until the shipped copy has loaded
+ // and the same settings have been applied to it.
+@@ -362,6 +365,64 @@ class BundledIncognitoDefaultApplier : public ExtensionRegistryObserver {
+       observation_{this};
+ };
+ 
++// Hefty: its own extension runs the userscripts that someone installs there. It
++// asks before each one, so it needs no second permission. Applied every time it
++// loads, which is also right after an update.
++class HelperUserScriptsApplier : public ExtensionRegistryObserver {
++ public:
++  static void Start(content::BrowserContext* context) {
++    new HelperUserScriptsApplier(context);  // Deletes itself.
++  }
++
++  HelperUserScriptsApplier(const HelperUserScriptsApplier&) = delete;
++  HelperUserScriptsApplier& operator=(const HelperUserScriptsApplier&) = delete;
++  ~HelperUserScriptsApplier() override = default;
++
++ private:
++  explicit HelperUserScriptsApplier(content::BrowserContext* context)
++      : context_(context) {
++    ExtensionRegistry* registry = ExtensionRegistry::Get(context_);
++    observation_.Observe(registry);
++    if (registry->enabled_extensions().GetByID(kHelperId)) {
++      Apply();
++    }
++  }
++
++  void OnExtensionLoaded(content::BrowserContext* browser_context,
++                         const Extension* extension) override {
++    if (extension->id() == kHelperId) {
++      // Not from inside the announcement, which others still have to hear.
++      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
++          FROM_HERE, base::BindOnce(&HelperUserScriptsApplier::Apply,
++                                    weak_factory_.GetWeakPtr()));
++    }
++  }
++
++  void OnShutdown(ExtensionRegistry* registry) override {
++    weak_factory_.InvalidateWeakPtrs();
++    observation_.Reset();
++    base::SingleThreadTaskRunner::GetCurrentDefault()->DeleteSoon(FROM_HERE,
++                                                                 this);
++  }
++
++  void Apply() {
++    if (!ExtensionRegistry::Get(context_)->enabled_extensions().GetByID(
++            kHelperId)) {
++      return;
++    }
++    UserScriptManager* manager =
++        ExtensionSystem::Get(context_)->user_script_manager();
++    if (manager) {
++      manager->SetUserScriptPrefEnabled(kHelperId, true);
++    }
++  }
++
++  raw_ptr<content::BrowserContext> context_;
++  base::ScopedObservation<ExtensionRegistry, ExtensionRegistryObserver>
++      observation_{this};
++  base::WeakPtrFactory<HelperUserScriptsApplier> weak_factory_{this};
++};
++
+ void ApplyBundledExtensionIncognitoDefault(content::BrowserContext* context) {
+   // Bare: the bundled blocker is allowed in incognito out of the box. A
+   // blocker that stops at the incognito boundary is a surprise rather than a
+@@ -369,6 +430,7 @@ void ApplyBundledExtensionIncognitoDefault(content::BrowserContext* context) {
+   // Chromium's default of no incognito access until the user says otherwise in
+   // chrome://extensions, and that same control turns this one off again.
+   BundledIncognitoDefaultApplier::Start(context);
++  HelperUserScriptsApplier::Start(context);
+ }
+ 
+ // Once the shipped copy has loaded, gives it the settings the store copy had,
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index 434d9fb..0defa9b 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -593,6 +593,27 @@ public final class ChromePreferenceKeys {
+     /** Whether someone has set that themselves. */
+     public static final String HEFTY_LOW_MEMORY_DECIDED = "Hefty.LowMemoryDecided";
+ 
++    /** Hefty: How large the pointer of a TV remote is, 0 to 3. */
++    public static final String HEFTY_POINTER_SIZE = "Hefty.PointerSize";
++
++    /** Hefty: The color of the pointer of a TV remote. */
++    public static final String HEFTY_POINTER_COLOR = "Hefty.PointerColor";
++
++    /** Hefty: Whether the pointer hides when it has not moved for a while. */
++    public static final String HEFTY_POINTER_HIDE = "Hefty.PointerHide";
++
++    /** Hefty: How fast the pointer scrolls at an edge, 0 to 3. */
++    public static final String HEFTY_SCROLL_SPEED = "Hefty.ScrollSpeed";
++
++    /** Hefty: What the spare buttons of a TV remote do, as JSON from key code to action. */
++    public static final String HEFTY_BUTTONS = "Hefty.Buttons";
++
++    /** Hefty: Whether a TV changes its refresh rate to that of a full-screen video. */
++    public static final String HEFTY_MATCH_RATE = "Hefty.MatchRate";
++
++    /** Hefty: Whether every website is darkened, except those the user excluded. */
++    public static final String HEFTY_DARK_EVERYWHERE = "Hefty.DarkEverywhere";
++
+     /** Whether players on a TV are kept to 1080p, 30 frames a second and no AV1. On unless turned off. */
+     public static final String BARE_TV_SMOOTH_VIDEO = "Bare.Tv.SmoothVideo";
+ 
+@@ -1606,6 +1627,13 @@ public final class ChromePreferenceKeys {
+                 HEFTY_PHONE_CODE,
+                 HEFTY_LOW_MEMORY,
+                 HEFTY_LOW_MEMORY_DECIDED,
++                HEFTY_POINTER_SIZE,
++                HEFTY_POINTER_COLOR,
++                HEFTY_POINTER_HIDE,
++                HEFTY_SCROLL_SPEED,
++                HEFTY_BUTTONS,
++                HEFTY_MATCH_RATE,
++                HEFTY_DARK_EVERYWHERE,
+                 BARE_TV_SMOOTH_VIDEO,
+                 BARE_TV_FIX_BLUE_VIDEO,
+                 BARE_GLASS,
+diff --git a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/WebContentsDarkModeController.java b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/WebContentsDarkModeController.java
+index deb7b5c..0a61053 100644
+--- a/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/WebContentsDarkModeController.java
++++ b/chrome/browser/ui/android/night_mode/java/src/org/chromium/chrome/browser/night_mode/WebContentsDarkModeController.java
+@@ -8,6 +8,8 @@ import android.content.Context;
+ 
+ import org.chromium.base.ResettersForTesting;
+ import org.chromium.build.annotations.NullMarked;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.components.browser_ui.site_settings.WebsitePreferenceBridge;
+ import org.chromium.components.content_settings.ContentSetting;
+ import org.chromium.components.content_settings.ContentSettingsType;
+@@ -62,6 +64,12 @@ public class WebContentsDarkModeController {
+          * ticked in the menu is darkened.
+          */
+         public boolean isDarkenedForUrl(BrowserContextHandle browserContextHandle, GURL url) {
++            if (isDarkEverywhere()) {
++                // Hefty: all but the sites that were excluded from the menu.
++                return !url.isEmpty()
++                        && (isEnabledForUrl(browserContextHandle, url)
++                                || !hasSiteSetting(browserContextHandle, url));
++            }
+             if (GlobalNightModeStateProviderHolder.getInstance().isInNightMode()) {
+                 return isEnabledForUrl(browserContextHandle, url);
+             }
+@@ -79,8 +87,10 @@ public class WebContentsDarkModeController {
+         public void setDarkenedForUrl(
+                 BrowserContextHandle browserContextHandle, GURL url, boolean darken) {
+             boolean globalDarkens =
+-                    isGlobalUserSettingsEnabled(browserContextHandle)
+-                            && GlobalNightModeStateProviderHolder.getInstance().isInNightMode();
++                    isDarkEverywhere()
++                            || (isGlobalUserSettingsEnabled(browserContextHandle)
++                                    && GlobalNightModeStateProviderHolder.getInstance()
++                                            .isInNightMode());
+             @ContentSetting int value;
+             if (darken) {
+                 value = globalDarkens ? ContentSetting.DEFAULT : ContentSetting.ALLOW;
+@@ -170,6 +180,17 @@ public class WebContentsDarkModeController {
+         sInstance.setEnabledForUrl(browserContextHandle, url, enabled);
+     }
+ 
++    /** Hefty: whether every website is darkened, in either theme. Off at first. */
++    public static boolean isDarkEverywhere() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.HEFTY_DARK_EVERYWHERE, false);
++    }
++
++    public static void setDarkEverywhere(boolean dark) {
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.HEFTY_DARK_EVERYWHERE, dark);
++    }
++
+     /** Bare: whether the page at {@code url} is darkened right now, in either theme. */
+     public static boolean isDarkenedForUrl(BrowserContextHandle browserContextHandle, GURL url) {
+         return sInstance.isDarkenedForUrl(browserContextHandle, url);
+diff --git a/ui/android/java/src/org/chromium/ui/base/WindowAndroid.java b/ui/android/java/src/org/chromium/ui/base/WindowAndroid.java
+index a8dcf36..0059585 100644
+--- a/ui/android/java/src/org/chromium/ui/base/WindowAndroid.java
++++ b/ui/android/java/src/org/chromium/ui/base/WindowAndroid.java
+@@ -295,6 +295,10 @@ public class WindowAndroid
+     private @Nullable KeyboardShortcutsDelegate mKeyboardShortcutsDelegate;
+ 
+     private boolean mAllowChangeRefreshRate;
++    // Hefty: a TV goes dark for a moment when it changes, so only if someone asks for it, and only
++    // while a video fills the screen.
++    private boolean mHeftyMatchesRate;
++    private boolean mHeftyFullscreen;
+ 
+     /** Gets the view for readback. */
+     public @Nullable View getReadbackView() {
+@@ -1530,7 +1534,8 @@ public class WindowAndroid
+                 onAdaptiveRefreshRateInfoChanged(mDisplayAndroid.getAdaptiveRefreshRateInfo());
+                 onRefreshRateChanged(mDisplayAndroid.getRefreshRate());
+             }
+-            mAllowChangeRefreshRate = computeAllowChangeRefreshRate(context);
++            mAllowChangeRefreshRate =
++                    mHeftyMatchesRate || computeAllowChangeRefreshRate(context);
+             if (!mAllowChangeRefreshRate) {
+                 doSetPreferredRefreshRate(0);
+             }
+@@ -1636,7 +1641,22 @@ public class WindowAndroid
+         if (mHasFocus) doSetPreferredRefreshRate(preferredRefreshRate);
+     }
+ 
++    /** Hefty: lets a TV follow the frame rate of a video that fills the screen. */
++    public void setHeftyMatchesRate(boolean matches, boolean fullscreen) {
++        if (!DeviceInfo.isTV()) return;
++        mHeftyFullscreen = fullscreen;
++        if (matches != mHeftyMatchesRate) {
++            if (!matches) doSetPreferredRefreshRate(0);
++            mHeftyMatchesRate = matches;
++            mAllowChangeRefreshRate = matches;
++            mSupportedRefreshRateModes = null;
++            recomputeSupportedRefreshRates();
++        }
++        if (mHasFocus) doSetPreferredRefreshRate(mRefreshRate);
++    }
++
+     private void doSetPreferredRefreshRate(float preferredRefreshRate) {
++        if (mHeftyMatchesRate && !mHeftyFullscreen) preferredRefreshRate = 0;
+         if (!mAllowChangeRefreshRate && preferredRefreshRate != 0) return;
+ 
+         int preferredModeId = getPreferredModeId(preferredRefreshRate);

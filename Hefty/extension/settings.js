@@ -1,4 +1,4 @@
-let s, view = main;
+let s, view = location.hash === '#scripts' ? scripts : main;
 const $ = id => document.getElementById(id);
 function say(t) { $('news').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('news').textContent = '', 5000); }
 
@@ -18,6 +18,74 @@ async function draw() {
 }
 const to = v => () => { view = v; scrollTo(0, 0); return draw(); };
 
+/** A color mixed with three sliders, or typed as a code. */
+function color() {
+  const code = el('input', { type: 'text', value: s.accent, maxLength: 7, autocomplete: 'off', ariaLabel: 'Color code' }), box = el('div', { className: 'swatch' });
+  let [h, sat, l] = toHsl(s.accent);
+  const show = c => { box.style.background = c; paint({ ...s, accent: c }); };
+  const slider = (name, max, value, set) => {
+    const i = el('input', { type: 'range', min: 0, max, value, step: max === 360 ? 5 : 2, ariaLabel: name });
+    i.oninput = () => { set(Number(i.value)); code.value = toHex(h, sat, l); show(code.value); };
+    return el('label', { className: 'slide' }, name, i);
+  };
+  show(s.accent);
+  code.oninput = () => { if (/^#[0-9a-f]{6}$/i.test(code.value)) show(code.value); };
+  return [head('Your own color'), box, slider('Color', 360, h, v => h = v), slider('Strength', 100, sat, v => sat = v), slider('Brightness', 100, l, v => l = v), code,
+    row('Save', '', '', () => {
+      const c = code.value.trim().replace(/^#?/, '#').toUpperCase();
+      if (!/^#[0-9A-F]{6}$/.test(c)) throw new Error('A code has 6 letters or numbers, such as #40C0FF');
+      return chrome.storage.local.set({ accent: c }).then(to(main));
+    }), row('Cancel', '', '', to(main))];
+}
+function toHsl(hex) {
+  const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255), most = Math.max(r, g, b), least = Math.min(r, g, b), d = most - least, l = (most + least) / 2;
+  const h = !d ? 0 : most === r ? (g - b) / d + (g < b ? 6 : 0) : most === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h * 60, d ? d / (1 - Math.abs(2 * l - 1)) * 100 : 0, l * 100].map(Math.round);
+}
+function toHex(h, sat, l) {
+  const a = sat / 100 * Math.min(l, 100 - l) / 100, f = n => { const k = (n + h / 30) % 12; return Math.round(255 * (l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0'); };
+  return ('#' + f(0) + f(8) + f(4)).toUpperCase();
+}
+
+async function background() {
+  const field = el('input', { type: 'text', placeholder: 'https://example.com/picture.jpg', autocomplete: 'off' });
+  const use = b => Pictures.setBackground(b).then(() => { say('It is behind your start page now'); return to(main)(); });
+  return [head('Picture behind the start page'), row('Choose a picture\u2026', 'From this device. Many TVs have no file app: use an address there', '', () => Pictures.pick().then(use)),
+    field, row('Get it from this address', '', '', () => Pictures.get(field.value.trim()).then(use)),
+    ...await Pictures.background() ? [row('Remove the picture', '', '', () => Pictures.removeBackground().then(to(main)))] : [], row('Back', '', '', to(main))];
+}
+
+function startup() {
+  const field = el('input', { type: 'text', placeholder: 'example.com', autocomplete: 'off' }), set = l => chrome.storage.local.set({ startup: l }).then(draw);
+  return [head('Open at startup'), el('p', { textContent: 'These open when the browser starts, beside the tabs you had. The first one is shown. Choose one to remove it.' }),
+    ...s.startup.map(u => row(u.replace(/^https?:\/\//, ''), '', 'Remove', () => set(s.startup.filter(x => x !== u)))),
+    field, row('Add this address', '', '', () => {
+      const u = field.value.trim().replace(/^(?!https?:\/\/)/i, 'https://');
+      if (!field.value.trim() || !URL.canParse(u)) throw new Error('Type an address first');
+      return set([...new Set([...s.startup, new URL(u).href])]);
+    }), row('Add the open pages', '', '', async () => set([...new Set([...s.startup, ...(await chrome.tabs.query({})).map(t => t.url).filter(u => /^https?:/.test(u))])])), row('Back', '', '', to(main))];
+}
+
+async function scripts() {
+  const field = el('input', { type: 'text', placeholder: 'https://example.com/name.user.js', autocomplete: 'off' });
+  return [head('Userscripts'), ...Scripts.can() ? [] : [el('p', { textContent: 'Not allowed yet: open chrome://extensions, choose Hefty Monkey and turn on "Allow user scripts".' })],
+    row('Find userscripts\u2026', 'Opens Greasy Fork. Choose Install there and Hefty asks first', '', () => location.href = 'https://greasyfork.org/en/scripts?sort=total_installs'),
+    ...(await Scripts.all()).map(x => row(x.name, x.version ? 'Version ' + x.version : '', x.on ? 'ON' : 'OFF', to(() => script(x)))),
+    field, row('Install from this address', '', '', () => {
+      const u = field.value.trim();
+      if (!/^https?:\/\//i.test(u) || !URL.canParse(u)) throw new Error('Type the whole address, with https://');
+      location.href = 'install.html?' + encodeURIComponent(u);
+    }), row('Back', '', '', to(main))];
+}
+const script = x => [head(x.name), el('p', { textContent: x.about }), row('Run it', 'On pages you open from now on', x.on ? 'ON' : 'OFF', () => Scripts.setOn(x, !x.on).then(() => { x.on = !x.on; return draw(); })),
+  ...x.url ? [row('Look for a newer version', '', '', () => location.href = 'install.html?' + encodeURIComponent(x.url))] : [], row('Remove', 'With what it saved', '', () => Scripts.remove(x).then(to(scripts))), row('Back', '', '', to(scripts))];
+
+const ADDONS = [['Dark Reader', 'Dark pages that keep their pictures', 'eimadpbcbfnmbkopoojfekhnkhdbieeh'], ['I still don\u2019t care about cookies', 'Answers cookie notices for you', 'edibdbjcniadpccecjdfdjjppcpchdlm'],
+  ['Privacy Badger', 'Learns which companies follow you, and stops them', 'pkehgijcmpdhfbdbbnkijodmdjhbjlgp'], ['SponsorBlock', 'More choices for skipping parts of YouTube videos', 'mnjggcdmjocbbbhaepdhchncahnbgone'],
+  ['Tampermonkey', 'For userscripts that need more than Hefty gives them', 'dhdgffkkebhmkfjojejmpbldmpobfkfo']];
+const addons = () => [head('Suggested add-ons'), el('p', { textContent: 'Each opens in the Chrome Web Store. Add-ons need memory, so few are better on a stick.' }),
+  ...ADDONS.map(([name, note, id]) => row(name, note, '', () => location.href = 'https://chromewebstore.google.com/detail/' + id)), row('Back', '', '', to(main))];
+
 async function main() {
   return [
     head('YouTube'),
@@ -29,12 +97,21 @@ async function main() {
       b.style.setProperty('--c', c);
       return b;
     })),
+    row('Your own color\u2026', '', Object.values(COLORS).includes(s.accent) ? '' : s.accent, to(color)),
     flip('light', 'Light pages', 'For the start page and this one'),
     flip('highlight', 'Highlight color on websites', 'Draws what the remote is on in the color above'),
+    flip('frames', 'Count frames', 'Shows on a video how many pictures a second really arrive'),
+    head('Start page'),
     flip('start', 'Start page with bookmark tiles', 'Takes the place of a new tab'),
+    flip('most', 'Most visited websites', 'Shows them below your tiles'),
+    row('Picture behind the start page\u2026', '', await Pictures.background() ? 'ON' : 'OFF', to(background)),
+    row('Open at startup\u2026', 'Several pages at once', s.startup.length ? String(s.startup.length) : '', to(startup)),
     row('Search engine of the start page', '', Object.keys(ENGINES).find(k => ENGINES[k] === s.search) || new URL(s.search).hostname, to(engines)),
-    head('Passwords'),
-    row('Saved passwords\u2026', 'Encrypted on this device, behind your PIN', s.passwords ? 'ON' : 'OFF', to(passwords)),
+    head('Websites'),
+    row('Userscripts\u2026', 'Small programs that change websites', String((await Scripts.all()).length || ''), to(scripts)),
+    row('Suggested add-ons\u2026', 'Dark pages, cookie notices and more', '', to(addons)),
+    head('Passwords and addresses'),
+    row('Saved passwords and addresses\u2026', 'Encrypted on this device, behind your PIN', s.passwords ? 'ON' : 'OFF', to(passwords)),
     head('Moving between Slim, Chunky and Hefty'),
     row('Save a backup', 'Bookmarks, folders and settings. Slim and Chunky open the same file', '', () => Backup.save().then(n => say(`${n} bookmarks saved in Downloads`))),
     row('Restore a backup\u2026', 'From Slim, Chunky or Hefty', '', to(restore)),
@@ -100,8 +177,24 @@ async function passwords() {
       say(`${n} passwords added. Now delete the file: anyone can read it.`);
       return draw();
     }),
+    row('Addresses\u2026', 'For checkouts. Opened only by your PIN', String((await Vault.addresses()).length || ''), to(addresses)),
     ...all.sort((a, b) => a.site.localeCompare(b.site)).map(l => row(l.site.replace('https://', ''), l.user, '', to(() => one(l)))),
     row('Lock now', '', '', () => Vault.lock().then(to(main))), row('Back', '', '', to(main))];
+}
+
+const PARTS = { name: 'Full name', street: 'Street and number', more: 'Apartment or floor', city: 'City', state: 'State or region', zip: 'ZIP or postal code', country: 'Country', phone: 'Phone', email: 'E-mail' };
+async function addresses() {
+  const mine = await Vault.addresses();
+  if (!mine) return passwords();
+  return [head('Addresses'), ...mine.map(a => row(a.address, [a.parts.street, a.parts.city].filter(Boolean).join(', '), '', to(() => address(a)))), row('+ Add an address\u2026', '', '', to(() => address(null))), row('Back', '', '', to(passwords))];
+}
+function address(a) {
+  const field = (name, value) => el('input', { type: 'text', placeholder: name, ariaLabel: name, value: value || '', autocomplete: 'off' });
+  const called = field('What you call it, such as Home', a?.address), parts = Object.entries(PARTS).map(([k, name]) => [k, field(name, a?.parts[k])]);
+  return [head(a ? a.address : 'Add an address'), called, ...parts.map(p => p[1]), row('Save', '', '', async () => {
+    await Vault.putAddress(a?.address, called.value.trim() || 'Home', Object.fromEntries(parts.map(([k, f]) => [k, f.value.trim()])));
+    return to(addresses)();
+  }), ...a ? [row('Remove', '', '', () => Vault.putAddress(a.address).then(to(addresses)))] : [], row('Cancel', '', '', to(addresses))];
 }
 
 function one(l) {

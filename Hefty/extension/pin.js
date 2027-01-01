@@ -1,5 +1,5 @@
 // Opens the passwords, then fills in or saves the one for the page that asked.
-const q = new URLSearchParams(location.search), saving = q.has('save'), tab = Number(q.get('save') || q.get('fill'));
+const q = new URLSearchParams(location.search), saving = q.has('save'), addressing = q.has('address'), tab = Number(q.get('save') || q.get('fill') || q.get('address'));
 const $ = id => document.getElementById(id), say = t => $('news').textContent = t;
 
 async function back() {
@@ -18,6 +18,14 @@ async function open() {
     if (held && held.site === page) await Vault.add([held]);
     await chrome.storage.session.remove(key);
     return back();
+  }
+  if (addressing) {
+    const mine = await Vault.addresses();
+    const put = a => chrome.tabs.sendMessage(tab, { what: 'put', page, address: a.parts }, { frameId: 0 }).catch(() => {}).then(back);
+    if (mine.length === 1) return put(mine[0]);
+    $('title').textContent = mine.length ? 'Which address?' : 'No address saved';
+    $('logins').replaceChildren(...mine.map(a => el('button', { className: 'row', onclick: () => put(a) }, el('span', { textContent: a.address }))));
+    return (document.querySelector('#logins button') || $('cancel')).focus();
   }
   const fit = all.filter(l => Vault.fits(l.site, page));
   const fill = l => chrome.tabs.sendMessage(tab, { what: 'put', page, user: l.user, password: l.password }, { frameId: 0 }).catch(() => {}).then(back);

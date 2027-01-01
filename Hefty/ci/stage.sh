@@ -314,8 +314,16 @@ if [ "$HAD_OBJ" = "1" ] && [ "$VERSION_OK" = "1" ]; then
   # Only when Hefty itself changed since the checkpoint. Its patches reach most of the browser, so marking them
   # as new in every stage would make every stage start over.
   if [ "$CKPT_PATCHES" != "$PATCH_SHA" ]; then
-    printf '%s\n' "$PATCH_FILES" "$PREV_PATCH_FILES" | sort -u | while IFS= read -r f; do
-      [ -f "$SRC/$f" ] && touch "$SRC/$f"
+    # ci/since/<old fingerprint>.txt names the files that really differ between that saved build and this one. Its
+    # first line is the fingerprint it was made for; for any other, everything a patch touches counts as changed.
+    SINCE="$ROOT/ci/since/${CKPT_PATCHES:0:16}.txt"
+    CHANGED="$(printf '%s\n' "$PATCH_FILES" "$PREV_PATCH_FILES" | sort -u)"
+    if [ -n "$CKPT_PATCHES" ] && [ -f "$SINCE" ] && [ "$(head -1 "$SINCE")" = "$PATCH_SHA" ]; then
+      CHANGED="$(tail -n +2 "$SINCE")"
+    fi
+    log "$(printf '%s\n' "$CHANGED" | wc -l) files count as changed"
+    printf '%s\n' "$CHANGED" | while IFS= read -r f; do
+      if [ -f "$SRC/$f" ]; then touch "$SRC/$f"; fi
     done
   fi
 fi
@@ -367,10 +375,12 @@ else
   STALL_SECONDS="${STALL_SECONDS:-1500}"
   DEADLINE=$(( $(date +%s) + REMAIN ))
   log "stall watchdog: no output for $((STALL_SECONDS/60)) min fails the stage"
-  # Hefty's own changes to the engine first, so that a mistake there shows within the first stage.
+  # Hefty's own changes to the engine first, and its Java, so that a mistake there shows within the first stage.
   OWN="$(sed -n 's#^+++ b/\(.*\.cc\)$#../../\1^#p' "$ROOT"/patches/hefty/*.patch | sort -u)"
+  JAVA_FIRST=chrome/android:chrome_java
+  ninja -C "$OUT" -n "$JAVA_FIRST" >/dev/null 2>&1 || JAVA_FIRST=""
   # shellcheck disable=SC2086
-  { autoninja -C "$OUT" -j "$NINJA_JOBS" $OWN && autoninja -C "$OUT" -j "$NINJA_JOBS" chrome_public_apk; } &
+  { autoninja -C "$OUT" -j "$NINJA_JOBS" $OWN $JAVA_FIRST && autoninja -C "$OUT" -j "$NINJA_JOBS" chrome_public_apk; } &
   NINJA_PID=$!
   last_size=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
   last_change=$(date +%s)

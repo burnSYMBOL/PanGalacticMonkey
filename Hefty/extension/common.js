@@ -1,6 +1,6 @@
 // Settings that the pages and the background share. Whatever costs memory or speed is off at first; the start page isn't one of those.
-const DEFAULTS = { youtube: true, sponsors: false, highlight: false, start: true, passwords: false, accent: '#6FCF87', light: false,
-  search: 'https://www.google.com/search?q=%s' };
+const DEFAULTS = { youtube: true, sponsors: false, highlight: false, start: true, passwords: false, frames: false, accent: '#6FCF87',
+  light: false, most: false, startup: [], search: 'https://www.google.com/search?q=%s' };
 const COLORS = { 'Monkey green': '#6FCF87', 'Bright green': '#3DFF71', Blue: '#4C8DFF', Sky: '#5AC8FA', Teal: '#2DD4BF', Purple: '#B07CFF', Pink: '#FF6FB5',
   Red: '#FF5C5C', Orange: '#FF9F2E', Yellow: '#FFD83D', White: '#FFFFFF' };
 const ENGINES = { Google: 'https://www.google.com/search?q=%s', DuckDuckGo: 'https://duckduckgo.com/?q=%s', Bing: 'https://www.bing.com/search?q=%s',
@@ -38,10 +38,10 @@ function go(text, search) {
 // The arrow keys of a remote move between the things that can be pressed.
 document.addEventListener?.('keydown', e => {
   const way = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key], from = document.activeElement;
-  if (!way || /^(text|password|search)$/.test(from.type) && way[0]) return;
+  if (!way || from.tagName === 'TEXTAREA' || /^(text|password|search|range)$/.test(from.type) && way[0]) return;
   const a = from === document.body ? { left: 0, right: 0, top: 0, bottom: 0 } : from.getBoundingClientRect();
   let best = null, least = Infinity;
-  for (const x of document.querySelectorAll('button,input,a[href],select')) {
+  for (const x of document.querySelectorAll('button,input,a[href],select,textarea')) {
     const b = x.getBoundingClientRect();
     if (x === from || !b.width || x.disabled) continue;
     const dx = (b.left + b.right - a.left - a.right) / 2, dy = (b.top + b.bottom - a.top - a.bottom) / 2;

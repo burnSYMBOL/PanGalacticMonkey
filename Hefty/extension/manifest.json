@@ -1,14 +1,24 @@
 {
   "manifest_version": 3,
   "name": "Hefty Monkey",
-  "version": "3.4.0",
-  "description": "What Slim and Chunky have, for Hefty: YouTube without ads, passwords with a PIN, a start page with tiles, highlight colors and backups for all three.",
+  "version": "3.5.0",
+  "description": "What Slim and Chunky have, for Hefty: YouTube without ads, userscripts, passwords and addresses with a PIN, a start page with tiles, colors and backups for all three.",
   "minimum_chrome_version": "120",
-  "icons": { "128": "icon.png" },
-  "permissions": ["storage", "scripting", "bookmarks", "tabs"],
+  "icons": {
+    "128": "icon.png"
+  },
+  "permissions": ["storage", "unlimitedStorage", "scripting", "bookmarks", "tabs", "topSites", "userScripts"],
   "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "sw.js" },
-  "action": { "default_title": "Hefty Monkey" },
-  "options_ui": { "page": "settings.html", "open_in_tab": true },
+  "background": {
+    "service_worker": "sw.js"
+  },
+  "action": {
+    "default_title": "Hefty Monkey",
+    "default_popup": "popup.html"
+  },
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  },
   "incognito": "split"
 }

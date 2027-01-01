@@ -61,8 +61,22 @@ const Vault = (() => {
     async list() {
       if (!await store()) return null;
       const k = await key();
-      return k && read(k);
+      return k && (await read(k)).filter(l => l.site);
     },
+    /** Addresses are kept with the passwords: { address: what it is called, parts: {...} }. Null while locked. */
+    async addresses() {
+      if (!await store()) return null;
+      const k = await key();
+      return k && (await read(k)).filter(l => l.address);
+    },
+    putAddress: (old, address, parts) => oneByOne(async () => {
+      const k = await key();
+      if (!k) throw new Error('locked');
+      const all = (await read(k)).filter(l => !l.address || l.address !== old && l.address !== address);
+      if (parts) all.push({ address, parts });
+      await write(k, raw((await store()).salt), all);
+      await chrome.storage.local.set({ addresses: all.filter(l => l.address).length });
+    }),
     add: logins => oneByOne(async () => {
       const k = await key();
       if (!k) throw new Error('locked');
@@ -83,7 +97,7 @@ const Vault = (() => {
       await write(k, raw((await store()).salt), (await read(k)).filter(l => l.site !== site || l.user !== user));
     }),
     forget: async () => {
-      await chrome.storage.local.remove(['vault', 'wrong', 'until']);
+      await chrome.storage.local.remove(['vault', 'wrong', 'until', 'addresses']);
       await chrome.storage.session.remove(['key', 'used']);
     },
     /** The same address, give or take "www.", and never one saved for https on a page without it. */
