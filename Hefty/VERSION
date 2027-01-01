@@ -2,5 +2,5 @@
 # Raise BUILD (0-9) for every build that people install; Android only looks at the number made from these.
 MAJOR=3
 MINOR=3
-PATCH=0
+PATCH=1
 BUILD=0

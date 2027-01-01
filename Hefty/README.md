@@ -4,7 +4,7 @@
 
 A Chromium browser for Fire TV that runs Chrome extensions. The big sibling of PanGalactic Monkey's Slim and Chunky.
 
-**[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).** Checked in an Android emulator with the ARM64 file. The ARM32 file and a real remote are still to be tried.
+**[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest).** The ARM64 file was checked on a real tablet and in an Android emulator, and the ARM32 file in an emulator with Android 11 for TVs, where web pages, a video and an extension from the Chrome Web Store worked. That emulator only runs a [slightly changed copy](../.github/arm32-test-copy.py) of the ARM32 file. A real Fire TV is still to be tried.
 
 ## What it is
 

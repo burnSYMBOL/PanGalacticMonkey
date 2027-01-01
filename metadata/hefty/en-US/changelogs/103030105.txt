@@ -1,0 +1,1 @@
+- The Chrome Web Store fits large screens, so extensions install straight from its page on tablets too
