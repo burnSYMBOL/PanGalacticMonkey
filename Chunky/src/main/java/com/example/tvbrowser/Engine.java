@@ -55,7 +55,7 @@ final class Engine {
         Store store = Store.get(c);
         EngineColors.want(c, wants(store, COLORS));
         settings.contentBlocking(blocking(blocksTrackers(c)));
-        if (!dns(c).isEmpty()) settings.trustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_FIRST).trustedRecursiveResolverUri(dns(c));
+        if (!dns(c).isEmpty()) settings.trustedRecursiveResolverMode(dnsMode(dns(c))).trustedRecursiveResolverUri(dns(c));
         runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
                 .doubleTapZoomingEnabled(com.example.tvbrowser.core.Kind.TOUCH)
@@ -149,10 +149,17 @@ final class Engine {
     /** The address of the encrypted name service, or empty. */
     static String dns(Context c) { return prefs(c).getString("dns", ""); }
 
+    /** A service that refuses bad names must have the last word. Otherwise Gecko asks the usual one after a no. */
+    static boolean dnsIsStrict(String at) { return at.contains("adguard") || at.contains("quad9"); }
+
+    private static int dnsMode(String at) {
+        return at.isEmpty() ? GeckoRuntimeSettings.TRR_MODE_OFF : dnsIsStrict(at) ? GeckoRuntimeSettings.TRR_MODE_ONLY : GeckoRuntimeSettings.TRR_MODE_FIRST;
+    }
+
     static void setDns(Context c, String at) {
         prefs(c).edit().putString("dns", at).apply();
         if (!at.isEmpty()) runtime.getSettings().setTrustedRecursiveResolverUri(at);
-        runtime.getSettings().setTrustedRecursiveResolverMode(at.isEmpty() ? GeckoRuntimeSettings.TRR_MODE_OFF : GeckoRuntimeSettings.TRR_MODE_FIRST);
+        runtime.getSettings().setTrustedRecursiveResolverMode(dnsMode(at));
     }
 
     static GeckoResult<Void> translate(boolean on) {

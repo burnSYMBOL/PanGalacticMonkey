@@ -278,7 +278,7 @@ final class Sites implements PermissionDelegate, WebNotificationDelegate {
             rows.add(new Panel.Row("Block trackers", () -> {
                 Engine.blockTrackers(activity, !Engine.blocksTrackers(activity));
                 activity.trackersChanged();
-            }).subtitle("Stops known trackers and clears their cookies. May break a few sites").value(Engine.blocksTrackers(activity) ? "ON" : "OFF").stay());
+            }).subtitle("And their cookies. A few sites may break").value(Engine.blocksTrackers(activity) ? "ON" : "OFF").stay());
             rows.add(new Panel.Row("Private DNS\u2026", this::dns).subtitle("Hides from your internet provider which names you look up").value(nameOfDns(Engine.dns(activity))));
             rows.add(new Panel.Row("What sites may do\u2026", this::all));
             rows.add(new Panel.Row("Close", null));
@@ -287,7 +287,7 @@ final class Sites implements PermissionDelegate, WebNotificationDelegate {
 
     private void dns() {
         String now = Engine.dns(activity);
-        new Panel(activity, "Private DNS").message("Site names are looked up over an encrypted connection. If it can't be reached, the usual way is used.").rows(rows -> {
+        new Panel(activity, "Private DNS").message("Site names are looked up over an encrypted connection. If the service can't be reached, the usual way is used, but not with Quad9 and AdGuard.").rows(rows -> {
             rows.add(new Panel.Row("Off", () -> setDns("")).value(now.isEmpty() ? "\u25CF" : null));
             boolean own = !now.isEmpty();
             for (String[] d : DNS) {
