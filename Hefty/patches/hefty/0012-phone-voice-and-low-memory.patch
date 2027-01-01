@@ -1,0 +1,1226 @@
+diff --git a/chrome/android/chrome_java_resources.gni b/chrome/android/chrome_java_resources.gni
+index e317d4b..1487451 100644
+--- a/chrome/android/chrome_java_resources.gni
++++ b/chrome/android/chrome_java_resources.gni
+@@ -471,6 +471,7 @@ chrome_java_resources = [
+   "java/res/raw/bare_ubo_panel_css.css",
+   "java/res/raw/bare_ubo_panel_html.html",
+   "java/res/raw/bare_ubo_panel_js.js",
++  "java/res/raw/hefty_phone.html",
+   "java/res/values-night/bare_welcome_colors.xml",
+   "java/res/values/bare_menu_strings.xml",
+   "java/res/values/bare_backup_strings.xml",
+diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
+index db04091..95a094f 100644
+--- a/chrome/android/chrome_java_sources.gni
++++ b/chrome/android/chrome_java_sources.gni
+@@ -354,7 +354,11 @@ chrome_java_sources = [
+   "java/src/org/chromium/chrome/browser/bare/BareTabSwitcher.java",
+   "java/src/org/chromium/chrome/browser/bare/BareToolbarActionCatalogue.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvCursor.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyMemory.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyPhone.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyQr.java",
+   "java/src/org/chromium/chrome/browser/bare/HeftyTheme.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyVoice.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvFocus.java",
+   "java/src/org/chromium/chrome/browser/bare/BareTvVideo.java",
+   "java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java",
+diff --git a/chrome/android/java/AndroidManifest.xml b/chrome/android/java/AndroidManifest.xml
+index d07bdab..291741d 100644
+--- a/chrome/android/java/AndroidManifest.xml
++++ b/chrome/android/java/AndroidManifest.xml
+@@ -240,6 +240,10 @@ by a child template that "extends" this file.
+         <intent>
+             <action android:name="org.barebrowser.push.REGISTER" />
+         </intent>
++        <!-- Hefty: to find out whether this device can listen. -->
++        <intent>
++            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
++        </intent>
+     </queries>
+ 
+     <!-- Set android:largeHeap to "true" to allow more than the default
+diff --git a/chrome/android/java/res/raw/hefty_phone.html b/chrome/android/java/res/raw/hefty_phone.html
+new file mode 100644
+index 0000000..284c668
+--- /dev/null
++++ b/chrome/android/java/res/raw/hefty_phone.html
+@@ -0,0 +1,64 @@
++<!doctype html>
++<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
++<title>PanGalactic Monkey Hefty</title>
++<style>
++*{box-sizing:border-box}
++body{margin:0;min-height:100vh;font:17px/1.45 system-ui,sans-serif;color:#eee;background:linear-gradient(160deg,#120b2e,#1f1147 55%,#0a1a2e) fixed;padding:24px 18px 40px}
++main{max-width:520px;margin:auto}
++h1{font-size:23px;color:#6fcf87;margin:0 0 4px}
++p{margin:0 0 18px;color:#c9c1e6}
++textarea,input[type=text],input[type=password]{width:100%;font:inherit;font-size:19px;color:#fff;background:#0d0822;border:2px solid #4b3b87;border-radius:12px;padding:14px}
++textarea:focus,input:focus{outline:0;border-color:#6fcf87}
++button{width:100%;font:inherit;font-weight:600;border:0;border-radius:12px;padding:15px;margin-top:12px;background:#3a2a75;color:#fff}
++button.main{background:#6fcf87;color:#08210f}
++button:active{opacity:.7}
++.two{display:flex;gap:12px}
++label{display:block;margin-top:12px;color:#c9c1e6}
++#said{position:sticky;top:0;min-height:26px;margin:16px 0 0;color:#6fcf87}
++details{margin-top:26px;color:#c9c1e6}summary{color:#fff;padding:8px 0}
++.mark{display:inline-block;padding:10px 16px;border-radius:10px;background:#3a2a75;color:#fff;text-decoration:none;margin:6px 0}
++small{color:#a79dcb}
++[hidden]{display:none}
++</style>
++<main>
++<h1>PanGalactic Monkey</h1>
++<form id="ask" hidden><p>Type the code shown on your TV.</p><input type="text" id="code" autocapitalize="none" autocomplete="off" autocorrect="off" maxlength="8"><button class="main">Connect</button></form>
++<div id="app" hidden>
++<p>Type here and it appears on your TV.</p>
++<input type="text" id="text" placeholder="Address, search or text" autocomplete="off">
++<button class="main" id="open">Open on TV</button>
++<div class="two"><button id="type">Type into TV</button><button id="enter">Press Enter</button></div>
++<label><input type="checkbox" id="hide"> Hide what I type</label>
++<p id="said" role="status"><!--said--></p>
++<details><summary>Send links with one tap</summary>
++<p>Save the button below as a bookmark (hold it, or drag it to your bookmarks). On any page, open that bookmark and the page opens on your TV.</p>
++<a class="mark" id="mark">Send to TV</a>
++<p><small>If your TV gets a new address from your router, save it again.</small></p></details>
++<p><small>Works while the browser is open on the TV and both are on the same Wi-Fi. The connection isn't encrypted, so don't use it for passwords on a network you share with strangers.</small></p>
++</div>
++</main>
++<script>
++(function(){
++  var $=function(i){return document.getElementById(i)},code=location.pathname.split('/')[1]||'';
++  if(!/^[a-z2-9]{8}$/.test(code)){
++    $('ask').hidden=false;
++    $('ask').onsubmit=function(e){e.preventDefault();location.href='/'+$('code').value.trim().toLowerCase()};
++    return;
++  }
++  $('app').hidden=false;
++  if(location.pathname.split('/')[2])history.replaceState(null,'','/'+code);
++  function send(what,text){
++    $('said').textContent='\u2026';
++    fetch('/'+code+'/'+what,{method:'POST',body:text}).then(function(r){
++      if(r.status===404)throw 0;return r.text()}).then(function(t){$('said').textContent=t})
++      .catch(function(e){$('said').textContent=e===0?'This code is no longer valid. Scan the new one on your TV.':"Can't reach the TV. Is the browser open on it?"});
++  }
++  function open(){var t=$('text').value.trim();if(t){send('open',t);$('text').select()}}
++  $('open').onclick=open;
++  $('text').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();open()}};
++  $('type').onclick=function(){send('type',$('text').value)};
++  $('enter').onclick=function(){send('enter','')};
++  $('hide').onchange=function(){$('text').type=this.checked?'password':'text'};
++  $('mark').href="javascript:location.href='"+location.origin+'/'+code+"/send?u='+encodeURIComponent(location.href)";
++})();
++</script></html>
+diff --git a/chrome/android/java/res/values/ids.xml b/chrome/android/java/res/values/ids.xml
+index 6dd086e..6a28fe6 100644
+--- a/chrome/android/java/res/values/ids.xml
++++ b/chrome/android/java/res/values/ids.xml
+@@ -297,6 +297,8 @@ found in the LICENSE file.
+     <item type="id" name="bare_immersive_check_id" />
+     <item type="id" name="bare_add_code_id" />
+     <item type="id" name="bare_passwords_menu_id" />
++    <item type="id" name="hefty_phone_id" />
++    <item type="id" name="hefty_voice_id" />
+     <item type="id" name="bare_tab_view_toggle_id" />
+     <item type="id" name="qr_code_menu_id" />
+     <item type="id" name="quick_delete_divider_line_id" />
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index 7121595..017a6e4 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -150,8 +150,21 @@ found in the LICENSE file.
+     <string name="hefty_news_1">The home button opens burnSYMBOL.com, and a new tab opens your bookmarks as tiles. Hold a tile to edit, move or remove it.</string>
+     <string name="hefty_news_2">Chrome themes color the browser: get one from the Chrome Web Store.</string>
+     <string name="hefty_news_3">The Chrome Web Store installs straight from its own page on tablets too.</string>
+-    <string name="hefty_news_4">A new icon: the PanGalactic Monkey with an H.</string>
++    <string name="hefty_news_4">On a TV, Phone and Send to TV in the menu lets you type on your phone and send links from it.</string>
+     <string name="hefty_news_5">Settings, under Media, has the Hefty Monkey page: YouTube sponsors, passwords with a PIN, colors and backup.</string>
++    <string name="hefty_phone_menu">Phone and Send to TV</string>
++    <string name="hefty_phone_title">Type from your phone</string>
++    <string name="hefty_phone_how">Point your phone\'s camera at this, or open %1$s and type %2$s.\n\nThen type or send links from your phone, on the same Wi-Fi.</string>
++    <string name="hefty_phone_done">Done</string>
++    <string name="hefty_phone_new_code">New code</string>
++    <string name="hefty_phone_off">Turn off</string>
++    <string name="hefty_phone_no_wifi">Connect this device to the same Wi-Fi as your phone and try again.</string>
++    <string name="hefty_phone_busy">Another app is in the way. Restart the device and try again.</string>
++    <string name="hefty_voice_menu">Voice search</string>
++    <string name="hefty_voice_failed">This device can\'t listen right now</string>
++    <string name="hefty_low_memory_title">Low-memory mode</string>
++    <string name="hefty_low_memory_summary">For small devices: fewer processes and simpler drawing. Takes effect after a restart</string>
++    <string name="hefty_low_memory_by_itself">Memory keeps running out, so Hefty starts in low-memory mode next time</string>
+     <string name="hefty_monkey_title">Hefty Monkey</string>
+     <string name="hefty_monkey_summary">YouTube ads and sponsors, passwords with a PIN, start page, colors and backup</string>
+     <string name="bare_tv_smooth_video_title">Smoother video</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 75aaeec..84863e5 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -126,7 +126,10 @@ import org.chromium.chrome.browser.bare.BareTvFocus;
+ import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHandler.MinimizeAppAndCloseTabType;
+ import org.chromium.chrome.browser.bookmarks.BookmarkManagerOpenerImpl;
+ import org.chromium.chrome.browser.bare.BareUpdateCheck;
++import org.chromium.chrome.browser.bare.HeftyMemory;
++import org.chromium.chrome.browser.bare.HeftyPhone;
+ import org.chromium.chrome.browser.bare.HeftyTheme;
++import org.chromium.chrome.browser.bare.HeftyVoice;
+ import org.chromium.chrome.browser.bare.BareStartupProgress;
+ import org.chromium.chrome.browser.bare.BareWelcomeOverlay;
+ import org.chromium.chrome.browser.bare.notices.BareNotices;
+@@ -644,6 +647,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             new OneshotSupplierImpl<>();
+     private final OneshotSupplierImpl<HubManager> mHubManagerSupplier = new OneshotSupplierImpl<>();
+     private final BareTvCursor mBareTvCursor = new BareTvCursor(this);
++    private final HeftyPhone mHeftyPhone = new HeftyPhone(this, this::getActivityTab);
++    private final HeftyMemory mHeftyMemory = new HeftyMemory(this, () -> mTabModelSelector);
+     private final OneshotSupplierImpl<ModuleRegistry> mModuleRegistrySupplier =
+             new OneshotSupplierImpl<>();
+     private final TransitiveTopInsetProvider mTransitiveTopInsetProvider =
+@@ -1931,6 +1936,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         // Looks for a newer release, at most once a day, and only while the browser is
+         // open. In manual mode this touches no network at all.
+         BareUpdateCheck.onBrowserForegrounded();
++        mHeftyPhone.start();
++        mHeftyMemory.start();
+         // While the super#onResumeWithNative call below also invokes #startUmaSession, we call
+         // it here (early) as well to setup the UMA activity state for any metrics emitted prior
+         // to call to super#onResumeWithNative below. It's safe to call #startUmaSession in both
+@@ -1996,6 +2003,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+ 
+     @Override
+     public void onPauseWithNative() {
++        mHeftyPhone.stop();
++        mHeftyMemory.stop();
+         mTabModelSelector.commitAllTabClosures();
+ 
+         if (!ChromeFeatureList.isEnabled(ChromeFeatureList.UMA_SESSION_CORRECTNESS_FIXES)
+@@ -4790,6 +4799,14 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+             @Nullable MotionEventInfo triggeringMotion) {
+         final Tab currentTab = getActivityTab();
+         boolean currentTabIsNtp = isTabNtp(currentTab);
++        if (id == R.id.hefty_phone_id) {
++            mHeftyPhone.show();
++            return true;
++        }
++        if (id == R.id.hefty_voice_id) {
++            HeftyVoice.start(assertNonNull(getWindowAndroid()), currentTab);
++            return true;
++        }
+         if (id == R.id.new_tab_menu_id) {
+             if (!mTabModelSelector.isTabStateInitialized()) {
+                 RecordUserAction.record("MobileMenuNewTab.BeforeTabRestore");
+@@ -6107,6 +6124,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         super.onTrimMemory(level);
+         if (ChromeApplicationImpl.isSevereMemorySignal(level)) {
+             NativePageAssassin.getInstance().freezeAllHiddenPages();
++            if (level < TRIM_MEMORY_UI_HIDDEN) mHeftyMemory.onShort();
+         }
+     }
+ 
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java
+index 5d9c748..66db553 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/app/appmenu/BareAppMenuCustomization.java
+@@ -88,6 +88,8 @@ public final class BareAppMenuCustomization {
+         "immersive",
+         "add_code",
+         "bare_passwords",
++        "hefty_phone",
++        "hefty_voice",
+         "developer_tools",
+         "help",
+         "lens",
+@@ -155,6 +157,8 @@ public final class BareAppMenuCustomization {
+         R.id.bare_immersive_id,
+         R.id.bare_add_code_id,
+         R.id.bare_passwords_menu_id,
++        R.id.hefty_phone_id,
++        R.id.hefty_voice_id,
+         R.id.dev_tools,
+         R.id.help_id,
+         R.id.lens_overlay_menu_id,
+@@ -670,6 +674,7 @@ public final class BareAppMenuCustomization {
+         if (id == R.id.downloads_menu_id) return 2;
+         if (id == R.id.bare_passwords_menu_id) return 2;
+         if (id == R.id.bare_notifications_id) return 2;
++        if (id == R.id.hefty_phone_id || id == R.id.hefty_voice_id) return 2;
+         if (id == R.id.quick_delete_menu_id) return 3;
+         if (id == R.id.new_tab_menu_id) return 10;
+         if (id == R.id.new_incognito_tab_menu_id) return 11;
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java
+index cfacace..f5f8340 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareFrostBackdrop.java
+@@ -49,7 +49,7 @@ public final class BareFrostBackdrop {
+     /** Whether the setting is on and the system can blur. */
+     private static boolean wanted(Activity activity) {
+         // Hefty: blurring the whole page costs a TV stick too much.
+-        if (DeviceInfo.isTV()) return false;
++        if (DeviceInfo.isTV() || HeftyMemory.isTight()) return false;
+         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return false;
+         if (!ChromeSharedPreferences.getInstance()
+                 .readBoolean(ChromePreferenceKeys.BARE_GLASS, true)) {
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMemory.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMemory.java
+new file mode 100644
+index 0000000..682ed72
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMemory.java
+@@ -0,0 +1,120 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.app.ActivityManager;
++import android.content.Context;
++import android.os.Handler;
++import android.os.Looper;
++import android.os.SystemClock;
++
++import org.chromium.base.CommandLine;
++import org.chromium.base.MemoryPressureLevel;
++import org.chromium.base.memory.MemoryPressureMonitor;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.chrome.browser.tabmodel.TabModel;
++import org.chromium.chrome.browser.tabmodel.TabModelSelector;
++import org.chromium.ui.widget.Toast;
++
++import java.util.function.Supplier;
++
++/**
++ * Low-memory mode, and what happens when the device runs out of memory without it: pages in the
++ * background are let go until they are opened again, the blur goes, and if that keeps happening,
++ * the next start is in low-memory mode.
++ */
++public final class HeftyMemory {
++    private static final int LOOK_EVERY_MS = 30_000;
++    private static final int REST_MS = 120_000;
++    private static final int TIMES_UNTIL_MODE = 3;
++
++    private static boolean sTight;
++
++    private final Activity mActivity;
++    private final Supplier<TabModelSelector> mTabs;
++    private final Handler mHandler = new Handler(Looper.getMainLooper());
++    private final Runnable mLook = this::look;
++    private long mLastMs;
++    private int mTimes;
++
++    public HeftyMemory(Activity activity, Supplier<TabModelSelector> tabs) {
++        mActivity = activity;
++        mTabs = tabs;
++    }
++
++    public static boolean isOn() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.HEFTY_LOW_MEMORY, false);
++    }
++
++    public static void setOn(boolean on) {
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.HEFTY_LOW_MEMORY, on);
++        // Someone who turns it off has decided, so it stays off.
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.HEFTY_LOW_MEMORY_DECIDED, true);
++    }
++
++    /** Whether looks that cost memory are left out. */
++    public static boolean isTight() {
++        return sTight || isOn();
++    }
++
++    /** Must run before the native side starts, which reads this only once. */
++    public static void appendSwitches() {
++        if (isOn()) CommandLine.getInstance().appendSwitch("enable-low-end-device-mode");
++    }
++
++    public void start() {
++        mHandler.removeCallbacks(mLook);
++        mHandler.postDelayed(mLook, LOOK_EVERY_MS);
++    }
++
++    public void stop() {
++        mHandler.removeCallbacks(mLook);
++    }
++
++    /** Newer versions of Android no longer say when memory is short, so this asks. */
++    private void look() {
++        ActivityManager manager =
++                (ActivityManager) mActivity.getSystemService(Context.ACTIVITY_SERVICE);
++        ActivityManager.MemoryInfo info = new ActivityManager.MemoryInfo();
++        manager.getMemoryInfo(info);
++        if (info.lowMemory) onShort();
++        start();
++    }
++
++    /** The device has run out of memory while the browser is in use. */
++    public void onShort() {
++        long now = SystemClock.elapsedRealtime();
++        if (mLastMs != 0 && now - mLastMs < REST_MS) return;
++        mLastMs = now;
++        sTight = true;
++        MemoryPressureMonitor.INSTANCE.notifyPressure(MemoryPressureLevel.CRITICAL);
++        TabModelSelector selector = mTabs.get();
++        if (selector != null) {
++            for (TabModel model : selector.getModels()) {
++                for (int i = 0; i < model.getCount(); i++) {
++                    Tab tab = model.getTabAt(i);
++                    if (tab == null || !tab.isHidden() || tab.isNativePage()) continue;
++                    // A page that plays music keeps playing.
++                    if (tab.getWebContents() == null || tab.getAlertState() != 0) continue;
++                    tab.discard();
++                }
++            }
++        }
++        boolean decided =
++                ChromeSharedPreferences.getInstance()
++                        .readBoolean(ChromePreferenceKeys.HEFTY_LOW_MEMORY_DECIDED, false);
++        if (++mTimes < TIMES_UNTIL_MODE || isOn() || decided) return;
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.HEFTY_LOW_MEMORY, true);
++        Toast.makeText(mActivity, R.string.hefty_low_memory_by_itself, Toast.LENGTH_LONG).show();
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
+new file mode 100644
+index 0000000..fa5b2a1
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
+@@ -0,0 +1,460 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.graphics.Bitmap;
++import android.graphics.Color;
++import android.os.Handler;
++import android.os.Looper;
++import android.view.KeyEvent;
++import android.view.View;
++import android.widget.EditText;
++import android.widget.ImageView;
++
++import androidx.appcompat.app.AlertDialog;
++
++import org.json.JSONObject;
++
++import org.chromium.base.Callback;
++import org.chromium.base.Log;
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
++import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
++import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.chrome.browser.tab.TabLaunchType;
++import org.chromium.chrome.browser.tabmodel.document.ChromeAsyncTabLauncher;
++
++import java.io.BufferedInputStream;
++import java.io.ByteArrayOutputStream;
++import java.io.IOException;
++import java.io.InputStream;
++import java.io.OutputStream;
++import java.net.Inet4Address;
++import java.net.InetAddress;
++import java.net.InetSocketAddress;
++import java.net.NetworkInterface;
++import java.net.ServerSocket;
++import java.net.Socket;
++import java.net.URLDecoder;
++import java.security.SecureRandom;
++import java.util.Collections;
++import java.util.Locale;
++import java.util.concurrent.ArrayBlockingQueue;
++import java.util.concurrent.CountDownLatch;
++import java.util.concurrent.ThreadPoolExecutor;
++import java.util.concurrent.TimeUnit;
++import java.util.function.Supplier;
++
++/**
++ * A very small web server for phones on the same Wi-Fi: type on the phone, or send a link to the
++ * TV. It only runs while the browser is on screen and someone has turned it on. Every address
++ * starts with a secret code that is shown on the TV, and nothing about the open page is sent back.
++ */
++public final class HeftyPhone {
++    private static final String TAG = "HeftyPhone";
++    private static final int PORT = 8765;
++    private static final int MOST_TEXT = 8000;
++    private static final int MOST_HEAD = 16000;
++    /** None that look alike. */
++    private static final String LETTERS = "abcdefghjkmnpqrstuvwxyz23456789";
++
++    /** Puts the text in the field that has the focus, also inside frames of the same site. */
++    private static final String TYPE =
++            "(function(text){var doc=document,el=doc.activeElement;"
++                    + "while(el&&(el.shadowRoot||el.tagName==='IFRAME')){var inner=el.shadowRoot;"
++                    + "if(!inner){try{inner=el.contentDocument}catch(e){}if(!inner)return 'frame';"
++                    + "doc=inner}if(!inner.activeElement)break;el=inner.activeElement}"
++                    + "if(!el||el.readOnly||el.disabled)return 'none';"
++                    + "if(el.isContentEditable){doc.getSelection().selectAllChildren(el);"
++                    + "doc.execCommand(text?'insertText':'delete',false,text);return 'ok'}"
++                    + "if(el.tagName!=='TEXTAREA'&&(el.tagName!=='INPUT'||"
++                    + "/^(button|submit|reset|checkbox|radio|file|image|range|color|hidden)$/"
++                    + ".test(el.type)))return 'none';"
++                    + "var kind=el.tagName==='TEXTAREA'?HTMLTextAreaElement:HTMLInputElement;"
++                    + "Object.getOwnPropertyDescriptor(kind.prototype,'value').set.call(el,text);"
++                    + "el.dispatchEvent(new InputEvent('input',{bubbles:true,composed:true,"
++                    + "inputType:'insertText',data:text}));"
++                    + "el.dispatchEvent(new Event('change',{bubbles:true}));return 'ok'})(";
++
++    private final Activity mActivity;
++    private final Supplier<Tab> mTab;
++    private final Handler mUi = new Handler(Looper.getMainLooper());
++    private ServerSocket mServer;
++    private Thread mListener;
++    private ThreadPoolExecutor mWorkers;
++    private String mPage;
++    private volatile String mCode;
++
++    public HeftyPhone(Activity activity, Supplier<Tab> tab) {
++        mActivity = activity;
++        mTab = tab;
++    }
++
++    private static boolean isOn() {
++        return ChromeSharedPreferences.getInstance()
++                .readBoolean(ChromePreferenceKeys.HEFTY_PHONE, false);
++    }
++
++    private static void setOn(boolean on) {
++        ChromeSharedPreferences.getInstance().writeBoolean(ChromePreferenceKeys.HEFTY_PHONE, on);
++    }
++
++    private static String code(boolean fresh) {
++        String code =
++                ChromeSharedPreferences.getInstance()
++                        .readString(ChromePreferenceKeys.HEFTY_PHONE_CODE, "");
++        if (code != null && code.length() == 8 && !fresh) return code;
++        SecureRandom random = new SecureRandom();
++        StringBuilder made = new StringBuilder();
++        for (int i = 0; i < 8; i++) made.append(LETTERS.charAt(random.nextInt(LETTERS.length())));
++        ChromeSharedPreferences.getInstance()
++                .writeString(ChromePreferenceKeys.HEFTY_PHONE_CODE, made.toString());
++        return made.toString();
++    }
++
++    // ---- when it runs ----
++
++    /** Starts listening, if that is turned on. */
++    public void start() {
++        if (mServer != null || !isOn()) return;
++        mCode = code(false);
++        if (mPage == null) mPage = readPage();
++        ServerSocket server;
++        try {
++            server = new ServerSocket();
++            server.setReuseAddress(true);
++            server.bind(new InetSocketAddress(PORT), 8);
++        } catch (IOException e) {
++            Log.w(TAG, "Can't listen", e);
++            return;
++        }
++        ThreadPoolExecutor workers =
++                new ThreadPoolExecutor(
++                        2,
++                        2,
++                        10,
++                        TimeUnit.SECONDS,
++                        new ArrayBlockingQueue<>(8),
++                        new ThreadPoolExecutor.DiscardPolicy());
++        mServer = server;
++        mWorkers = workers;
++        mListener =
++                new Thread(
++                        () -> {
++                            while (!server.isClosed()) {
++                                try {
++                                    Socket socket = server.accept();
++                                    if (workers.getQueue().remainingCapacity() == 0) socket.close();
++                                    else workers.execute(() -> serve(socket));
++                                } catch (IOException e) {
++                                    if (!server.isClosed()) Log.w(TAG, "accept", e);
++                                }
++                            }
++                        },
++                        "HeftyPhone");
++        mListener.start();
++    }
++
++    public void stop() {
++        try {
++            if (mServer != null) mServer.close();
++        } catch (IOException e) {
++            Log.w(TAG, "close", e);
++        }
++        if (mWorkers != null) mWorkers.shutdownNow();
++        mServer = null;
++        mListener = null;
++        mWorkers = null;
++    }
++
++    private String readPage() {
++        try (InputStream in = mActivity.getResources().openRawResource(R.raw.hefty_phone)) {
++            ByteArrayOutputStream out = new ByteArrayOutputStream();
++            byte[] part = new byte[8192];
++            for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
++            return out.toString("UTF-8");
++        } catch (IOException e) {
++            return "";
++        }
++    }
++
++    // ---- the screen ----
++
++    /** Turns it on, and shows how to connect a phone. */
++    public void show() {
++        setOn(true);
++        start();
++        String address = address();
++        AlertDialog.Builder dialog =
++                new AlertDialog.Builder(mActivity, R.style.ThemeOverlay_BrowserUI_AlertDialog)
++                        .setTitle(R.string.hefty_phone_title)
++                        .setPositiveButton(R.string.hefty_phone_done, null);
++        if (address == null || mServer == null) {
++            dialog.setMessage(
++                            address == null
++                                    ? R.string.hefty_phone_no_wifi
++                                    : R.string.hefty_phone_busy)
++                    .show();
++            return;
++        }
++        float density = mActivity.getResources().getDisplayMetrics().density;
++        ImageView picture = new ImageView(mActivity);
++        picture.setImageBitmap(picture(address + "/" + mCode, Math.round(150 * density)));
++        picture.setPadding(0, Math.round(12 * density), 0, 0);
++        picture.setContentDescription(mActivity.getString(R.string.hefty_phone_title));
++        dialog.setMessage(
++                        mActivity.getString(
++                                R.string.hefty_phone_how, address.substring(7), mCode))
++                .setView(picture)
++                .setNeutralButton(
++                        R.string.hefty_phone_new_code,
++                        (d, which) -> {
++                            mCode = code(true);
++                            show();
++                        })
++                .setNegativeButton(
++                        R.string.hefty_phone_off,
++                        (d, which) -> {
++                            setOn(false);
++                            stop();
++                        })
++                .show();
++    }
++
++    /** "http://192.168.1.20:8765", or null without a home network. */
++    private static String address() {
++        String found = null;
++        try {
++            for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
++                // A point-to-point one is a VPN.
++                if (!n.isUp() || n.isLoopback() || n.isPointToPoint()) continue;
++                for (InetAddress a : Collections.list(n.getInetAddresses())) {
++                    if (!(a instanceof Inet4Address) || !a.isSiteLocalAddress()) continue;
++                    if (found == null || n.getName().startsWith("wlan")) found = a.getHostAddress();
++                }
++            }
++        } catch (IOException | NullPointerException e) {
++            Log.w(TAG, "network", e);
++        }
++        return found == null ? null : "http://" + found + ":" + PORT;
++    }
++
++    private static Bitmap picture(String text, int size) {
++        boolean[][] code = HeftyQr.encode(text);
++        int all = code.length + 4;
++        int dot = Math.max(1, size / all);
++        int side = all * dot;
++        int[] dots = new int[side * side];
++        for (int i = 0; i < dots.length; i++) {
++            int row = i / side / dot - 2;
++            int column = i % side / dot - 2;
++            boolean inside =
++                    row >= 0 && column >= 0 && row < code.length && column < code.length;
++            dots[i] = inside && code[row][column] ? Color.BLACK : Color.WHITE;
++        }
++        return Bitmap.createBitmap(dots, side, side, Bitmap.Config.RGB_565);
++    }
++
++    // ---- what a phone can do ----
++
++    private void open(String text, Callback<String> answer) {
++        if (text.trim().isEmpty()) {
++            answer.onResult("Type something first");
++            return;
++        }
++        answer.onResult(go(mTab.get(), text) ? "Opened on your TV" : "The TV can't open that");
++    }
++
++    /** Opens an address, or searches for anything else, in a new tab. */
++    static boolean go(Tab tab, String text) {
++        String url = toUrl(tab, text.trim());
++        if (url == null) return false;
++        boolean incognito = tab != null && tab.isIncognitoBranded();
++        new ChromeAsyncTabLauncher(incognito).launchUrl(url, TabLaunchType.FROM_CHROME_UI);
++        return true;
++    }
++
++    private static String toUrl(Tab tab, String text) {
++        String lower = text.toLowerCase(Locale.ROOT);
++        if (lower.startsWith("http://") || lower.startsWith("https://")) return text;
++        if (text.matches("(localhost|[0-9]{1,3}(\\.[0-9]{1,3}){3})(:[0-9]+)?(/\\S*)?")) {
++            return "http://" + text;
++        }
++        if (text.matches("[^\\s/:@]+\\.[\\p{L}][^\\s/:@.]+\\.?(:[0-9]+)?([/?#]\\S*)?")) {
++            return "https://" + text;
++        }
++        if (tab == null) return null;
++        String search =
++                TemplateUrlServiceFactory.getForProfile(tab.getProfile())
++                        .getUrlForSearchQuery(text);
++        return search == null || search.isEmpty() ? null : search;
++    }
++
++    private void type(String text, Callback<String> answer) {
++        View focused = mActivity.getCurrentFocus();
++        if (focused instanceof EditText) {
++            ((EditText) focused).setText(text);
++            ((EditText) focused).setSelection(((EditText) focused).length());
++            answer.onResult("Typed");
++            return;
++        }
++        Tab tab = mTab.get();
++        if (tab == null || tab.getWebContents() == null) {
++            answer.onResult("Choose a text box on the TV first");
++            return;
++        }
++        BareScriptBridge.evaluate(
++                tab.getWebContents(),
++                TYPE + JSONObject.quote(text) + ")",
++                result ->
++                        answer.onResult(
++                                "\"ok\"".equals(result)
++                                        ? "Typed"
++                                        : "Choose a text box on the TV first"));
++    }
++
++    private void enter(Callback<String> answer) {
++        // Typing doesn't need the page to have the focus, but a key does.
++        Tab tab = mTab.get();
++        View page = tab == null ? null : tab.getContentView();
++        if (page != null && !(mActivity.getCurrentFocus() instanceof EditText)) page.requestFocus();
++        mActivity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER));
++        mActivity.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER));
++        answer.onResult("Done");
++    }
++
++    // ---- the server ----
++
++    private void serve(Socket accepted) {
++        try (Socket socket = accepted) {
++            socket.setSoTimeout(5000);
++            InputStream in = new BufferedInputStream(socket.getInputStream());
++            String[] head = readHead(in).split("\r?\n");
++            String[] first = head[0].split(" ");
++            if (first.length < 2) return;
++            int length = 0;
++            for (String line : head) {
++                if (line.regionMatches(true, 0, "Content-Length:", 0, 15)) {
++                    length = Integer.parseInt(line.substring(15).trim());
++                }
++            }
++            if (length < 0 || length > MOST_TEXT * 4) {
++                answer(socket, 413, "text/plain", "That's too long");
++                return;
++            }
++            byte[] body = new byte[length];
++            for (int at = 0, n; at < length; at += n) {
++                n = in.read(body, at, length - at);
++                if (n < 0) return;
++            }
++            respond(socket, first[0], first[1], new String(body, "UTF-8"));
++        } catch (IOException | RuntimeException e) {
++            Log.i(TAG, "request", e);
++        }
++    }
++
++    private static String readHead(InputStream in) throws IOException {
++        StringBuilder head = new StringBuilder();
++        for (int c; (c = in.read()) >= 0; ) {
++            head.append((char) c);
++            if (c == '\n'
++                    && (head.indexOf("\r\n\r\n", head.length() - 4) >= 0
++                            || head.indexOf("\n\n", head.length() - 2) >= 0)) {
++                break;
++            }
++            if (head.length() > MOST_HEAD) throw new IOException("too much");
++        }
++        return head.toString();
++    }
++
++    private void respond(Socket socket, String method, String target, String body)
++            throws IOException {
++        int question = target.indexOf('?');
++        String path = question < 0 ? target : target.substring(0, question);
++        String query = question < 0 ? "" : target.substring(question + 1);
++        // "", the code, what to do.
++        String[] parts = path.split("/");
++        boolean post = method.equals("POST");
++        boolean get = method.equals("GET");
++        if (get && parts.length < 2) {
++            // Asks for the code.
++            answer(socket, 200, "text/html", mPage);
++            return;
++        }
++        if (parts.length < 2 || !parts[1].equals(mCode)) {
++            if (parts.length > 1 && parts[1].length() == 8) {
++                try {
++                    // Makes guessing hopeless.
++                    Thread.sleep(1000);
++                } catch (InterruptedException e) {
++                    return;
++                }
++            }
++            answer(socket, 404, "text/html", mPage);
++            return;
++        }
++        String action = parts.length > 2 ? parts[2] : "";
++        if (get && action.isEmpty()) {
++            answer(socket, 200, "text/html", mPage);
++        } else if (get && action.equals("send") && query.startsWith("u=")) {
++            // From the bookmark on the phone, so the person sees this page.
++            String url = URLDecoder.decode(query.substring(2), "UTF-8");
++            String said = ask(a -> open(url, a)).replace("&", "&amp;").replace("<", "&lt;");
++            answer(socket, 200, "text/html", mPage.replace("<!--said-->", said));
++        } else if (post && action.equals("open")) {
++            answer(socket, 200, "text/plain", ask(a -> open(body, a)));
++        } else if (post && action.equals("type")) {
++            answer(socket, 200, "text/plain", ask(a -> type(body, a)));
++        } else if (post && action.equals("enter")) {
++            answer(socket, 200, "text/plain", ask(this::enter));
++        } else {
++            answer(socket, 404, "text/plain", "Not found");
++        }
++    }
++
++    private interface Job {
++        void run(Callback<String> answer);
++    }
++
++    private String ask(Job job) {
++        String[] said = {"The TV didn't answer"};
++        CountDownLatch done = new CountDownLatch(1);
++        mUi.post(
++                () ->
++                        job.run(
++                                text -> {
++                                    said[0] = text;
++                                    done.countDown();
++                                }));
++        try {
++            done.await(4, TimeUnit.SECONDS);
++        } catch (InterruptedException e) {
++            Thread.currentThread().interrupt();
++        }
++        return said[0];
++    }
++
++    private static void answer(Socket socket, int status, String type, String text)
++            throws IOException {
++        byte[] body = text.getBytes("UTF-8");
++        OutputStream out = socket.getOutputStream();
++        String head =
++                "HTTP/1.1 "
++                        + status
++                        + (status == 200 ? " OK" : " No")
++                        + "\r\nContent-Type: "
++                        + type
++                        + "; charset=utf-8\r\nContent-Length: "
++                        + body.length
++                        + "\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer"
++                        + "\r\nX-Frame-Options: DENY\r\nX-Content-Type-Options: nosniff"
++                        + "\r\nConnection: close\r\n\r\n";
++        out.write(head.getBytes("UTF-8"));
++        out.write(body);
++        out.flush();
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyQr.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyQr.java
+new file mode 100644
+index 0000000..1bd23e7
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyQr.java
+@@ -0,0 +1,154 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import java.nio.charset.StandardCharsets;
++
++/** Draws the square code that phones scan. Only what a short address needs: up to 106 bytes, sizes 1 to 5, level L. */
++final class HeftyQr {
++    private static final int[] DATA = {19, 34, 55, 80, 108}, CHECK = {7, 10, 15, 20, 26};
++
++    private final int size;
++    private final boolean[][] dark, fixed;
++
++    /** The dots, by row and column, without a border. */
++    static boolean[][] encode(String text) {
++        byte[] in = text.getBytes(StandardCharsets.UTF_8);
++        int v = 0;
++        while (v < DATA.length && DATA[v] < in.length + 2) v++;
++        if (v == DATA.length) throw new IllegalArgumentException("too long for this code");
++        byte[] words = new byte[DATA[v] + CHECK[v]];
++        // Four bits that say "bytes", eight for the length, the text, four of nothing, and then filling.
++        words[0] = (byte) (0x40 | in.length >> 4);
++        words[1] = (byte) (in.length << 4);
++        for (int i = 0; i < in.length; i++) {
++            words[i + 1] |= (byte) ((in[i] & 255) >> 4);
++            words[i + 2] = (byte) (in[i] << 4);
++        }
++        for (int i = in.length + 2, k = 0; i < DATA[v]; i++, k++) words[i] = (byte) (k % 2 == 0 ? 0xEC : 0x11);
++        check(words, DATA[v], CHECK[v]);
++
++        boolean[][] best = null;
++        int least = Integer.MAX_VALUE;
++        for (int mask = 0; mask < 8; mask++) {
++            HeftyQr q = new HeftyQr(v + 1);
++            q.write(words, mask);
++            int bad = q.unevenness();
++            if (bad < least) {
++                least = bad;
++                best = q.dark;
++            }
++        }
++        return best;
++    }
++
++    private HeftyQr(int version) {
++        size = 17 + 4 * version;
++        dark = new boolean[size][size];
++        fixed = new boolean[size][size];
++        for (int i = 0; i < size; i++) {
++            set(6, i, i % 2 == 0);
++            set(i, 6, i % 2 == 0);
++        }
++        square(3, 3, 4);
++        square(3, size - 4, 4);
++        square(size - 4, 3, 4);
++        if (version > 1) square(size - 7, size - 7, 2);
++    }
++
++    private void set(int row, int col, boolean on) {
++        dark[row][col] = on;
++        fixed[row][col] = true;
++    }
++
++    /** One of the rings within rings: three big ones in the corners, a small one near the fourth. */
++    private void square(int row, int col, int reach) {
++        for (int r = -reach; r <= reach; r++) {
++            for (int c = -reach; c <= reach; c++) {
++                if (row + r < 0 || row + r >= size || col + c < 0 || col + c >= size) continue;
++                int ring = Math.max(Math.abs(r), Math.abs(c));
++                set(row + r, col + c, reach == 4 ? ring != 2 && ring != 4 : ring != 1);
++            }
++        }
++    }
++
++    private void write(byte[] words, int mask) {
++        // Which level and mask this is, with its own check bits, written twice.
++        int format = 1 << 3 | mask, rest = format;
++        for (int i = 0; i < 10; i++) rest = rest << 1 ^ (rest >> 9) * 0x537;
++        int bits = (format << 10 | rest) ^ 0x5412;
++        for (int i = 0; i < 15; i++) {
++            boolean on = (bits >> i & 1) != 0;
++            set(i < 6 ? i : i < 8 ? i + 1 : size - 15 + i, 8, on);
++            set(8, i < 8 ? size - 1 - i : i < 9 ? 7 : 14 - i, on);
++        }
++        set(size - 8, 8, true);
++
++        int bit = 0;
++        for (int right = size - 1; right > 0; right -= 2) {
++            if (right == 6) right--;
++            boolean up = (right + 1 & 2) == 0;
++            for (int i = 0; i < size; i++) {
++                int r = up ? size - 1 - i : i;
++                for (int c = right; c > right - 2; c--) {
++                    if (fixed[r][c]) continue;
++                    boolean on = bit < words.length * 8 && (words[bit >> 3] >> 7 - (bit & 7) & 1) != 0;
++                    bit++;
++                    dark[r][c] = on ^ flips(mask, r, c);
++                }
++            }
++        }
++    }
++
++    private static boolean flips(int mask, int r, int c) {
++        int p = r * c;
++        switch (mask) {
++            case 0: return (r + c) % 2 == 0;
++            case 1: return r % 2 == 0;
++            case 2: return c % 3 == 0;
++            case 3: return (r + c) % 3 == 0;
++            case 4: return (r / 2 + c / 3) % 2 == 0;
++            case 5: return p % 2 + p % 3 == 0;
++            case 6: return (p % 2 + p % 3) % 2 == 0;
++            default: return ((r + c) % 2 + p % 3) % 2 == 0;
++        }
++    }
++
++    /** Long lines and blocks of one shade are harder to scan. */
++    private int unevenness() {
++        int sum = 0;
++        for (int a = 0; a < size; a++) {
++            int row = 0, col = 0;
++            for (int b = 1; b < size; b++) {
++                row = dark[a][b] == dark[a][b - 1] ? row + 1 : 0;
++                col = dark[b][a] == dark[b - 1][a] ? col + 1 : 0;
++                sum += (row == 4 ? 3 : row > 4 ? 1 : 0) + (col == 4 ? 3 : col > 4 ? 1 : 0);
++                if (a > 0 && row > 0 && dark[a][b] == dark[a - 1][b] && dark[a][b] == dark[a - 1][b - 1]) sum += 3;
++            }
++        }
++        return sum;
++    }
++
++    /** Puts the check bytes (Reed-Solomon) behind the data, so that a phone can read a smudged code. */
++    private static void check(byte[] words, int data, int count) {
++        int[] by = new int[count];
++        by[count - 1] = 1;
++        for (int i = 0, root = 1; i < count; i++, root = times(root, 2)) {
++            for (int j = 0; j < count; j++) by[j] = times(by[j], root) ^ (j + 1 < count ? by[j + 1] : 0);
++        }
++        int[] rest = new int[count];
++        for (int i = 0; i < data; i++) {
++            int f = words[i] & 255 ^ rest[0];
++            for (int j = 0; j < count; j++) rest[j] = (j + 1 < count ? rest[j + 1] : 0) ^ times(by[j], f);
++        }
++        for (int i = 0; i < count; i++) words[data + i] = (byte) rest[i];
++    }
++
++    private static int times(int a, int b) {
++        int z = 0;
++        for (int i = 7; i >= 0; i--) z = z << 1 ^ (z >> 7) * 0x11D ^ (b >> i & 1) * a;
++        return z;
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyVoice.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyVoice.java
+new file mode 100644
+index 0000000..3b2f128
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyVoice.java
+@@ -0,0 +1,45 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.content.Context;
++import android.content.Intent;
++import android.speech.RecognizerIntent;
++
++import org.chromium.chrome.R;
++import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.ui.base.WindowAndroid;
++
++import java.util.List;
++
++/** Searches for what someone says. The device's own speech screen does the listening. */
++public final class HeftyVoice {
++    private HeftyVoice() {}
++
++    private static Intent intent() {
++        return new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
++                .putExtra(
++                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
++                        RecognizerIntent.LANGUAGE_MODEL_WEB_SEARCH);
++    }
++
++    /** Not every device has a speech screen. Most Fire TVs keep theirs to Alexa. */
++    public static boolean isAvailable(Context context) {
++        return intent().resolveActivity(context.getPackageManager()) != null;
++    }
++
++    public static void start(WindowAndroid window, Tab tab) {
++        window.showCancelableIntent(
++                intent(),
++                (resultCode, data) -> {
++                    if (resultCode != Activity.RESULT_OK || data == null) return;
++                    List<String> said =
++                            data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
++                    if (said != null && !said.isEmpty()) HeftyPhone.go(tab, said.get(0));
++                },
++                R.string.hefty_voice_failed);
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
+index 0090ce9..6002638 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/init/ProcessInitializationHandler.java
+@@ -43,6 +43,7 @@ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.browser.bare.BareTabReturn;
+ import org.chromium.chrome.browser.bare.BareTvVideo;
++import org.chromium.chrome.browser.bare.HeftyMemory;
+ import org.chromium.chrome.browser.bare.BareScrollThumb;
+ import org.chromium.chrome.browser.AppHooks;
+ import org.chromium.chrome.browser.BrowserExitReasonTracker;
+@@ -312,6 +313,7 @@ public class ProcessInitializationHandler {
+             CommandLine.getInstance().appendSwitch("enable-spatial-navigation");
+             BareTvVideo.appendSwitches();
+         }
++        HeftyMemory.appendSwitches();
+         // Web push subscriptions go through the distributor app the user chose, or through
+         // Google Play services if there is none.
+         InstanceIDWithSubtype.setTokenBroker(new BarePushSubscriber());
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+index 239437e..58d404b 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/media/settings/MediaSettingsFragment.java
+@@ -18,6 +18,7 @@ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
+ import org.chromium.chrome.browser.bare.BareTvCursor;
+ import org.chromium.chrome.browser.bare.BareTvVideo;
++import org.chromium.chrome.browser.bare.HeftyMemory;
+ import org.chromium.chrome.browser.bare.player.BarePlayerSettings;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+@@ -98,6 +99,22 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+         getPreferenceScreen().addPreference(helper);
+     }
+ 
++    private void addLowMemorySwitch() {
++        ChromeSwitchPreference memory = new ChromeSwitchPreference(getContext(), null);
++        memory.setKey("hefty_low_memory");
++        memory.setPersistent(false);
++        memory.setOrder(-3);
++        memory.setTitle(R.string.hefty_low_memory_title);
++        memory.setSummary(R.string.hefty_low_memory_summary);
++        memory.setChecked(HeftyMemory.isOn());
++        memory.setOnPreferenceChangeListener(
++                (preference, newValue) -> {
++                    HeftyMemory.setOn((boolean) newValue);
++                    return true;
++                });
++        getPreferenceScreen().addPreference(memory);
++    }
++
+     private void addTvVideoSwitch() {
+         ChromeSwitchPreference smooth = new ChromeSwitchPreference(getContext(), null);
+         smooth.setKey("bare_tv_smooth_video");
+@@ -157,6 +174,7 @@ public class MediaSettingsFragment extends ChromeBaseSettingsFragment {
+                 });
+ 
+         addHelperRow();
++        addLowMemorySwitch();
+         if (DeviceInfo.isTV()) {
+             addTvCursorSwitch();
+             addTvVideoSwitch();
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+index 0deb459..a3683d2 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/tabbed_mode/TabbedAppMenuPropertiesDelegate.java
+@@ -35,6 +35,7 @@ import org.chromium.chrome.browser.app.appmenu.AppMenuItemUtils;
+ import org.chromium.chrome.browser.app.appmenu.AppMenuPropertiesDelegateImpl;
+ import org.chromium.chrome.browser.app.appmenu.BareAppMenuCustomization;
+ import org.chromium.chrome.browser.bare.BareImmersive;
++import org.chromium.chrome.browser.bare.HeftyVoice;
+ import org.chromium.chrome.browser.bare.canvas.BareCanvasBlockBridge;
+ import org.chromium.chrome.browser.bare.passwords.BareAddCodeCard;
+ import org.chromium.chrome.browser.bare.passwords.BarePasswordsMenuRow;
+@@ -462,6 +463,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+             modelList.add(buildBarePasswordsItem());
+         }
+         modelList.add(buildNotificationsItem());
++        addHeftyItems(modelList);
+         if (shouldShowBareCanvasItem(currentTab)) {
+             modelList.add(buildBareCanvasItem(currentTab));
+         }
+@@ -713,6 +715,7 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+             modelList.add(buildBarePasswordsItem());
+         }
+         modelList.add(buildNotificationsItem());
++        addHeftyItems(modelList);
+         if (shouldShowBareCanvasItem(currentTab)) {
+             modelList.add(buildBareCanvasItem(currentTab));
+         }
+@@ -1168,6 +1171,36 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
+                         isMenuIconAtStart()));
+     }
+ 
++    /** Hefty: typing from a phone on a TV, and searching by voice where the device can listen. */
++    private void addHeftyItems(ModelList modelList) {
++        if (HeftyVoice.isAvailable(mContext)) {
++            modelList.add(
++                    buildHeftyItem(
++                            R.id.hefty_voice_id,
++                            R.string.hefty_voice_menu,
++                            R.drawable.ic_mic_white_24dp));
++        }
++        if (DeviceInfo.isTV()) {
++            modelList.add(
++                    buildHeftyItem(
++                            R.id.hefty_phone_id,
++                            R.string.hefty_phone_menu,
++                            R.drawable.smartphone_black_24dp));
++        }
++    }
++
++    private ListItem buildHeftyItem(int id, int title, int icon) {
++        return new ListItem(
++                AppMenuHandler.AppMenuItemType.STANDARD,
++                AppMenuItemUtils.buildModelForStandardMenuItem(
++                        mContext,
++                        getAppMenuItemTheme(),
++                        id,
++                        title,
++                        shouldShowIconBeforeItem() ? icon : Resources.ID_NULL,
++                        isMenuIconAtStart()));
++    }
++
+     /** Bare: the messages that were not popped up. */
+     private ListItem buildNotificationsItem() {
+         return new ListItem(
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index de06dcd..434d9fb 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -581,6 +581,18 @@ public final class ChromePreferenceKeys {
+     /** The frame and toolbar colors of the installed Chrome theme, or nothing without one. */
+     public static final String HEFTY_THEME = "Hefty.Theme";
+ 
++    /** Whether phones on the same Wi-Fi can type and send links. Off unless turned on. */
++    public static final String HEFTY_PHONE = "Hefty.Phone";
++
++    /** The code such a phone has to know. */
++    public static final String HEFTY_PHONE_CODE = "Hefty.PhoneCode";
++
++    /** Whether the browser starts as on a small device. Off unless turned on, or memory ran out. */
++    public static final String HEFTY_LOW_MEMORY = "Hefty.LowMemory";
++
++    /** Whether someone has set that themselves. */
++    public static final String HEFTY_LOW_MEMORY_DECIDED = "Hefty.LowMemoryDecided";
++
+     /** Whether players on a TV are kept to 1080p, 30 frames a second and no AV1. On unless turned off. */
+     public static final String BARE_TV_SMOOTH_VIDEO = "Bare.Tv.SmoothVideo";
+ 
+@@ -1590,6 +1602,10 @@ public final class ChromePreferenceKeys {
+                 BARE_TV_CURSOR,
+                 BARE_TV_CURSOR_SPEED,
+                 HEFTY_THEME,
++                HEFTY_PHONE,
++                HEFTY_PHONE_CODE,
++                HEFTY_LOW_MEMORY,
++                HEFTY_LOW_MEMORY_DECIDED,
+                 BARE_TV_SMOOTH_VIDEO,
+                 BARE_TV_FIX_BLUE_VIDEO,
+                 BARE_GLASS,
