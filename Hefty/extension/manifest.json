@@ -7,7 +7,7 @@
   "icons": {
     "128": "icon.png"
   },
-  "permissions": ["storage", "unlimitedStorage", "scripting", "bookmarks", "tabs", "topSites", "userScripts"],
+  "permissions": ["storage", "unlimitedStorage", "scripting", "bookmarks", "tabs", "webNavigation", "userScripts"],
   "host_permissions": ["<all_urls>"],
   "background": {
     "service_worker": "sw.js"

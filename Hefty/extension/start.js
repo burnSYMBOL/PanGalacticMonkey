@@ -23,10 +23,15 @@ async function show(focus) {
   const pictures = await Pictures.of(Object.keys(marks));
   for (const u in pictures) { marks[u].style.backgroundImage = `url(${pictures[u]})`; marks[u].classList.add('pictured'); }
   $('tiles').replaceChildren(...tiles);
-  const most = at || !s.most ? [] : (await chrome.topSites.get()).filter(m => /^https?:/.test(m.url) && !marks[m.url]).slice(0, 10);
+  const most = at || !s.most ? [] : await visited(marks);
   $('mostname').hidden = !most.length;
   $('most').replaceChildren(...most.map(m => { const host = new URL(m.url).hostname.replace(/^www\./, ''); return site(m.title || host, host, m.url); }));
   if (focus) tiles[0].focus();
+}
+
+async function visited(marks) {
+  const { visits = {} } = await chrome.storage.local.get('visits'), known = new Set(Object.keys(marks).map(u => new URL(u).origin));
+  return Object.entries(visits).filter(([u]) => !known.has(u)).sort((a, b) => b[1].n - a[1].n || b[1].at - a[1].at).slice(0, 10).map(([url, v]) => ({ url, title: v.title }));
 }
 
 const site = (name, host, url, mark) => tile([...name][0].toUpperCase(), name, COLOURS[[...host].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0) % COLOURS.length], url, mark);

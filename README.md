@@ -50,7 +50,7 @@
 | **Powered by** | Android WebView | Firefox's GeckoView | Our own Chromium build |
 | **Add-ons** | Userscripts | **Firefox add-ons** | **Chrome extensions** |
 | **Ad blocker** | Built in | uBlock Origin add-on | uBlock Origin included |
-| **Only here** | Smallest, runs on almost anything | Sync between your devices, your phone as a touchpad, private DNS, your own remote buttons | Extensions from the Chrome Web Store |
+| **Only here** | Smallest, runs on almost anything | Firefox add-ons and themes, translation on the device | Extensions and themes from the Chrome Web Store |
 | **Size** | **0.12 MB (120 KB)** | About 90 MB | About 140 MB |
 | **Best for** | Any Fire TV with Fire OS | Add-on fans, 2 GB of memory | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
@@ -76,12 +76,12 @@
 | Extensions | ❌ | ✅ **Firefox add-ons**, five suggested ones | ✅ **Chrome extensions** |
 | Extension buttons in the toolbar | ❌ | ✅ Asks after each install | ✅ |
 | Extensions update by themselves | ❌ | ✅ Off at first | ✅ |
-| Userscripts | ✅ Built in | 🧩 With Tampermonkey | 🧩 With Tampermonkey |
+| Userscripts | ✅ Built in | 🧩 With Tampermonkey | ✅ Built in, or with Tampermonkey |
 | Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | ✅ Off at first |
 | **VIDEO** | | | |
 | Fix blue videos on Fire TV | ✅ Costs smoothness | ✅ Hardly any cost | ✅ Off at first |
 | Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ✅ On for TVs |
-| Match the TV's refresh rate to the video | ❌ | ✅ On TV, off at first | ❌ |
+| Match the TV's refresh rate to the video | ❌ | ✅ On TV, off at first | ✅ On TV, off at first |
 | Small window while you use other apps | ❌ | ✅ Off at first, where Android allows it | ✅ A button in the full-screen player |
 | Go on with a stopped YouTube video from another site | ✅ | ✅ | ✅ |
 | **READING AND TABS** | | | |
@@ -101,15 +101,15 @@
 | **PASSWORDS AND FORMS** | | | |
 | Saved passwords | ❌ | ✅ Encrypted, with a PIN, off at first | ✅ Encrypted, with a PIN, off at first |
 | Import passwords from other apps | ❌ | ✅ 11 apps and browsers | ✅ The same ones, where the device has a file app |
-| Fill in addresses | ❌ | ✅ With the PIN | ✅ Without a PIN, on at first |
+| Fill in addresses | ❌ | ✅ With the PIN | ✅ With the PIN |
 | **REMOTE AND TYPING** | | | |
 | Pointer and link-by-link control | ✅ | ✅ | ✅ On devices that report themselves as a TV |
 | Type from your phone, send pages to the TV | ✅ | ✅ | ✅ |
-| Your phone as a touchpad | ❌ | ✅ | ❌ |
+| Your phone as a touchpad | ❌ | ✅ | ✅ |
 | Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps |
 | Pointer speed | ✅ | ✅ | ✅ |
-| Pointer size and color | ❌ | ✅ | ❌ |
-| Give spare remote buttons a job | ❌ | ✅ | ❌ |
+| Pointer size and color | ❌ | ✅ | ✅ |
+| Give spare remote buttons a job | ❌ | ✅ | ✅ |
 | Keyboard shortcuts | ❌ | ✅ | ✅ |
 | Paste an address and go | ❌ | ✅ | ✅ |
 | **WHAT SITES MAY USE** | | | |
@@ -124,25 +124,25 @@
 | Share pages and links | ✅ | ✅ | ✅ |
 | **MAKE IT YOURS** | | | |
 | Light and dark | ✅ | ✅ | ✅ |
-| Dark web pages | ✅ Built in, one button | ✅ Built in, one button, or with Dark Reader | 🧩 With Dark Reader |
-| Highlight color | ✅ Any color | ✅ Any color | ✅ A set of colors |
+| Dark web pages | ✅ Built in, one button | ✅ Built in, one button, or with Dark Reader | ✅ Built in, one button, or with Dark Reader |
+| Highlight color | ✅ Any color | ✅ Any color | ✅ Any color |
 | Themes from a store | ❌ | ✅ Firefox themes | ✅ Chrome themes |
-| User agent switcher | ✅ 6 to pick from, or your own | ✅ 6 to pick from, or your own | ✔️ Desktop or phone site |
+| User agent switcher | ✅ 6 to pick from, or your own | ✅ 6 to pick from, or your own | ✅ A list to pick from |
 | Settings for single sites | ✅ | ✅ | ✅ |
-| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ As the new-tab page |
-| Your own background on the start page | ❌ | ✅ | ❌ |
-| Most visited sites on the start page | ❌ | ✅ Off at first | ❌ |
+| Start page with bookmark tiles and folders | ✅ With your own pictures | ✅ With your own pictures | ✅ As the new-tab page, with your own pictures |
+| Your own background on the start page | ❌ | ✅ | ✅ |
+| Most visited sites on the start page | ❌ | ✅ Off at first | ✅ Off at first |
 | Icons of the websites in lists | ❌ | ✅ | ✅ |
-| Choose and sort the toolbar buttons | ✅ | ✅ | ✔️ Partly |
+| Choose and sort the toolbar buttons | ✅ | ✅ | ✔️ Pick the buttons, the order stays |
 | Bigger menu text | ❌ | ✅ | ✔️ Follows the device |
-| Several pages at startup | ❌ | ✅ | ❌ |
+| Several pages at startup | ❌ | ✅ | ✅ |
 | A website on the home screen | ❌ | ✅ Where the device allows it | ✅ Where the device allows it |
 | Low-memory mode | ✅ Off at first | ✅ On at first | ✅ Off at first |
 | Drops extras by itself when memory runs out | ❌ | ✅ On at first | ✅ |
 | **YOUR DATA** | | | |
 | Import and export bookmarks | ✅ Files of every common browser | ✅ Files of every common browser | ✅ Files of every common browser |
 | Backup and restore | ✅ | ✅ Also reads Slim's, and the other way round | ✅ Also reads Slim's and Chunky's, and the other way round |
-| Sync bookmarks and tabs without an account | ❌ | ✅ Between devices with Chunky on the same Wi-Fi, off at first | ❌ |
+| Sync bookmarks and tabs without an account | ❌ | ✅ Between your devices on the same Wi-Fi, off at first | ✅ The same, and between Chunky and Hefty |
 | Clear browsing data | ✅ | ✅ | ✅ |
 | Update notices | ✅ Picks the right file | ✅ Picks the right file | ✅ |
 
@@ -205,7 +205,7 @@
 
 ## 🏋️ Hefty
 
-**The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. Chrome themes work, your phone can be the keyboard, and a low-memory mode helps small devices. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
+**The world's first TV browser with Chrome extensions\*\*.** Install them from the Chrome Web Store. uBlock Origin is included. Chrome themes work, userscripts install with one press, your phone can be the keyboard and the touchpad, and bookmarks stay the same on all your devices. A low-memory mode helps small ones. For Fire TV Stick 4K (2nd gen), 4K Max (2nd gen) and 4K Plus.
 
 **[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 

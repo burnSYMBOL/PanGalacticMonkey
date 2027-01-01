@@ -1,6 +1,0 @@
-- The start page and new tabs show your bookmarks, as in Slim and Chunky
-- Type on your phone and send links to the TV
-- Voice search, where the device offers it
-- Low-memory mode, and Hefty makes room by itself when memory runs out
-- Chrome themes work
-- The app is now called PanGalactic Monkey Hefty, with a new icon

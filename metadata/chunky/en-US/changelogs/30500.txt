@@ -1,2 +1,3 @@
 - Install Theme works in Mozilla's add-on store, which now opens with all extensions and themes
 - Choose which buttons are in the toolbar, and in which order
+- Sync works with Hefty too

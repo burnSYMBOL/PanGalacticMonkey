@@ -1,0 +1,8 @@
+- Your phone as keyboard and touchpad
+- Jobs for spare remote buttons, pointer size and color
+- Sync bookmarks and tabs without an account, with Chunky too
+- Userscripts, and dark websites with one button
+- Chrome themes, tiles with your own pictures, a background
+- Startup pages, addresses behind a PIN, a frame counter
+- Low-memory mode and voice search
+- Now called PanGalactic Monkey Hefty, with a new icon

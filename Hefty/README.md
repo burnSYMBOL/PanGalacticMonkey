@@ -32,7 +32,7 @@ Then, on the Mac: `./sign.sh Hefty-arm-unsigned.apk`. The signing key never leav
 
 ## Releasing
 
-Hefty comes out together with Slim and Chunky, in the same release (`V3.3.0`) and with the same version. If Hefty didn't change, `./sign.sh Hefty-arm-unsigned.apk 3.4.0` gives the last one the new number without a new build. Any signed Hefty works too, once its name ends in `-unsigned.apk`.
+Hefty comes out together with Slim and Chunky, in the same release (`V3.5.0`) and with the same version. If Hefty didn't change, `./sign.sh Hefty-arm-unsigned.apk 3.5.1` gives the last one the new number without a new build. Any signed Hefty works too, once its name ends in `-unsigned.apk`.
 
 Then run `tools/catalog.sh` from the top folder and push what it changes, so that the F-Droid catalog offers the new version too.
 
@@ -40,6 +40,8 @@ Then run `tools/catalog.sh` from the top folder and push what it changes, so tha
 
 - `patches/bare` Bare's changes, untouched. `patches/hefty` Hefty's own.
 - `ci/rename.py` changes the name in every text and keeps the translations attached.
+- `ci/since` names what changed since a saved build, so that a build which resumes from it only compiles that.
+- `extension` is Hefty Monkey, the built-in extension: start page, userscripts, passwords, colors and backup. `tools/pack_extension.sh` packs it.
 - `ci/check-patches.sh` proves in under a minute that everything still applies, without the 50 GB source.
 - `tools/make_icons.py` draws the icons. `tools/fix_pointer.py` put the pointer right in the finished 3.3.0 files; newer builds have `patches/hefty/0008` instead.
 

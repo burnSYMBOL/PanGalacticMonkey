@@ -11,6 +11,7 @@ async function change() {
   if (s.sponsors) want.push({ id: 'sponsors', js: ['sponsor.js'], matches: YOUTUBE, allFrames: true, runAt: 'document_start' });
   if (s.highlight) want.push({ id: 'highlight', js: ['highlight.js'], matches: ['<all_urls>'], allFrames: true, runAt: 'document_start' });
   if (s.frames) want.push({ id: 'frames', js: ['frames.js'], matches: ['<all_urls>'], allFrames: true, runAt: 'document_start', world: 'MAIN' });
+  if (s.most) want.push({ id: 'visits', js: ['visits.js'], matches: ['http://*/*', 'https://*/*'], runAt: 'document_idle' });
   if (s.passwords) want.push({ id: 'fill', js: ['fill.js'], matches: ['https://*/*', 'http://localhost/*'], runAt: 'document_idle' });
   const have = await chrome.scripting.getRegisteredContentScripts();
   if (have.length) await chrome.scripting.unregisterContentScripts();
@@ -20,7 +21,8 @@ async function change() {
 chrome.runtime.onInstalled.addListener(apply);
 chrome.runtime.onStartup.addListener(apply);
 chrome.storage.onChanged.addListener((now, area) => {
-  if (area === 'local' && ['youtube', 'sponsors', 'highlight', 'passwords', 'frames'].some(k => k in now)) apply();
+  if (area === 'local' && ['youtube', 'sponsors', 'highlight', 'passwords', 'frames', 'most'].some(k => k in now)) apply();
+  if (area === 'local' && now.most && !now.most.newValue) chrome.storage.local.remove('visits');
   if (area === 'local') scriptsChanged(now);
 });
 
@@ -40,9 +42,10 @@ chrome.runtime.onInstalled.addListener(() => inTurn(Scripts.apply));
 chrome.runtime.onStartup.addListener(() => inTurn(Scripts.apply));
 
 // A userscript that is opened gets a page that says what it does and offers to install it.
-chrome.tabs.onUpdated.addListener((id, now, t) => {
-  if (now.url && !t.incognito && /^https?:\/\/[^?#]+\.user\.js([?#].*)?$/i.test(now.url)) chrome.tabs.update(id, { url: 'install.html?' + encodeURIComponent(now.url) });
-});
+// The filter keeps this asleep for every other page.
+chrome.webNavigation.onBeforeNavigate.addListener(d => {
+  if (!d.frameId && !chrome.extension.inIncognitoContext) chrome.tabs.update(d.tabId, { url: 'install.html?' + encodeURIComponent(d.url) });
+}, { url: [{ pathSuffix: '.user.js', schemes: ['http', 'https'] }] });
 
 // ---- pages at startup ----
 

@@ -103,7 +103,7 @@ async function main() {
     flip('frames', 'Count frames', 'Shows on a video how many pictures a second really arrive'),
     head('Start page'),
     flip('start', 'Start page with bookmark tiles', 'Takes the place of a new tab'),
-    flip('most', 'Most visited websites', 'Shows them below your tiles'),
+    flip('most', 'Most visited websites', 'Below your tiles. Counted in this browser from now on; turning it off forgets them'),
     row('Picture behind the start page\u2026', '', await Pictures.background() ? 'ON' : 'OFF', to(background)),
     row('Open at startup\u2026', 'Several pages at once', s.startup.length ? String(s.startup.length) : '', to(startup)),
     row('Search engine of the start page', '', Object.keys(ENGINES).find(k => ENGINES[k] === s.search) || new URL(s.search).hostname, to(engines)),

@@ -176,7 +176,7 @@ def hefty():
         v(5, 18, 5, 7, '<div>' + '<div style="font-size:22px;font-weight:700">For newer sticks</div>' + stick('Fire TV Stick 4K', '2nd generation') + stick('Fire TV Stick 4K Max', '2nd generation') + stick('Fire TV Stick 4K Plus', '2025') + '</div>'),
         v(10, 1, 3, 7, f'<div style="display:flex;align-items:center;gap:22px">{REMOTE.replace("width=112 height=112", "width=104 height=104", 1)}<div style="text-align:left"><div style="font-size:21px">Remote ready</div>{sub("Jump between links, or hold<br>OK for a pointer")}</div></div>'),
         v(10, 8, 3, 5, ic('chip', '#7ef7a4', 56) + cap('2 GB of memory', '', 20) + sub('With a low-memory mode')),
-        v(10, 13, 3, 5, ic('phone', '#7ef7a4', 56, 2) + cap('Type from your phone', '', 20) + sub('And send links to the TV')),
+        v(10, 13, 3, 5, ic('phone', '#7ef7a4', 56, 2) + cap('Your phone joins in', '', 20) + sub('As keyboard and touchpad')),
         v(10, 18, 3, 7, f'<div style="display:flex;align-items:center;gap:20px">{face(104)}<div style="text-align:left"><div style="font-size:21px">Big sibling of<br>Slim and Chunky</div>{sub("Install it next to them")}</div></div>')]
 
 def draw(item):
