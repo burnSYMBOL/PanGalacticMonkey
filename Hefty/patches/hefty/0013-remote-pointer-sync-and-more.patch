@@ -1,12 +1,13 @@
 diff --git a/chrome/android/chrome_java_sources.gni b/chrome/android/chrome_java_sources.gni
-index 95a094f..35c5f49 100644
+index 95a094f..750055e 100644
 --- a/chrome/android/chrome_java_sources.gni
 +++ b/chrome/android/chrome_java_sources.gni
-@@ -354,9 +354,15 @@ chrome_java_sources = [
+@@ -354,9 +354,16 @@ chrome_java_sources = [
    "java/src/org/chromium/chrome/browser/bare/BareTabSwitcher.java",
    "java/src/org/chromium/chrome/browser/bare/BareToolbarActionCatalogue.java",
    "java/src/org/chromium/chrome/browser/bare/BareTvCursor.java",
 +  "java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java",
++  "java/src/org/chromium/chrome/browser/bare/HeftyHomeNetwork.java",
    "java/src/org/chromium/chrome/browser/bare/HeftyMemory.java",
 +  "java/src/org/chromium/chrome/browser/bare/HeftyMenu.java",
 +  "java/src/org/chromium/chrome/browser/bare/HeftyPanel.java",
@@ -154,7 +155,7 @@ index 017a6e4..5c6d12a 100644
      <string name="hefty_phone_title">Type from your phone</string>
      <string name="hefty_phone_how">Point your phone\'s camera at this, or open %1$s and type %2$s.\n\nThen type or send links from your phone, on the same Wi-Fi.</string>
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
-index 84863e5..32c61bc 100644
+index 84863e5..2676206 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
 @@ -127,7 +127,10 @@ import org.chromium.chrome.browser.back_press.MinimizeAppAndCloseTabBackPressHan
@@ -233,16 +234,15 @@ index 84863e5..32c61bc 100644
      private void showOverview() {
          if (mLayoutManager == null || TabSwitcherUtils.isGridTabSwitcherDisabled()) return;
  
-@@ -5935,6 +5957,8 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -5935,6 +5957,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
      @Override
      @SuppressWarnings("NullAway")
      public void onDestroyInternal() {
 +        mHeftySync.destroy();
-+        mHeftyRemote.destroy();
          BarePlayerController.detach(this);
  
          if (mPrefChangeRegistrar != null) {
-@@ -6131,6 +6155,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+@@ -6131,6 +6154,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
      @Override
      public boolean dispatchKeyEvent(KeyEvent event) {
          if (mBareTvCursor.dispatchKeyEvent(getActivityTab(), event)) return true;
@@ -625,6 +625,23 @@ index a7258a1..8c9727a 100644
              canvas.drawPath(mArrow, mPaint);
          }
      }
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java
+index 10a28ac..7d8f7b5 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareUpdateCheck.java
+@@ -166,7 +166,11 @@ public class BareUpdateCheck {
+ 
+     /** Whether the menu, the settings row and the update row should carry a dot. */
+     public static boolean hasBadge() {
+-        return prefs().readBoolean(ChromePreferenceKeys.BARE_UPDATE_BADGE, false);
++        if (!prefs().readBoolean(ChromePreferenceKeys.BARE_UPDATE_BADGE, false)) return false;
++        // Hefty: the dot for a release goes once that release is installed. The weekly reminder of
++        // manual mode is about no release in particular, so it stays.
++        String latest = getLatestTag();
++        return getMode() == UpdateMode.MANUAL || latest == null || isNewerThanCurrent(latest);
+     }
+ 
+     /**
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
 index 2d959d1..a153c84 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWhatsNewOverlay.java
@@ -782,6 +799,56 @@ index 0000000..500e99f
 +            if (add(title.isEmpty() ? url : title, url, o.optString("f").trim())) added++;
 +        }
 +        return added;
++    }
++}
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyHomeNetwork.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyHomeNetwork.java
+new file mode 100644
+index 0000000..595b753
+--- /dev/null
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyHomeNetwork.java
+@@ -0,0 +1,44 @@
++// Copyright 2027 burnSYMBOL.com
++// Use of this source code is governed by a BSD-style license that can be
++// found in the LICENSE file.
++
++package org.chromium.chrome.browser.bare;
++
++import android.app.Activity;
++import android.content.pm.PackageManager;
++import android.os.Build;
++
++import org.chromium.chrome.browser.ChromeTabbedActivity;
++import org.chromium.ui.base.WindowAndroid;
++
++/**
++ * From Android 17 on, an app has to ask before it may reach other devices in the home network, which
++ * sync and the phone as a keyboard do.
++ */
++final class HeftyHomeNetwork {
++    private static final String PERMISSION = "android.permission.ACCESS_LOCAL_NETWORK";
++
++    private HeftyHomeNetwork() {}
++
++    static boolean isAllowed(Activity activity) {
++        return Build.VERSION.SDK_INT < 37
++                || activity.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED;
++    }
++
++    /** Asks if that is needed, then goes on with either answer. */
++    static void ask(Activity activity, Runnable then) {
++        WindowAndroid window =
++                activity instanceof ChromeTabbedActivity browser
++                        ? browser.getWindowAndroid()
++                        : null;
++        if (isAllowed(activity) || window == null) {
++            then.run();
++            return;
++        }
++        window.requestPermissions(
++                new String[] {PERMISSION},
++                (permissions, results) -> {
++                    if (!activity.isFinishing()) then.run();
++                });
 +    }
 +}
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMenu.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyMenu.java
@@ -1203,7 +1270,7 @@ index 0000000..26a2dcd
 +    }
 +}
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
-index fa5b2a1..2db0f9b 100644
+index fa5b2a1..41b17c9 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
 @@ -16,13 +16,17 @@ import android.widget.ImageView;
@@ -1273,7 +1340,18 @@ index fa5b2a1..2db0f9b 100644
          return made.toString();
      }
  
-@@ -226,7 +240,7 @@ public final class HeftyPhone {
+@@ -186,6 +200,10 @@ public final class HeftyPhone {
+ 
+     /** Turns it on, and shows how to connect a phone. */
+     public void show() {
++        HeftyHomeNetwork.ask(mActivity, this::connect);
++    }
++
++    private void connect() {
+         setOn(true);
+         start();
+         String address = address();
+@@ -226,7 +244,7 @@ public final class HeftyPhone {
      }
  
      /** "http://192.168.1.20:8765", or null without a home network. */
@@ -1282,7 +1360,7 @@ index fa5b2a1..2db0f9b 100644
          String found = null;
          try {
              for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces())) {
-@@ -317,6 +331,46 @@ public final class HeftyPhone {
+@@ -317,6 +335,46 @@ public final class HeftyPhone {
                                          : "Choose a text box on the TV first"));
      }
  
@@ -1329,7 +1407,7 @@ index fa5b2a1..2db0f9b 100644
      private void enter(Callback<String> answer) {
          // Typing doesn't need the page to have the focus, but a key does.
          Tab tab = mTab.get();
-@@ -342,7 +396,8 @@ public final class HeftyPhone {
+@@ -342,7 +400,8 @@ public final class HeftyPhone {
                      length = Integer.parseInt(line.substring(15).trim());
                  }
              }
@@ -1339,7 +1417,7 @@ index fa5b2a1..2db0f9b 100644
                  answer(socket, 413, "text/plain", "That's too long");
                  return;
              }
-@@ -411,6 +466,13 @@ public final class HeftyPhone {
+@@ -411,6 +470,13 @@ public final class HeftyPhone {
              answer(socket, 200, "text/plain", ask(a -> type(body, a)));
          } else if (post && action.equals("enter")) {
              answer(socket, 200, "text/plain", ask(this::enter));
@@ -1355,7 +1433,7 @@ index fa5b2a1..2db0f9b 100644
          }
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyRemote.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyRemote.java
 new file mode 100644
-index 0000000..a9eb3bc
+index 0000000..22cba7e
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyRemote.java
 @@ -0,0 +1,434 @@
@@ -1365,11 +1443,14 @@ index 0000000..a9eb3bc
 +
 +package org.chromium.chrome.browser.bare;
 +
-+import android.app.Instrumentation;
 +import android.os.Handler;
 +import android.os.Looper;
++import android.os.SystemClock;
 +import android.view.KeyEvent;
++import android.view.View;
++import android.view.inputmethod.BaseInputConnection;
 +import android.view.inputmethod.InputMethodManager;
++import android.view.inspector.WindowInspector;
 +import android.widget.EditText;
 +
 +import org.json.JSONException;
@@ -1386,8 +1467,6 @@ index 0000000..a9eb3bc
 +import org.chromium.content_public.browser.WebContents;
 +
 +import java.util.Locale;
-+import java.util.concurrent.ExecutorService;
-+import java.util.concurrent.Executors;
 +
 +/**
 + * What the other buttons of a TV remote do: the media and channel buttons have a use by themselves,
@@ -1441,7 +1520,6 @@ index 0000000..a9eb3bc
 +    private final ChromeTabbedActivity mActivity;
 +    private final BareTvCursor mCursor;
 +    private final Handler mUi = new Handler(Looper.getMainLooper());
-+    private ExecutorService mPresser;
 +    private boolean mPaused;
 +    private float mPadY;
 +
@@ -1505,6 +1583,9 @@ index 0000000..a9eb3bc
 +            return true;
 +        }
 +        switch (key) {
++            case KeyEvent.KEYCODE_MENU:
++                if (press) run("menu");
++                return true;
 +            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
 +            case KeyEvent.KEYCODE_MEDIA_PLAY:
 +            case KeyEvent.KEYCODE_MEDIA_PAUSE:
@@ -1694,22 +1775,19 @@ index 0000000..a9eb3bc
 +        }
 +    }
 +
-+    /** Presses a key in whichever of the browser's windows is in front. */
-+    private void press(int key) {
-+        if (mPresser == null) mPresser = Executors.newSingleThreadExecutor();
-+        mPresser.execute(
-+                () -> {
-+                    try {
-+                        new Instrumentation().sendKeyDownUpSync(key);
-+                    } catch (SecurityException e) {
-+                        // Another app is in front.
-+                        Log.i(TAG, "press", e);
-+                    }
-+                });
-+    }
-+
-+    public void destroy() {
-+        if (mPresser != null) mPresser.shutdownNow();
++    /**
++     * Presses a key in whichever of the browser's windows is in front, the way an on-screen keyboard
++     * does: that also moves the focus, and needs no permission.
++     */
++    private static void press(int key) {
++        for (View window : WindowInspector.getGlobalWindowViews()) {
++            if (!window.hasWindowFocus()) continue;
++            BaseInputConnection line = new BaseInputConnection(window, /* fullEditor= */ false);
++            long now = SystemClock.uptimeMillis();
++            line.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, key, 0));
++            line.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, key, 0));
++            return;
++        }
 +    }
 +
 +    // ---- screens ----
@@ -1795,10 +1873,10 @@ index 0000000..a9eb3bc
 +}
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java
 new file mode 100644
-index 0000000..54e0a26
+index 0000000..cb7f563
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java
-@@ -0,0 +1,457 @@
+@@ -0,0 +1,466 @@
 +// Copyright 2027 burnSYMBOL.com
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -2207,8 +2285,17 @@ index 0000000..54e0a26
 +    }
 +
 +    private void now() {
++        HeftyHomeNetwork.ask(mActivity, this::look);
++    }
++
++    private void look() {
 +        if (mBusy) {
 +            say("Already looking");
++            return;
++        }
++        if (!HeftyHomeNetwork.isAllowed(mActivity)) {
++            say("Android doesn't let Hefty reach your other devices. Allow it in the app's"
++                    + " permissions");
 +            return;
 +        }
 +        say("Looking for your devices\u2026");

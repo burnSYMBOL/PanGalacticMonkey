@@ -133,7 +133,7 @@
 | Your own background on the start page | ❌ | ✅ | ✅ |
 | Most visited sites on the start page | ❌ | ✅ Off at first | ✅ Off at first |
 | Icons of the websites in lists | ❌ | ✅ | ✅ |
-| Choose and sort the toolbar buttons | ✅ | ✅ | ✔️ Pick the buttons, the order stays |
+| Choose and sort the toolbar buttons | ✅ | ✅ | ✅ |
 | Bigger menu text | ❌ | ✅ | ✔️ Follows the device |
 | Several pages at startup | ❌ | ✅ | ✅ |
 | A website on the home screen | ❌ | ✅ Where the device allows it | ✅ Where the device allows it |
