@@ -51,7 +51,11 @@ final class Phone {
     private ServerSocket server;
     private ThreadPoolExecutor workers;
 
-    Phone(String page, String code, Screen screen) {
+    /** Null where the phone can only type. */
+    private final Extras pad;
+
+    Phone(String page, String code, Screen screen, Extras pad) {
+        this.pad = pad;
         this.page = page;
         this.code = code;
         this.screen = screen;
@@ -201,7 +205,8 @@ final class Phone {
         else if (post && action.equals("bookmarks")) {
             java.util.List<Store.Link> found = BookmarkFile.read(BookmarkFile.text(sent));
             answer(s, 200, "text/plain", ask(a -> screen.bookmarks(found, a)));
-        } else answer(s, 404, "text/plain", "Not found");
+        } else if (pad != null && post && action.equals("pad")) answer(s, 200, "text/plain", ask(a -> pad.pad(body, a)));
+        else answer(s, 404, "text/plain", "Not found");
     }
 
     private interface Job { void run(Tab.Reply answer) throws IOException; }

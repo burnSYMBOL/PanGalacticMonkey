@@ -50,6 +50,7 @@ final class GeckoTab extends Tab {
         void openFile(GeckoTab t, String url);
         void installExtension(String url);
         void tabCreated(GeckoTab t);
+        void print(GeckoTab t, java.io.InputStream pdf);
     }
 
     private final Activity activity;
@@ -81,7 +82,7 @@ final class GeckoTab extends Tab {
     private int nextReply;
 
     GeckoTab(Activity a, Host host, Chunky chunky, GeckoRuntime runtime, PageView view,
-             GeckoSession.PromptDelegate prompts, boolean isPrivate) {
+             GeckoSession.PromptDelegate prompts, GeckoSession.PermissionDelegate permissions, boolean isPrivate) {
         super(host, isPrivate);
         activity = a;
         this.chunky = chunky;
@@ -90,6 +91,7 @@ final class GeckoTab extends Tab {
         session = new GeckoSession(new GeckoSessionSettings.Builder()
                 .usePrivateMode(isPrivate)
                 .suspendMediaWhenInactive(true)
+                .useTrackingProtection(Engine.blocksTrackers(a))
                 .build()) {
             @Override
             public void setActive(boolean on) {
@@ -101,9 +103,18 @@ final class GeckoTab extends Tab {
         session.setContentDelegate(new Content());
         session.setNavigationDelegate(new Navigation());
         session.setProgressDelegate(new Progress());
-        session.setPermissionDelegate(new Permissions());
+        session.setPermissionDelegate(permissions);
         session.setPromptDelegate(prompts);
         session.setMediaSessionDelegate(new Media());
+        session.setPrintDelegate(new GeckoSession.PrintDelegate() {
+            @Override public void onPrint(GeckoSession s) { s.saveAsPdf().accept(pdf -> { if (pdf != null) chunky.print(GeckoTab.this, pdf); }); }
+            @Override public void onPrint(java.io.InputStream pdf) { chunky.print(GeckoTab.this, pdf); }
+            @Override
+            public GeckoResult<Boolean> onPrintWithStatus(java.io.InputStream pdf) {
+                chunky.print(GeckoTab.this, pdf);
+                return GeckoResult.fromValue(true);
+            }
+        });
         session.setTranslationsSessionDelegate(new TranslationsController.SessionTranslation.Delegate() {
             @Override
             public void onTranslationStateChange(GeckoSession s, TranslationsController.SessionTranslation.TranslationState now) {
@@ -178,6 +189,8 @@ final class GeckoTab extends Tab {
     }
 
     boolean isPopup() { return isPopup; }
+
+    void blockTrackers(boolean on) { session.getSettings().setUseTrackingProtection(on); }
 
     boolean canPicture() { return visible && !isPopup && !fullscreen && session.isOpen() && view.getSession() == session && view.isShown(); }
 
@@ -633,6 +646,7 @@ final class GeckoTab extends Tab {
             Target t = new Target();
             t.link = e.linkUri;
             t.media = e.srcUri;
+            t.picture = e.type == ContextElement.TYPE_IMAGE;
             t.text = e.linkText != null ? e.linkText.trim() : e.altText;
             host.onLongPress(GeckoTab.this, t);
         }
@@ -697,43 +711,5 @@ final class GeckoTab extends Tab {
             position = p.position;
             positionAt = SystemClock.elapsedRealtime();
         }
-    }
-
-    private final class Permissions implements GeckoSession.PermissionDelegate {
-        @Override
-        public GeckoResult<Integer> onContentPermissionRequest(GeckoSession s, ContentPermission p) {
-            switch (p.permission) {
-                case PERMISSION_AUTOPLAY_AUDIBLE:
-                case PERMISSION_AUTOPLAY_INAUDIBLE:
-                case PERMISSION_MEDIA_KEY_SYSTEM_ACCESS:
-                case PERMISSION_PERSISTENT_STORAGE:
-                    return GeckoResult.fromValue(ContentPermission.VALUE_ALLOW);
-                case PERMISSION_STORAGE_ACCESS:
-                    return ask(Urls.host(p.thirdPartyOrigin) + " wants to use its cookies on " + Urls.host(p.uri));
-                case PERMISSION_LOCAL_DEVICE_ACCESS:
-                case PERMISSION_LOCAL_NETWORK_ACCESS:
-                    return ask(Urls.host(p.uri) + " wants to reach devices on your home network");
-                default: // location, notifications, headsets: nothing a TV browser can offer
-                    return GeckoResult.fromValue(ContentPermission.VALUE_DENY);
-            }
-        }
-
-        private GeckoResult<Integer> ask(String question) {
-            GeckoResult<Integer> r = new GeckoResult<>();
-            Panel p = new Panel(activity, "Allow this?").message(question).rows(rows -> {
-                rows.add(new Panel.Row("Allow", () -> r.complete(ContentPermission.VALUE_ALLOW)));
-                rows.add(new Panel.Row("Don't allow", () -> r.complete(ContentPermission.VALUE_DENY)));
-            });
-            p.setOnCancelListener(d -> r.complete(ContentPermission.VALUE_DENY));
-            p.show();
-            return r;
-        }
-
-        @Override
-        public void onAndroidPermissionsRequest(GeckoSession s, String[] names, Callback c) { c.reject(); }
-
-        @Override
-        public void onMediaPermissionRequest(GeckoSession s, String uri, MediaSource[] video, MediaSource[] audio,
-                                             MediaCallback c) { c.reject(); }
     }
 }

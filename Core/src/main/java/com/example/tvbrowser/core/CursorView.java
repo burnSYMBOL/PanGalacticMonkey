@@ -13,7 +13,7 @@ final class CursorView extends View {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
-    final int size;
+    private int size;
 
     CursorView(Context c) {
         super(c);
@@ -24,6 +24,17 @@ final class CursorView extends View {
         ring.setStrokeWidth(Ui.dp(c, 1.5f));
         dot.setColor(Ui.BLACK);
         setFocusable(false);
+    }
+
+    /** @param color 0 for the usual white */
+    void look(int percent, int color) {
+        float x = getTranslationX() + size / 2f, y = getTranslationY() + size / 2f;
+        size = Ui.dp(getContext(), 28 * percent / 100f);
+        fill.setColor(color == 0 ? 0xA0FFFFFF : color & 0xFFFFFF | 0xD0000000);
+        ring.setStrokeWidth(Ui.dp(getContext(), 1.5f * percent / 100f));
+        requestLayout();
+        invalidate();
+        moveTo(x, y);
     }
 
     void moveTo(float x, float y) {

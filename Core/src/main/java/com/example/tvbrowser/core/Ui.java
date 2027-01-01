@@ -58,6 +58,9 @@ public final class Ui {
         accentText = Theme.readable(highlight, light ? panel : row, 4.5);
     }
 
+    /** How large the words in menus are, or 0 for the usual size. Only Chunky changes this. */
+    static int menuPercent;
+
     private static Toast lastToast;
 
     private Ui() {}

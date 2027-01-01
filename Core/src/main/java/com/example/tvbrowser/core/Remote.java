@@ -136,6 +136,19 @@ final class Remote implements Choreographer.FrameCallback {
         if (dx != 0 || dy != 0) screen.scrollPage(x, y, dx, dy);
     }
 
+    /** Moved from a phone. At the edge of the screen it scrolls, as with the remote. */
+    void nudge(float dx, float dy) {
+        wake();
+        float nx = Math.max(0, Math.min(width, x + dx)), ny = Math.max(0, Math.min(height, y + dy));
+        float restX = x + dx - nx, restY = y + dy - ny;
+        x = nx;
+        y = ny;
+        cursor.moveTo(x, y);
+        screen.cursorMoved(x, y);
+        if (y <= 0 && restY < 0) screen.pushedTop();
+        if (restX != 0 || restY != 0) screen.scrollPage(x, y, restX, restY);
+    }
+
     /** Shows the cursor and restarts the countdown to hiding it. */
     void wake() {
         if (Kind.TOUCH || !store.cursorMode) return;

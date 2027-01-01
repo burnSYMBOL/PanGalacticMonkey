@@ -54,6 +54,8 @@ final class Engine {
         configure(c, settings);
         Store store = Store.get(c);
         EngineColors.want(c, wants(store, COLORS));
+        settings.contentBlocking(blocking(blocksTrackers(c)));
+        if (!dns(c).isEmpty()) settings.trustedRecursiveResolverMode(GeckoRuntimeSettings.TRR_MODE_FIRST).trustedRecursiveResolverUri(dns(c));
         runtime = GeckoRuntime.create(c.getApplicationContext(), settings
                 // A remote never double-taps, so every click can act at once.
                 .doubleTapZoomingEnabled(com.example.tvbrowser.core.Kind.TOUCH)
@@ -122,6 +124,35 @@ final class Engine {
     static void darken(boolean on, Runnable done) {
         runtime.getSettings().setPreferredColorScheme(scheme(on));
         turnHelper(DARK, on, done);
+    }
+
+    // ---- privacy, off until someone wants it ----
+
+    private static android.content.SharedPreferences prefs(Context c) { return c.getSharedPreferences("chunky", 0); }
+
+    /** Cookies are kept apart by site in any case. This also stops the trackers themselves. */
+    static boolean blocksTrackers(Context c) { return prefs(c).getBoolean("block_trackers", false); }
+
+    private static ContentBlocking.Settings blocking(boolean trackers) { return tune(new ContentBlocking.Settings.Builder().build(), trackers); }
+
+    private static ContentBlocking.Settings tune(ContentBlocking.Settings b, boolean trackers) {
+        return b.setAntiTracking(trackers ? ContentBlocking.AntiTracking.DEFAULT | ContentBlocking.AntiTracking.STP : ContentBlocking.AntiTracking.NONE)
+                .setEnhancedTrackingProtectionLevel(trackers ? ContentBlocking.EtpLevel.DEFAULT : ContentBlocking.EtpLevel.NONE)
+                .setCookiePurging(trackers);
+    }
+
+    static void blockTrackers(Context c, boolean on) {
+        prefs(c).edit().putBoolean("block_trackers", on).apply();
+        tune(runtime.getSettings().getContentBlocking(), on);
+    }
+
+    /** The address of the encrypted name service, or empty. */
+    static String dns(Context c) { return prefs(c).getString("dns", ""); }
+
+    static void setDns(Context c, String at) {
+        prefs(c).edit().putString("dns", at).apply();
+        if (!at.isEmpty()) runtime.getSettings().setTrustedRecursiveResolverUri(at);
+        runtime.getSettings().setTrustedRecursiveResolverMode(at.isEmpty() ? GeckoRuntimeSettings.TRR_MODE_OFF : GeckoRuntimeSettings.TRR_MODE_FIRST);
     }
 
     static GeckoResult<Void> translate(boolean on) {

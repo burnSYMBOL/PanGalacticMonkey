@@ -50,16 +50,19 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected Tab tab;
     protected boolean privateMode;
 
-    private FrameLayout root, stage;
+    FrameLayout root, stage;
     private TopBar bar;
     private StartPage start;
-    private Pictures pictures;
+    Pictures pictures;
+    /** Null in Slim, which has no room for any of it. */
+    Extras extras;
     private View progress;
-    private CursorView cursor;
-    private Remote remote;
-    private final Handler handler = new Handler(Looper.getMainLooper());
+    CursorView cursor;
+    Remote remote;
+    final Handler handler = new Handler(Looper.getMainLooper());
     private int barHeight;
-    private boolean barVisible = true, fullscreen, keyboardUp;
+    private boolean barVisible = true, keyboardUp;
+    boolean fullscreen;
     private long lastExitPress, moveSentAt;
     private boolean movePending;
     private int roomyTabs;
@@ -67,6 +70,18 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     // ---- what each edition provides ----
 
+    /** Whether this edition has room for {@link Extras}. In Slim nothing overrides this, so the compiler drops all of it. */
+    protected boolean full() { return false; }
+    protected final Extras extras() { return extras; }
+    /** Saves the page as a PDF, or prints it. */
+    protected void savePage() { }
+    /** Permissions of one site, and a page that only this edition can offer. */
+    protected void addSiteRows(List<Panel.Row> rows, String site) { }
+    protected void addPageRows(List<Panel.Row> rows) { }
+    /** The icon of a site this device knows, or null. Not for the main thread. */
+    protected android.graphics.Bitmap storedIcon(String url) { return pictures.stored(url); }
+    /** Puts a picture itself on the clipboard. */
+    protected void copyPicture(String address) { }
     protected abstract Tab createTab(boolean isPrivate);
     protected abstract String editionIcon();
     protected abstract String editionLabel();
@@ -136,10 +151,13 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(m);
         roomyTabs = m.totalMem < 1_600_000_000L ? 2 : 4;
         pictures = new Pictures(this);
+        if (full()) extras = new Extras(this);
         Ui.theme(store.light, store.accent);
         buildScreen();
+        if (full()) extras.showPointer();
         reopenTabs(state != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0);
         handler.postDelayed(this::lookForUpdate, 8000);
+        if (full()) extras.tourIfNew();
     }
 
     /** Phones close apps they need the memory of, so there the tabs come back. On a TV they do if someone wants it. */
@@ -150,6 +168,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             Tab t = createTab(false);
             t.applySettings(store);
             t.title = l.title.equals(l.url) ? "" : l.title;
+            if (full()) t.group = l.folder;
             String url = here ? l.url.substring(1) : l.url;
             if (Urls.START.equals(url)) t.atStart = true;
             else t.loadLater(url);
@@ -160,14 +179,16 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         // Coming back from the list of recent apps, Android repeats the link that once started the app.
         if (!oldIntent && openIntent(getIntent())) return;
         if (last != null) switchTo(last);
-        else openTab(store.home, null, true);
+        else if (!full() || !extras.openStartPages()) openTab(store.home, null, true);
     }
 
     private void rememberTabs() {
         List<Store.Link> open = new ArrayList<>();
         for (Tab t : tabs) {
             if (t.isPrivate || !t.atStart && !t.url.startsWith("http")) continue;
-            open.add(new Store.Link(t.title, (t == tab ? "*" : "") + (t.atStart ? Urls.START : t.url)));
+            Store.Link l = new Store.Link(t.title, (t == tab ? "*" : "") + (t.atStart ? Urls.START : t.url));
+            if (full()) l.folder = t.group;
+            open.add(l);
         }
         store.openTabs(open);
     }
@@ -180,7 +201,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         root = new FrameLayout(this);
         stage = new FrameLayout(this);
         root.addView(stage);
-        start = new StartPage(this, store, pictures, new StartActions());
+        start = new StartPage(this, store, pictures, extras, new StartActions());
         start.setVisibility(View.GONE);
         stage.addView(start, new FrameLayout.LayoutParams(-1, -1));
         bar = new TopBar(this, this, editionIcon(), editionLabel(), darkens());
@@ -354,6 +375,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (current != null && current != this) current.stopPhone();
         current = this;
         startPhone();
+        if (full()) extras.devices.start();
         if (tab != null) {
             tab.setPaused(false);
             if (tab.atStart) tab.hide();
@@ -367,6 +389,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (store.keepTabs()) rememberTabs();
         store.keepHistory();
         stopPhone();
+        if (full()) extras.devices.stop();
         remote.stop();
         if (tab != null) tab.setPaused(true);
     }
@@ -387,6 +410,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             freeTabs(1);
             pictures.forget();
             if (tab != null && !tab.atStart) start.empty();
+            if (full()) extras.freePicture();
         }
     }
 
@@ -412,6 +436,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected Tab openTab(String url, Tab opener, boolean show) {
         Tab t = createTab(opener != null ? opener.isPrivate : privateMode);
         t.opener = opener;
+        if (full() && opener != null) t.group = opener.group;
         t.applySettings(store);
         tabs.add(opener != null && tabs.contains(opener) ? tabs.indexOf(opener) + 1 : tabs.size(), t);
         if (Urls.START.equals(url)) {
@@ -452,7 +477,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private final List<Tab> order = new ArrayList<>();
     /** For opening again, the last one first. Never on disk. */
-    private final List<Store.Link> closed = new ArrayList<>();
+    final List<Store.Link> closed = new ArrayList<>();
 
     private void freeTabs(int keep) {
         int live = 0;
@@ -467,7 +492,11 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (i < 0) return;
         tabs.remove(i);
         order.remove(t);
-        if (!t.isPrivate && t.url.startsWith("http")) closed.add(new Store.Link(t.title, t.url));
+        if (!t.isPrivate && t.url.startsWith("http")) {
+            Store.Link l = new Store.Link(t.title, t.url);
+            if (full()) l.folder = t.group;
+            closed.add(l);
+        }
         if (closed.size() > 10) closed.remove(0);
         for (Tab other : tabs) if (other.opener == t) other.opener = null;
         if (t == tab) {
@@ -547,9 +576,15 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     }
 
     /** It is built anew whenever it comes to the front, so out of sight it can stay as it is. */
-    private void refreshStart() { if (tab != null && tab.atStart) start.refresh(); }
+    void refreshStart() { if (tab != null && tab.atStart) start.refresh(); }
 
-    private void bookmarksChanged() {
+    void bookmarksChanged() {
+        if (full()) extras.devices.changed();
+        bookmarksArrived();
+    }
+
+    /** From another device, or after they were changed here. */
+    void bookmarksArrived() {
         store.saveBookmarks();
         if (tab == null) return;
         refreshStart();
@@ -592,6 +627,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             store.visited(t.title, t.url);
             handler.removeCallbacks(keepHistory);
             handler.postDelayed(keepHistory, 5000);
+            if (full()) handler.postDelayed(() -> pictures.keepIcon(t.url), 3000);
         }
         float zoom = store.look(t.url).zoom;
         if (zoom != 1f) t.page("zoom(" + zoom + ")", r -> { });
@@ -670,12 +706,17 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                     openTab(target.link, t, false);
                     Ui.toast(this, "Opened in a new tab");
                 }));
+                if (full()) rows.add(new Panel.Row("Open in a private tab", () -> openPrivate(target.link)));
                 rows.add(new Panel.Row("Copy link", () -> copy(target.link)));
                 if (Kind.TOUCH) rows.add(new Panel.Row("Share link\u2026", () -> share(target.text, target.link)));
             }
             if (target.media != null) {
                 rows.add(new Panel.Row("Save image or video", () -> save(target.media))
                         .subtitle(target.media.startsWith("data:") ? null : target.media));
+                if (full() && target.picture) {
+                    rows.add(new Panel.Row("Copy picture", () -> copyPicture(target.media)));
+                    rows.add(new Panel.Row("Use behind the start page", () -> extras.useBackground(null, target.media)));
+                }
                 if (!store.bookmarks.isEmpty()) {
                     rows.add(new Panel.Row("Use as a tile's picture\u2026", () -> pictureForTile(target.media)));
                 }
@@ -687,6 +728,20 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("Close", null));
         }).show();
     }
+
+    /** Private only for this tab: new ones stay as they were. */
+    private void openPrivate(String url) {
+        Tab t = createTab(true);
+        t.applySettings(store);
+        t.opener = tab;
+        tabs.add(tabs.indexOf(tab) + 1, t);
+        t.url = url;
+        t.load(url);
+        switchTo(t);
+    }
+
+    /** Keys belong to a text box right now. */
+    boolean isTyping() { return keyboardUp || !bar.hasFocus() && ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).isAcceptingText(); }
 
     private void copy(String text) {
         ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
@@ -707,6 +762,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (full() && extras.key(e)) return true;
         int key = e.getKeyCode();
         boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
         if (Kind.TOUCH && key != KeyEvent.KEYCODE_BACK && key != KeyEvent.KEYCODE_MENU && key != KeyEvent.KEYCODE_SEARCH) {
@@ -849,6 +905,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (store.cursorMode) {
             remote.wake();
             pressedButton = barVisible ? bar.childAt(remote.x, remote.y) : null;
+            if (full() && pressedButton == null) pressedButton = extras.pillAt(remote.x, remote.y);
             if (pressedButton == null && !(barVisible && remote.y < barHeight)) {
                 startTouch(remote.x, remote.y - stage.getTranslationY());
             }
@@ -1038,6 +1095,10 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         }
         Store.Link b = store.bookmark(tab.url);
         if (b != null) {
+            if (full()) {
+                extras.removeBookmark(b);
+                return;
+            }
             forget(b);
             Ui.toast(this, "Bookmark removed");
         } else {
@@ -1083,6 +1144,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         p.rows(rows -> {
             rows.add(new Panel.Row("Go", p::submitText).stay());
             if (!Kind.TOUCH && (p.text().isEmpty() || p.text().equals(here))) rows.add(new Panel.Row("\uD83D\uDCF1 Type from your phone\u2026", this::phone));
+            if (full() && canPaste()) rows.add(new Panel.Row("Paste and go", this::paste));
             if (canListen) rows.add(new Panel.Row("\uD83C\uDFA4 Say it\u2026", this::speak));
             String typed = p.text().toLowerCase(Locale.ROOT);
             boolean all = typed.isEmpty() || typed.equals(here.toLowerCase(Locale.ROOT));
@@ -1092,6 +1154,19 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         });
         p.onTyping(t -> p.refresh());
         p.show();
+    }
+
+    /** What is on the clipboard is only read once someone asks for it: Android tells people about every look. */
+    private boolean canPaste() {
+        ClipboardManager c = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        return c.hasPrimaryClip() && c.getPrimaryClipDescription() != null && c.getPrimaryClipDescription().hasMimeType("text/*");
+    }
+
+    private void paste() {
+        ClipData c = ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE)).getPrimaryClip();
+        CharSequence text = c == null || c.getItemCount() == 0 ? null : c.getItemAt(0).coerceToText(this);
+        String url = text == null ? null : Urls.fromInput(text.toString().trim(), store.search);
+        if (url != null) load(url);
     }
 
     /** Only offered where some app listens, which the TV's own microphone button may keep to itself. */
@@ -1104,7 +1179,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     // ---- find on the page ----
 
-    private void find() {
+    void find() {
         new Panel(this, "Find on this page").input("Words to find", "", false, this::find).show();
     }
 
@@ -1125,19 +1200,25 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         t.find(words, 0, found);
     }
 
+    private Panel.Row iconed(Panel.Row r, String url) { return full() ? r.site(pictures, url) : r; }
+
     private void suggest(List<Panel.Row> rows, List<Store.Link> from, String typed, List<String> seen) {
         for (Store.Link l : from) {
             if (rows.size() > 12) return;
             if (seen.contains(l.url)) continue;
             if (l.url.toLowerCase(Locale.ROOT).contains(typed) || l.title.toLowerCase(Locale.ROOT).contains(typed)) {
                 seen.add(l.url);
-                rows.add(new Panel.Row(l.title, () -> load(l.url)).subtitle(l.url));
+                rows.add(iconed(new Panel.Row(l.title, () -> load(l.url)).subtitle(l.url), l.url));
             }
         }
     }
 
     @Override
     public void tabs() {
+        if (full()) {
+            extras.tabs();
+            return;
+        }
         Panel[] p = new Panel[1];
         p[0] = new Panel(this, "Tabs").select(tabs.indexOf(tab)).rows(rows -> {
             for (Tab t : tabs) {
@@ -1162,6 +1243,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         Panel menu = new Panel(this, "Menu");
         if (Kind.TOUCH && bar.small()) menu.top(bar.rest(menu));
         menu.rows(rows -> {
+            if (full()) extras.addUndo(rows);
             if (updateReady()) rows.add(new Panel.Row("\u2B06 Update to " + store.updateVersion, this::offerUpdate));
             rows.add(new Panel.Row("Bookmarks", this::bookmarks));
             rows.add(new Panel.Row("History", this::history));
@@ -1169,7 +1251,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("New tab", () -> openTab(store.home, null, true)));
             if (Kind.TOUCH && !tab.atStart) rows.add(new Panel.Row("Share this page\u2026", () -> share(tab.title, tab.url)));
             if (!tab.atStart) rows.add(new Panel.Row("Find on this page\u2026", this::find));
+            if (full() && !tab.atStart) addPageRows(rows);
             addEditionMenu(rows);
+            if (full()) rows.add(extras.devices.menuRow());
             rows.add(new Panel.Row("Private browsing", this::togglePrivate).value(onOff(privateMode)));
             if (!Kind.TOUCH) rows.add(new Panel.Row("Phone and Send to TV\u2026", this::phone).value(onOff(store.phone)));
             String site = tab.atStart ? "" : Store.siteOf(tab.url);
@@ -1197,6 +1281,10 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 store.scrollSpeed += d * 5;
                 store.saveSettings();
             }));
+            if (full()) {
+                extras.addPointer(rows);
+                rows.add(new Panel.Row("Remote buttons\u2026", extras::remoteButtons));
+            }
             rows.add(new Panel.Row("Hide idle cursor", () -> {
                 store.cursorAutoHide = !store.cursorAutoHide;
                 store.saveSettings();
@@ -1210,6 +1298,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 }).value(onOff(store.barBelow())).stay());
                 rows.add(new Panel.Row("Pull down to reload", () -> store.pullReloads(!store.pullReloads())).value(onOff(store.pullReloads())).stay());
             }
+            if (full()) extras.addMenuSize(rows, menu);
             rows.add(new Panel.Row("Always show the address bar", () -> {
                 store.keepBar = !store.keepBar;
                 store.saveSettings();
@@ -1227,9 +1316,19 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             }).subtitle("Keeps one page loaded at a time").value(onOff(store.lowMemory)).stay());
             rows.add(new Panel.Row("Clear browsing data\u2026", this::clearData));
             rows.add(new Panel.Row("Homepage\u2026", this::homepage).subtitle(store.home.equals(Urls.START) ? "Start page" : store.home));
+            if (full()) {
+                rows.add(new Panel.Row("Open at startup\u2026", extras::editStartPages));
+                rows.add(new Panel.Row("Start page\u2026", extras::startPageMenu));
+            }
             rows.add(new Panel.Row("Download location\u2026", downloads::chooseFolder));
             rows.add(new Panel.Row("Backup and restore\u2026", this::backup));
             rows.add(new Panel.Row("Updates\u2026", this::updates).value(onOff(store.updates)));
+            if (full()) {
+                if (getResources().getConfiguration().keyboard == android.content.res.Configuration.KEYBOARD_QWERTY) {
+                    rows.add(new Panel.Row("Keyboard shortcuts", extras::showShortcuts));
+                }
+                rows.add(new Panel.Row("Welcome tour", () -> extras.tour(0)));
+            }
             rows.add(new Panel.Row("Created by burnSYMBOL.com", () -> load("https://burnsymbol.com"))
                     .subtitle("Version " + version()));
         }).show();
@@ -1240,7 +1339,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     /** The colour of the outline around links, for page.js. */
     protected String highlight() { return Theme.code(Theme.outline(store.accent)); }
 
-    private void theme() {
+    void theme() {
         Panel[] p = new Panel[1];
         p[0] = new Panel(this, "Theme").rows(rows -> {
             rows.add(new Panel.Row("Address bar and menus", () -> {
@@ -1372,6 +1471,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 store.setSite(site, own.agent, own.desktop, !now.javascript, own.zoom);
                 applyToTabs();
             }).subtitle(own.javascript == null ? "Normal" : "Only here").value(onOff(now.javascript)).stay());
+            if (full()) addSiteRows(rows, site);
             if (!own.isEmpty()) rows.add(new Panel.Row("Back to normal settings", () -> {
                 store.sites.remove(site);
                 applyToTabs();
@@ -1427,6 +1527,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             store.history().clear();
             store.saveHistory();
             closed.clear();
+            if (full()) pictures.forgetIcons(store.bookmarks);
         }
         if (on[3]) {
             for (int i = store.downloads.size() - 1; i >= 0; i--) {
@@ -1461,9 +1562,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             store.saveSettings();
         }
         int color = Theme.readable(Ui.accent, 0xFF1F1147, 4.5);
-        String page = Http.asset(this, "phone/index.html").replace("#6fcf87", Theme.code(color))
+        String page = (full() ? Http.asset(this, "phone/index.html").replace("<!--pad-->", Http.asset(this, "phone/pad.html")) : Http.asset(this, "phone/index.html")).replace("#6fcf87", Theme.code(color))
                 .replace("#08210f", Theme.code(Theme.inkOn(color)));
-        phone = new Phone(page, store.phoneCode, new FromPhone());
+        phone = new Phone(page, store.phoneCode, new FromPhone(), full() ? extras : null);
         if (!phone.start()) phone = null;
     }
 
@@ -1615,7 +1716,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     // ---- bookmarks ----
 
-    private void bookmarks() {
+    void bookmarks() {
         new Panel(this, "Bookmarks").rows(rows -> {
             for (String f : store.folders) {
                 rows.add(new Panel.Row("\uD83D\uDCC1 " + f, () -> folder(f)).value("" + store.inFolder(f).size())
@@ -1683,7 +1784,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private void addBookmarkRows(List<Panel.Row> rows, String folder) {
         for (Store.Link b : store.inFolder(folder)) {
-            rows.add(new Panel.Row(b.title, () -> load(b.url)).subtitle(b.url).extra("Edit", () -> edit(b)));
+            rows.add(iconed(new Panel.Row(b.title, () -> load(b.url)).subtitle(b.url).extra("Edit", () -> edit(b)), b.url));
         }
         if (tab.atStart) return;
         rows.add(new Panel.Row("+ Add this page", () ->
@@ -1755,6 +1856,10 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             rows.add(new Panel.Row("Move earlier", () -> move(b, -1)).stay());
             rows.add(new Panel.Row("Move later", () -> move(b, 1)).stay());
             rows.add(new Panel.Row("Remove", () -> {
+                if (full()) {
+                    extras.removeBookmark(b);
+                    return;
+                }
                 forget(b);
                 bookmarksChanged();
             }));
@@ -1855,6 +1960,14 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         if (uri == null) return;
         if (request == PICK_BACKUP) readBackup(uri);
         if (request == PICK_PASSWORDS) passwordsPicked(uri);
+        if (full() && request == Extras.PICK_BACKGROUND) Http.IO.execute(() -> {
+            try {
+                byte[] picture = Http.bytes(getContentResolver().openInputStream(uri), 30_000_000);
+                runOnUiThread(() -> extras.useBackground(picture, null));
+            } catch (IOException | RuntimeException e) {
+                Log.w("Monkey", "background", e);
+            }
+        });
         if (request == PICK_PICTURE && pictureFor != null) {
             Store.Link b = pictureFor;
             Http.IO.execute(() -> {
@@ -2029,21 +2142,22 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         Ui.toast(this, "User agent: " + UserAgents.nameOf(key));
     }
 
-    private void history() {
+    void history() {
         if (store.history().isEmpty()) {
             Ui.toast(this, "No history yet");
             return;
         }
         new Panel(this, "History").rows(rows -> {
             for (Store.Link h : store.history()) {
-                rows.add(new Panel.Row(h.title, () -> load(h.url)).subtitle(h.url).extra("\u2715", () -> {
+                rows.add(iconed(new Panel.Row(h.title, () -> load(h.url)).subtitle(h.url).extra("\u2715", () -> {
                     store.history().remove(h);
                     store.saveHistory();
-                }));
+                }), h.url));
             }
             rows.add(new Panel.Row("Clear all history", () -> {
                 store.history().clear();
                 store.saveHistory();
+                if (full()) pictures.forgetIcons(store.bookmarks);
                 Ui.toast(this, "History cleared");
             }));
         }).show();

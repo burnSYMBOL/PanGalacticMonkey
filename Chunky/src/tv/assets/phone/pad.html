@@ -1,0 +1,52 @@
+<style>
+#pad{height:260px;margin-top:18px;border:2px solid #4b3b87;border-radius:16px;background:#0d0822;color:#8d80bd;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#pad.on{border-color:#6fcf87}
+.three{display:flex;gap:12px}
+</style>
+<div id="pad" role="application" aria-label="Touchpad"><small>Slide to move, tap to click<br>Hold for more, two fingers to scroll</small></div>
+<div class="three"><button data-k="back">Back</button><button data-k="home">Home</button><button data-k="menu">Menu</button></div>
+<script>
+addEventListener('load',function(){
+  var pad=document.getElementById('pad'),at='/'+location.pathname.split('/')[1]+'/pad';
+  if(!/^\/[a-z2-9]{8}\/pad$/.test(at))return;
+  var queue=[],busy=false,dx=0,dy=0,sx=0,sy=0,last={},began=0,moved=0,most=0,hold=0;
+  function next(){
+    if(busy)return;
+    if(dx||dy){queue.push('m '+dx.toFixed(1)+' '+dy.toFixed(1));dx=dy=0}
+    if(sx||sy){queue.push('s '+sx.toFixed(1)+' '+sy.toFixed(1));sx=sy=0}
+    var m=queue.shift();if(!m)return;
+    busy=true;
+    fetch(at,{method:'POST',body:m}).then(function(r){if(r.status===404)throw 0},0).catch(function(){
+      document.getElementById('said').textContent="Can't reach the TV. Is the browser open on it?"}).then(function(){busy=false;next()});
+  }
+  function say(m){queue.push(m);next()}
+  // Slow is exact, fast goes far.
+  function speed(d,ms){var v=Math.abs(d)/Math.max(ms,1);return d*(1.6+Math.min(v,2.5)*1.6)}
+  pad.addEventListener('pointerdown',function(e){
+    pad.setPointerCapture(e.pointerId);pad.classList.add('on');
+    last[e.pointerId]={x:e.clientX,y:e.clientY,t:e.timeStamp};
+    var n=Object.keys(last).length;
+    if(n===1){began=e.timeStamp;moved=0;most=1;hold=setTimeout(function(){if(moved<8&&most===1){most=0;say('h')}},550)}
+    most=most&&Math.max(most,n);
+  });
+  pad.addEventListener('pointermove',function(e){
+    var l=last[e.pointerId];if(!l)return;
+    var x=e.clientX-l.x,y=e.clientY-l.y,ms=e.timeStamp-l.t,n=Object.keys(last).length;
+    last[e.pointerId]={x:e.clientX,y:e.clientY,t:e.timeStamp};
+    moved+=Math.abs(x)+Math.abs(y);
+    if(moved<4)return;
+    if(n>1){sx+=x*2/n;sy+=y*2/n}else{dx+=speed(x,ms);dy+=speed(y,ms)}
+    next();
+  });
+  function up(e){
+    if(!last[e.pointerId])return;
+    delete last[e.pointerId];
+    if(Object.keys(last).length)return;
+    clearTimeout(hold);pad.classList.remove('on');
+    if(e.type==='pointerup'&&most===1&&moved<8&&e.timeStamp-began<550)say('t');
+  }
+  pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
+  pad.addEventListener('contextmenu',function(e){e.preventDefault()});
+  Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),function(b){b.onclick=function(){say('k '+b.dataset.k)}});
+});
+</script>

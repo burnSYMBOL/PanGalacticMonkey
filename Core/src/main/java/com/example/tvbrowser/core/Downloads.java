@@ -88,14 +88,33 @@ public final class Downloads {
             return;
         }
         String name = Urls.fileName(r.url, r.disposition, r.mime);
+        Extras extras = ((BrowserActivity) activity).extras;
+        boolean named = extras != null && extras.on("ask_name");
         Panel p = new Panel(activity, "Download this file?")
                 .message(name + "\n\n" + (r.url.startsWith("data:") ? "(embedded in the page)" : r.url))
                 .rows(rows -> {
                     rows.add(new Panel.Row("Download", () -> start(r, name)));
                     rows.add(new Panel.Row("Cancel", () -> drop(r)));
                 });
+        if (named) {
+            p.input(name, name, false, typed -> start(r, named(typed, name)));
+            p.rows(rows -> {
+                rows.add(new Panel.Row("Download", p::submitText).stay());
+                rows.add(new Panel.Row("Cancel", () -> drop(r)));
+            });
+        }
         p.setOnCancelListener(d -> drop(r));
         p.show();
+    }
+
+    /** Only a name, never a way out of the folder. What kind of file it is stays clear. */
+    static String named(String typed, String before) {
+        String n = typed.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").trim();
+        if (n.startsWith(".")) n = "_" + n.substring(1);
+        int dot = before.lastIndexOf('.');
+        String end = dot > 0 ? before.substring(dot) : "";
+        if (!n.toLowerCase(java.util.Locale.ROOT).endsWith(end.toLowerCase(java.util.Locale.ROOT))) n += end;
+        return n.length() > 120 ? n.substring(n.length() - 120) : n;
     }
 
     /** For the app's own updates, which were already agreed to. */
@@ -215,7 +234,18 @@ public final class Downloads {
         done(d);
     }
 
-    private static InputStream dataUrl(String url) throws IOException {
+    /** Keeps data where other apps may read it once they are handed the address. */
+    public static Uri share(Context c, String name, byte[] data) throws IOException {
+        File dir = new File(c.getExternalFilesDir(null), "shared");
+        dir.mkdirs();
+        File f = new File(dir, name);
+        try (OutputStream out = new FileOutputStream(f)) {
+            out.write(data);
+        }
+        return FileShare.address(c, f);
+    }
+
+    public static InputStream dataUrl(String url) throws IOException {
         int comma = url.indexOf(',');
         if (comma < 0) throw new IOException("Bad data address");
         String body = url.substring(comma + 1);
@@ -278,6 +308,9 @@ public final class Downloads {
                             new Panel(activity, "Folder name").input("For example MyFiles", "", false,
                                     t -> setFolder(new File(base, t.replaceAll("[\\\\/:*?\"<>|]", "_")).getPath()))
                                     .show()));
+                    Extras extras = ((BrowserActivity) activity).extras;
+                    if (extras != null) rows.add(new Panel.Row("Ask for a name each time", () -> extras.set("ask_name", !extras.on("ask_name")))
+                            .value(BrowserActivity.onOff(extras.on("ask_name"))).stay());
                 }).show();
     }
 

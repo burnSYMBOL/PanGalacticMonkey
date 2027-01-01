@@ -24,6 +24,8 @@ public abstract class Tab {
     /** What is under the cursor when OK is held. */
     public static final class Target {
         public String link, text, media;
+        /** The engine knows that the media is a picture. */
+        public boolean picture;
         public boolean isEmpty() { return link == null && media == null; }
     }
 
@@ -38,6 +40,8 @@ public abstract class Tab {
     public String title = "";
     public String url = "";
     public int progress = 100;
+    /** The name of the group it is in, or null. Only Chunky has groups. */
+    String group;
     /** The start page is shown in front of this tab's web page, if it has one yet. */
     boolean atStart;
     /** Back on the first web page returns to the start page. */

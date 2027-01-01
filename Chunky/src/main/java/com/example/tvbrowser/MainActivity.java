@@ -17,6 +17,7 @@ import com.example.tvbrowser.core.VideoColors;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.mozilla.geckoview.GeckoResult;
 import org.mozilla.geckoview.GeckoRuntime;
 import org.mozilla.geckoview.GeckoSession;
 import org.mozilla.geckoview.GeckoWebExecutor;
@@ -37,6 +38,8 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     private Translator translator;
     private Themes themes;
     private TabPictures pictures;
+    private Sites sites;
+    private PageFiles files;
 
     interface EachTab { void on(GeckoTab t); }
 
@@ -60,6 +63,8 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         passwords = new PasswordKeeper(this);
         themes = new Themes(this);
         pictures = new TabPictures(this);
+        sites = new Sites(this, runtime);
+        files = new PageFiles(this);
         super.onCreate(state);
         translator = new Translator(this, store);
         Engine.whenReady(extensions::updateSoon);
@@ -68,6 +73,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void onDestroy() {
         passwords.close();
+        sites.close();
         if (Engine.changed == changed) Engine.changed = () -> { };
         super.onDestroy();
     }
@@ -117,7 +123,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override
     protected Tab createTab(boolean isPrivate) {
-        return new GeckoTab(this, this, this, runtime, view, prompts, isPrivate);
+        return new GeckoTab(this, this, this, runtime, view, prompts, sites, isPrivate);
     }
 
     @Override public void tabCreated(GeckoTab t) { extensions.watch(t); }
@@ -185,6 +191,62 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     com.example.tvbrowser.core.Store settings() { return store; }
 
     @Override protected boolean darkens() { return true; }
+    @Override protected boolean full() { return true; }
+
+    // ---- what sites may use ----
+
+    @Override public void print(GeckoTab t, java.io.InputStream pdf) { runOnUiThread(() -> files.paper(t, pdf)); }
+    @Override protected void savePage() { if (!front().url.isEmpty()) files.choose(front()); }
+    @Override protected void addPageRows(List<Panel.Row> rows) { files.addRows(rows, (GeckoTab) tab); }
+    @Override protected void copyPicture(String address) { files.copyPicture(address, fetcher()); }
+    @Override protected void addSiteRows(List<Panel.Row> rows, String site) {
+        rows.add(new Panel.Row("What it may do\u2026", () -> sites.of(tab.url)).subtitle("Location, notifications and more"));
+    }
+
+    void trackersChanged() {
+        eachTab(t -> t.blockTrackers(Engine.blocksTrackers(this)));
+        reloadPage();
+    }
+
+    android.graphics.Bitmap siteIcon(String url) { return storedIcon(url); }
+
+    void showSite(String host) {
+        if (com.example.tvbrowser.core.Urls.host(tab.url).equals(host)) return;
+        for (Tab t : tabs) if (com.example.tvbrowser.core.Urls.host(t.url).equals(host)) {
+            switchTo(t);
+            return;
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        if (!sites.opened(i)) super.onNewIntent(i);
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code, names, results);
+        if (code == Sites.ANDROID_REQUEST) sites.answered(names, results);
+    }
+
+    private static final int ANDROID_SCREEN = 82;
+    private GeckoResult<Intent> androidScreen;
+
+    /** Shows a screen of Android's own, such as the one for passkeys, and hands its answer back to Gecko. */
+    GeckoResult<Intent> askAndroid(android.content.IntentSender what) {
+        GeckoResult<Intent> r = new GeckoResult<>();
+        runOnUiThread(() -> {
+            if (androidScreen != null) androidScreen.completeExceptionally(new RuntimeException("another one"));
+            androidScreen = r;
+            try {
+                startIntentSenderForResult(what, ANDROID_SCREEN, null, 0, 0, 0);
+            } catch (android.content.IntentSender.SendIntentException e) {
+                androidScreen = null;
+                r.completeExceptionally(e);
+            }
+        });
+        return r;
+    }
 
     /** With the same script as Slim. It comes in when a page loads, so the page loads again. */
     @Override
@@ -262,6 +324,13 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == ANDROID_SCREEN && androidScreen != null) {
+            GeckoResult<Intent> r = androidScreen;
+            androidScreen = null;
+            if (result == RESULT_OK) r.complete(data);
+            else r.completeExceptionally(new RuntimeException("canceled"));
+            return;
+        }
         if (request == Prompts.PICK_FILE) {
             prompts.filePicked(result == RESULT_OK && data != null ? data.getData() : null);
         }
@@ -281,6 +350,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
             // Mozilla's translator only exists for 64-bit, and Fire TVs run apps as 32-bit.
             if (android.os.Process.is64Bit()) rows.add(translator.row((GeckoTab) tab));
         }
+        rows.add(new Panel.Row("Privacy\u2026", sites::privacy).subtitle("Trackers, private DNS, what sites may do"));
         rows.add(new Panel.Row("Passwords and addresses\u2026", passwords::list).value(PasswordKeeper.count()));
         rows.add(new Panel.Row("Block YouTube ads", () ->
                 Engine.turnHelper(Engine.YOUTUBE, !Engine.isOn(Engine.YOUTUBE), this::helperChanged)).value(onOff(Engine.isOn(Engine.YOUTUBE))));
@@ -319,12 +389,16 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         rows.add(new Panel.Row("Extensions", extensions::show).value("" + extensions.count()));
     }
 
-    @Override protected void addToBackup(JSONObject o) throws JSONException { o.put("extensions", extensions.list()); }
+    @Override protected void addToBackup(JSONObject o) throws JSONException {
+        o.put("extensions", extensions.list());
+        extras().save(o.getJSONObject("settings"));
+    }
 
     @Override
     protected void restoreEdition(JSONObject o) {
         if (store.darkPages() != Engine.isOn(Engine.DARK)) dark(store.darkPages());
         if (store.skipSponsors() != Engine.isOn(Engine.SPONSOR)) Engine.turnHelper(Engine.SPONSOR, store.skipSponsors(), this::helperChanged);
+        extras().restore(o.optJSONObject("settings"));
         extensions.offer(o);
     }
 

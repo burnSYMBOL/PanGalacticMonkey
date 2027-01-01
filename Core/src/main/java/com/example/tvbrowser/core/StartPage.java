@@ -35,6 +35,10 @@ final class StartPage extends ScrollView {
     private int columns = 5;
     private static final int[] COLOURS = {0xFF7B3FE4, 0xFF0077C2, 0xFF00897B, 0xFFD84315, 0xFFC2185B, 0xFF5D6D00, 0xFF455A9C};
 
+    static int colour(String host) { return COLOURS[(host.hashCode() & 0x7fffffff) % COLOURS.length]; }
+
+    /** A picture behind it and the sites used most. Null where there are none. */
+    private final Extras extras;
     private final Store store;
     private final Pictures pictures;
     private final Actions actions;
@@ -43,11 +47,12 @@ final class StartPage extends ScrollView {
     private View lit;
     private final Rect r = new Rect();
 
-    StartPage(Context c, Store s, Pictures p, Actions a) {
+    StartPage(Context c, Store s, Pictures p, Extras e, Actions a) {
         super(c);
         store = s;
         pictures = p;
         actions = a;
+        extras = e;
         setFillViewport(true);
         setFocusable(true);
         setFocusableInTouchMode(true);
@@ -63,7 +68,7 @@ final class StartPage extends ScrollView {
 
     /** Builds everything again after bookmarks or settings changed. */
     void refresh() {
-        setBackgroundColor(Ui.startPage);
+        if (extras == null || !extras.paintStart(this)) setBackgroundColor(Ui.startPage);
         int wide = getResources().getConfiguration().screenWidthDp;
         if (Kind.TOUCH) columns = Math.max(3, Math.min(7, wide / 130));
         int side = Kind.TOUCH && wide < 600 ? 12 : 48;
@@ -109,10 +114,42 @@ final class StartPage extends ScrollView {
             String host = Urls.host(l.url);
             String shown = l.title.trim().isEmpty() ? host : l.title.trim();
             String letter = shown.isEmpty() ? "?" : new String(Character.toChars(shown.codePointAt(0))).toUpperCase();
-            tiles.add(tile(l.title, letter, COLOURS[(host.hashCode() & 0x7fffffff) % COLOURS.length], l,
+            tiles.add(tile(l.title, letter, colour(host), l,
                     () -> actions.open(l), () -> actions.editTile(l)));
         }
         tiles.add(tile("Add a tile", "+", Ui.folder, null, actions::addTile, null));
+        addTiles(tiles);
+        if (extras != null) {
+            List<View> most = new ArrayList<>();
+            for (Store.Link l : extras.mostVisited(columns)) {
+                most.add(tile(l.title, l.title.substring(0, 1).toUpperCase(), colour(Urls.host(l.url)), l, () -> actions.open(l), () -> extras.visitedTile(l)));
+            }
+            if (!most.isEmpty()) {
+                TextView name = new TextView(c);
+                name.setText("Most visited");
+                name.setTextColor(extras.inkOverPicture(Ui.soft));
+                name.setTextSize(15);
+                name.setPadding(Ui.dp(c, 8), Ui.dp(c, 14), 0, Ui.dp(c, 2));
+                box.addView(name);
+                addTiles(most);
+            }
+        }
+        TextView hint = new TextView(c);
+        hint.setText(Kind.TOUCH ? "Hold a tile to rename it, change its picture or move it" : "Hold OK on a tile to rename it, change its picture or move it");
+        hint.setTextColor(extras == null ? Ui.faint : extras.inkOverPicture(Ui.faint));
+        hint.setTextSize(13);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, Ui.dp(c, 14), 0, 0);
+        box.addView(hint);
+
+        if (at != null && at[0] < lines.size()) {
+            List<View> line = lines.get(at[0]);
+            light(line.get(Math.min(at[1], line.size() - 1)));
+        }
+    }
+
+    private void addTiles(List<View> tiles) {
+        Context c = getContext();
         LinearLayout row = null;
         // Empty places at the end keep the last row's tiles as wide as the others.
         for (int i = 0; i < tiles.size() || i % columns != 0; i++) {
@@ -128,18 +165,6 @@ final class StartPage extends ScrollView {
             row.addView(i < tiles.size() ? tiles.get(i) : new View(c), t);
             if (i < tiles.size()) lines.get(lines.size() - 1).add(tiles.get(i));
         }
-        TextView hint = new TextView(c);
-        hint.setText(Kind.TOUCH ? "Hold a tile to rename it, change its picture or move it" : "Hold OK on a tile to rename it, change its picture or move it");
-        hint.setTextColor(Ui.faint);
-        hint.setTextSize(13);
-        hint.setGravity(Gravity.CENTER);
-        hint.setPadding(0, Ui.dp(c, 14), 0, 0);
-        box.addView(hint);
-
-        if (at != null && at[0] < lines.size()) {
-            List<View> line = lines.get(at[0]);
-            light(line.get(Math.min(at[1], line.size() - 1)));
-        }
     }
 
     /** Lets go of the tiles and their pictures while a web page is in front. refresh() brings them back. */
@@ -147,6 +172,7 @@ final class StartPage extends ScrollView {
         box.removeAllViews();
         lines.clear();
         lit = null;
+        if (extras != null) setBackgroundColor(Ui.startPage);
     }
 
     private TextView button(String text, Runnable r) {

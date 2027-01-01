@@ -47,6 +47,9 @@ public final class Panel extends Dialog {
         boolean keepOpen;
         Integer swatch;
         android.graphics.Bitmap picture;
+        /** The website whose icon goes in front, and where icons come from. */
+        String site;
+        Pictures icons;
 
         public Row(String title, Runnable click) {
             this.title = title;
@@ -59,6 +62,7 @@ public final class Panel extends Dialog {
         Row swatch(int color) { value = ""; swatch = color; return this; }
         /** Beside the words, or under them if it is very wide. */
         public Row picture(android.graphics.Bitmap b) { picture = b; return this; }
+        Row site(Pictures from, String url) { icons = from; site = url; return this; }
         /** A second button at the end of the row, reached with Right. */
         public Row extra(String label, Runnable r) { extra = label; extraClick = r; return this; }
         /** Left and Right change a value. */
@@ -93,10 +97,24 @@ public final class Panel extends Dialog {
     private int armedKey;          // key that was pressed down inside this panel
 
     public Panel(Activity a, String title) {
-        super(a, R.style.PanelTheme);
+        super(Ui.menuPercent == 0 ? a : larger(a), R.style.PanelTheme);
         this.activity = a;
         this.title = title;
     }
+
+    private static Context larger(Activity a) {
+        android.view.ContextThemeWrapper w = new android.view.ContextThemeWrapper(a, a.getTheme());
+        android.content.res.Configuration c = new android.content.res.Configuration();
+        c.fontScale = a.getResources().getConfiguration().fontScale * Ui.menuPercent / 100f;
+        w.applyOverrideConfiguration(c);
+        return w;
+    }
+
+    interface Keys { boolean key(KeyEvent e); }
+    private Keys keys;
+
+    /** Sees every button before the panel does. */
+    Panel keys(Keys k) { keys = k; return this; }
 
     public Panel message(String m) { message = m; return this; }
 
@@ -339,6 +357,7 @@ public final class Panel extends Dialog {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
+        if (keys != null && keys.key(e)) return true;
         int key = e.getKeyCode();
         boolean typingNow = selected < 0 && input != null;
         switch (key) {
@@ -468,7 +487,7 @@ public final class Panel extends Dialog {
         final TextView value = new TextView(getContext());
         final TextView extra = new TextView(getContext());
         final LinearLayout main = new LinearLayout(getContext());
-        android.widget.ImageView picture;
+        android.widget.ImageView picture, icon;
         final TextView less = Kind.TOUCH ? new TextView(getContext()) : null;
 
         RowView(Context c) {
@@ -533,7 +552,24 @@ public final class Panel extends Dialog {
             }
         }
 
+        /** The site's own picture, or its first letter until that is there. */
+        private void showIcon(Row r) {
+            if (icon == null) {
+                icon = new android.widget.ImageView(getContext());
+                int size = Ui.dp(getContext(), 24);
+                LayoutParams lp = new LayoutParams(size, size);
+                lp.rightMargin = Ui.dp(getContext(), 10);
+                main.addView(icon, 0, lp);
+            }
+            icon.setVisibility(r.site == null ? GONE : VISIBLE);
+            if (r.site == null || r.site.equals(icon.getTag())) return;
+            icon.setTag(r.site);
+            icon.setImageDrawable(r.icons.letter(getContext(), r.site));
+            r.icons.icon(r.site, b -> { if (r.site.equals(icon.getTag())) icon.setImageBitmap(b); });
+        }
+
         void bind(Row r, boolean sel, boolean onExtraNow, int index) {
+            if (r.icons != null || icon != null) showIcon(r);
             if (r.picture != null) show(r.picture);
             else if (picture != null) picture.setVisibility(GONE);
             boolean mainSel = sel && !onExtraNow, extraSel = sel && onExtraNow;
