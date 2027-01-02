@@ -180,7 +180,7 @@
 </details>
 
 <details>
-<summary><b>🎮 Remote and typing</b> (11)</summary>
+<summary><b>🎮 Remote and typing</b> (13)</summary>
 <br>
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
@@ -189,6 +189,8 @@
 | Type from your phone, send pages to the TV | ✅ | ✅ | ✅ |
 | Your phone as a touchpad | ❌ | ✅ | ✅ |
 | Photos and videos from your phone on the TV | ❌ | ✅ | ✅ |
+| Swipe, pinch to zoom and pan them from your phone | ❌ | ✅ | ✅ |
+| Progress bar, repeat and full screen for those videos | ❌ | ✅ | ✅ |
 | Settings and bookmarks of the TV on your phone | ❌ | ✅ After you allow it on the TV | ✅ After you allow it on the TV |
 | Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps |
 | Pointer speed | ✅ | ✅ | ✅ |
@@ -425,6 +427,7 @@
 
 - Open the page of **Phone and Send to TV…** on your phone and it is a touchpad too: slide to move the pointer, tap to click, two fingers to scroll  
 - **Sync** keeps bookmarks the same on two devices with Chunky or Hefty, and shows the tabs of the other one. No account and no server: both are open on the same Wi-Fi, and a code connects them. Off until you turn it on  
+- Under **Show photos and videos** on that page, choose as many as you like: the TV follows as you swipe, pinch and pan, and videos have a slider, **Repeat** and **Fill screen**. They are deleted from the TV when you close them  
 
 **🗂️ Tab Groups & Undo (Chunky & Hefty)**
 
