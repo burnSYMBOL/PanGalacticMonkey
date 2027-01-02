@@ -5,7 +5,7 @@
   var LINKS = 'a[href],button,input:not([type=hidden]),textarea,select,summary,video,audio[controls],' +
     '[role=button],[role=link],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=switch],' +
     '[onclick],[tabindex]:not([tabindex="-1"]),[contenteditable=""],[contenteditable=true]';
-  var current = null, oldOutline = '', oldOffset = '', lastMove = 0, accent = '#6FCF87';
+  var sheet, filled, held, current = null, oldOutline = '', oldOffset = '', lastMove = 0, accent = '#6FCF87';
 
   function view() {
     var v = window.visualViewport;
@@ -123,6 +123,13 @@
     return 'scroll';
   }
 
+  // YouTube's phone site only shows its buttons when a mouse moves, and a remote is no mouse.
+  if (location.hostname === 'm.youtube.com') addEventListener('click', function (e) {
+    if (e.isTrusted) setTimeout(function () {
+      e.target.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, composed: true, pointerType: 'mouse', clientX: e.clientX, clientY: e.clientY }));
+    }, 400);
+  }, true);
+
   window.__monkey = {
     move: move,
     start: function (color) {
@@ -189,7 +196,13 @@
         if (!out.media) {
           var src = '';
           if (el.tagName === 'IMG') src = el.currentSrc || el.src || el.getAttribute('data-src');
-          else if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') src = el.currentSrc || el.src;
+          else if (el.tagName === 'VIDEO' || el.tagName === 'AUDIO') {
+            src = el.currentSrc || el.src;
+            if (el.tagName === 'VIDEO') {
+              out.video = 1;
+              held = el;
+            }
+          }
           else {
             var bg = /url\(["']?(http.*?)["']?\)/.exec(getComputedStyle(el).backgroundImage);
             if (bg) src = bg[1];
@@ -203,10 +216,36 @@
       }
       return JSON.stringify(out);
     },
+    // Makes a video as large as the window without the engine's own full screen: the one under a
+    // point, the one a menu was opened for, or the one that is full screen now. The next call undoes it. Videos that can be
+    // saved keep their menu, and links keep theirs. A press counts when it is on the engine's own
+    // full-screen button, the second from the right: on some TVs what that does is black.
+    fill: function (fx, fy, press) {
+      var v = view(), all = fy ? document.elementsFromPoint(fx * v.w, fy * v.h) : [fx ? held : document.fullscreenElement], el = filled;
+      if (el && fx) return 'no'; // OK let go just as the video became large
+      if (el) filled = 0;
+      else {
+        el = all.find(function (e) { return e && e.tagName === 'VIDEO' && !(fy && (/^http/.test(e.currentSrc) || all[0].closest('a'))); });
+        if (press) {
+          el = all[0];
+          var r = el && el.controls && el.tagName === 'VIDEO' ? el.getBoundingClientRect() : 0, x = r.right - fx * v.w, y = r.bottom - fy * v.h;
+          if (!(x > 48 && x < 98 && y > 28 && y < 72)) el = 0;
+        }
+        if (!el) return 'no';
+        filled = el;
+      }
+      if (!sheet) {
+        document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet = new CSSStyleSheet());
+        sheet.replaceSync('[monkey]{transform:none!important;filter:none!important;contain:none!important;will-change:auto!important;z-index:2147483647!important}' +
+          'video[monkey]{all:initial!important;position:fixed!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;background:#000!important;z-index:2147483647!important}');
+      }
+      for (v = el; v; v = v.parentElement) v.toggleAttribute('monkey', !!filled);
+      return 'on';
+    },
     // Remote media keys while a video is full screen.
     media: function (cmd) {
       var all = Array.prototype.slice.call(document.querySelectorAll('video'));
-      var full = document.fullscreenElement;
+      var full = filled || document.fullscreenElement;
       var el = all.filter(function (m) { return full && (full === m || full.contains(m)); })[0] ||
                all.filter(function (m) { return !m.paused; })[0] || all[0];
       if (!el) return 'none';

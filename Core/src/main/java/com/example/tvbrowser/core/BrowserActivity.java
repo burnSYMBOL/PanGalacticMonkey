@@ -659,6 +659,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     public void onFullscreen(Tab t, boolean on) {
         fullscreen = on;
+        if (touching) touch(MotionEvent.ACTION_CANCEL);
+        touching = false;
         remote.stop();
         Edges.hideBars(getWindow(), on);
         if (Kind.TOUCH) setRequestedOrientation(on ? android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
@@ -723,6 +725,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 rows.add(new Panel.Row("Copy link", () -> copy(target.link)));
                 if (Kind.TOUCH) rows.add(new Panel.Row("Share link\u2026", () -> share(target.text, target.link)));
             }
+            if (target.video) rows.add(new Panel.Row("Full screen", () -> t.fill("1", () -> { })));
             if (target.media != null) {
                 rows.add(new Panel.Row("Save image or video", () -> save(target.media))
                         .subtitle(target.media.startsWith("data:") ? null : target.media));
@@ -777,6 +780,9 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     public boolean dispatchKeyEvent(KeyEvent e) {
         if (full() && extras.key(e)) return true;
         int key = e.getKeyCode();
+        if (tab.filled) key = key == KeyEvent.KEYCODE_DPAD_CENTER || key == KeyEvent.KEYCODE_ENTER ? KeyEvent.KEYCODE_MEDIA_PLAY
+                : key == KeyEvent.KEYCODE_DPAD_LEFT ? KeyEvent.KEYCODE_MEDIA_REWIND
+                : key == KeyEvent.KEYCODE_DPAD_RIGHT ? KeyEvent.KEYCODE_MEDIA_FAST_FORWARD : key;
         boolean press = e.getAction() == KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0;
         if (Kind.TOUCH && key != KeyEvent.KEYCODE_BACK && key != KeyEvent.KEYCODE_MENU && key != KeyEvent.KEYCODE_SEARCH) {
             if (press && key == KeyEvent.KEYCODE_ENTER) pressed();
@@ -906,13 +912,17 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 pressedButton = null;
                 b.performClick();
             } else if (touching) {
-                touch(MotionEvent.ACTION_UP);
-                touching = false;
+                tab.fill(touched() + ",1", () -> {
+                    if (touching) touch(MotionEvent.ACTION_UP);
+                    touching = false;
+                });
             } else {
                 wantRelease = true;
             }
             return;
         }
+        // For players whose own buttons don't show on a TV: holding OK makes the video large.
+        if (e.getRepeatCount() == 1 && touching) tab.fill(touched(), () -> { });
         if (e.getRepeatCount() > 0) return;
         wantRelease = false;
         if (store.cursorMode) {
@@ -941,6 +951,8 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         }
     }
 
+    private String touched() { return touchX / stage.getWidth() + "," + touchY / stage.getHeight(); }
+
     private void startTouch(float x, float y) {
         touchX = Math.max(1, Math.min(x, stage.getWidth() - 1));
         touchY = Math.max(1, Math.min(y, stage.getHeight() - 1));
@@ -951,8 +963,15 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
 
     private void touch(int action) {
         if (action == MotionEvent.ACTION_DOWN) pressed();
-        MotionEvent m = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, touchX, touchY, 0);
-        m.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        // Pages are told what kind of pointer it was, and the short way to make this leaves that empty.
+        MotionEvent.PointerProperties p = new MotionEvent.PointerProperties();
+        p.toolType = MotionEvent.TOOL_TYPE_FINGER;
+        MotionEvent.PointerCoords c = new MotionEvent.PointerCoords();
+        c.x = touchX;
+        c.y = touchY;
+        c.pressure = c.size = 1;
+        MotionEvent m = MotionEvent.obtain(downTime, SystemClock.uptimeMillis(), action, 1, new MotionEvent.PointerProperties[]{p},
+                new MotionEvent.PointerCoords[]{c}, 0, 0, 1, 1, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0);
         pageView().dispatchTouchEvent(m);
         m.recycle();
     }

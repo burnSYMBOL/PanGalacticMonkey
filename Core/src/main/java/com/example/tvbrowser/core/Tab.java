@@ -23,6 +23,8 @@ public abstract class Tab {
 
     /** What is under the cursor when OK is held. */
     public static final class Target {
+        /** Set for a video that can be made as large as the window. */
+        public boolean video;
         public String link, text, media;
         /** The engine knows that the media is a picture. */
         public boolean picture;
@@ -97,4 +99,10 @@ public abstract class Tab {
      * function's text result, or null when the page cannot run scripts.
      */
     public abstract void page(String call, Reply result);
+
+    /** A video in the page is as large as the window. */
+    public boolean filled;
+
+    /** Does that to the video under a point, if there is one. */
+    public void fill(String at, Runnable otherwise) { otherwise.run(); }
 }

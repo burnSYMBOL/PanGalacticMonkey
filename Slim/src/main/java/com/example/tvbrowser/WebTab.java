@@ -74,6 +74,7 @@ final class WebTab extends Tab {
     private Bundle saved;
     private FrameLayout stage;
     private View fullscreen;
+    private int placeBefore;
     private WebChromeClient.CustomViewCallback fullscreenCallback;
     private Store store;
     private volatile String pageHost = "";
@@ -446,17 +447,38 @@ final class WebTab extends Tab {
 
     @Override
     public void exitFullscreen() {
-        if (fullscreenCallback != null) fullscreenCallback.onCustomViewHidden();
+        if (!filled) fullscreenCallback.onCustomViewHidden();
         leaveFullscreen();
+    }
+
+    @Override
+    public void fill(String at, Runnable otherwise) {
+        page("fill(" + at + ")", r -> {
+            if (!"on".equals(r)) {
+                otherwise.run();
+                return;
+            }
+            filled = true;
+            if (fullscreen != null) {
+                fullscreenCallback.onCustomViewHidden();
+                stage.removeView(fullscreen);
+            } else placeBefore = web.getScrollY();
+            fullscreen = web;
+            host.onFullscreen(this, true);
+        });
     }
 
     private void leaveFullscreen() {
         if (fullscreen == null) return;
-        stage.removeView(fullscreen);
+        if (filled) web.evaluateJavascript("__monkey.fill()", null);
+        else stage.removeView(fullscreen);
+        filled = false;
         fullscreen = null;
         fullscreenCallback = null;
         web.setVisibility(View.VISIBLE);
         host.onFullscreen(this, false);
+        // The page jumps to its first link when it gets the keys back.
+        web.postDelayed(() -> web.scrollTo(0, placeBefore), 300);
     }
 
     // ---- holding OK ----
@@ -490,6 +512,7 @@ final class WebTab extends Tab {
                     t.link = o.has("link") ? o.getString("link") : null;
                     t.media = o.has("media") ? o.getString("media") : null;
                     t.text = o.optString("text");
+                    t.video = o.has("video");
                     host.onLongPress(this, t);
                 } catch (JSONException ignored) { }
             });
@@ -658,14 +681,18 @@ final class WebTab extends Tab {
                 callback.onCustomViewHidden();
                 return;
             }
+            placeBefore = web.getScrollY();
             fullscreen = v;
             fullscreenCallback = callback;
             v.setBackgroundColor(Color.BLACK);
             stage.addView(v, new FrameLayout.LayoutParams(-1, -1));
             host.onFullscreen(WebTab.this, true);
+            // Some TVs show a bare video black here, so that one moves back into its page. The
+            // page only knows what is full screen a moment later.
+            web.postDelayed(() -> fill("", () -> { }), 300);
         }
 
-        @Override public void onHideCustomView() { leaveFullscreen(); }
+        @Override public void onHideCustomView() { if (!filled) leaveFullscreen(); }
 
         @Override
         public void onPermissionRequest(PermissionRequest r) {
