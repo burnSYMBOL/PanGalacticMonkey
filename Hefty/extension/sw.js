@@ -13,6 +13,7 @@ async function change() {
   if (s.frames) want.push({ id: 'frames', js: ['frames.js'], matches: ['<all_urls>'], allFrames: true, runAt: 'document_start', world: 'MAIN' });
   if (s.most) want.push({ id: 'visits', js: ['visits.js'], matches: ['http://*/*', 'https://*/*'], runAt: 'document_idle' });
   if (s.passwords) want.push({ id: 'fill', js: ['fill.js'], matches: ['https://*/*', 'http://localhost/*'], runAt: 'document_idle' });
+  if (s.free.length) want.push({ id: 'free', js: ['free.js'], matches: s.free.flatMap(h => [`*://${h}/*`, `*://www.${h}/*`]), allFrames: true, runAt: 'document_start' });
   const have = await chrome.scripting.getRegisteredContentScripts();
   if (have.length) await chrome.scripting.unregisterContentScripts();
   if (want.length) await chrome.scripting.registerContentScripts(want);
@@ -21,7 +22,7 @@ async function change() {
 chrome.runtime.onInstalled.addListener(apply);
 chrome.runtime.onStartup.addListener(apply);
 chrome.storage.onChanged.addListener((now, area) => {
-  if (area === 'local' && ['youtube', 'sponsors', 'highlight', 'passwords', 'frames', 'most'].some(k => k in now)) apply();
+  if (area === 'local' && ['youtube', 'sponsors', 'highlight', 'passwords', 'frames', 'most', 'free'].some(k => k in now)) apply();
   if (area === 'local' && now.most && !now.most.newValue) chrome.storage.local.remove('visits');
   if (area === 'local') scriptsChanged(now);
 });

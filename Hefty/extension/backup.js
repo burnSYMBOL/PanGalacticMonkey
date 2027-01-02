@@ -26,7 +26,7 @@ const Backup = (() => {
       }
       const userscripts = (await Scripts.all()).map(s => ({ url: s.url, code: s.code, enabled: s.on }));
       const styles = (await Styles.all()).map(s => ({ url: s.url, code: s.code, enabled: s.on }));
-      const o = { kind: KIND, format: 1, settings: { ...theirs, light: s.light, accent: s.accent, search: s.search, skip_sponsors: s.sponsors }, folders, bookmarks, pictures, userscripts, ...styles.length && { styles }, ...carried };
+      const o = { kind: KIND, format: 1, settings: { ...theirs, ...s.free.length && { free_sites: s.free.join(' ') }, light: s.light, accent: s.accent, search: s.search, skip_sponsors: s.sponsors }, folders, bookmarks, pictures, userscripts, ...styles.length && { styles }, ...carried };
       const link = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })),
         download: `backup-${new Date().toLocaleDateString('sv')}.json` });
       link.click();
@@ -52,6 +52,7 @@ const Backup = (() => {
       if (typeof t.light === 'boolean') now.light = t.light;
       if (typeof t.skip_sponsors === 'boolean') now.sponsors = t.skip_sponsors;
       if (/^https?:\/\/.*%s/.test(t.search)) now.search = t.search;
+      if (typeof t.free_sites === 'string') now.free = t.free_sites.split(' ').filter(h => /^[a-z0-9.-]+$/i.test(h));
       await chrome.storage.local.set(now);
       for (const u of o.userscripts || []) {
         const s = typeof u.code === 'string' && Scripts.parse(u.code, String(u.url || ''));
