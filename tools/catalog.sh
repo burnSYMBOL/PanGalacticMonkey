@@ -2,7 +2,7 @@
 # Makes and signs the F-Droid catalog. The files that come out go in catalog/, and .github/workflows/catalog.yml puts
 # them online together with the apps, which it takes from the releases.
 #
-# Usage, on the owner's computer, after publishing a release:
+# GitHub runs it after every release, through tools/catalog-auto.sh. Usage by hand:
 #   tools/catalog.sh V3.3.0 folder-with-its-apks
 # Needs F-Droid's own tool: uv tool install fdroidserver
 # The catalog's key and its password stay in ~/.android. Losing them means everyone has to add the catalog again.
@@ -23,7 +23,7 @@ fi
 : > apks.txt
 while [ $# -ge 2 ]; do
   for f in "$2"/*.apk; do
-    cp -c "$f" repo/ 2>/dev/null || cp "$f" repo/
+    cp -cp "$f" repo/ 2>/dev/null || cp -p "$f" repo/
     echo "$(shasum -a 256 "$f" | cut -d' ' -f1) $FILES/$1/$(basename "$f")" >> apks.txt
   done
   shift 2
@@ -68,7 +68,7 @@ done
 fdroid update --use-date-from-apk 2>&1 | grep -v "^20.*INFO" || true
 [ -s repo/entry.jar ] && [ -s repo/index-v1.jar ] || { echo "No catalog came out" >&2; exit 1; }
 OUT="$ROOT/catalog"; rm -rf "$OUT/repo"; mkdir -p "$OUT/repo"
-(cd repo; find . -type f ! -name "*.apk" ! -path "./status/*" ! -name "index.xml" ! -name "index.html" ! -name "index.css" ! -name "index.png" | cpio -pdm "$OUT/repo" 2>/dev/null)
+(cd repo; find . -type f ! -name "*.apk" ! -path "./status/*" ! -name "index.xml" ! -name "index.html" ! -name "index.css" ! -name "index.png" | tar -cf - -T - | tar -xf - -C "$OUT/repo")
 cp apks.txt "$OUT/apks.txt"
 keytool -list -v -keystore "$KEY" -storepass:file "$PASS" -alias catalog | sed -n 's/^.*SHA256: //p' | head -1 | tr -d ': ' > "$OUT/fingerprint.txt"
 echo "Catalog ready: $SITE/fdroid/repo?fingerprint=$(cat "$OUT/fingerprint.txt")"

@@ -38,4 +38,8 @@ Without the secret everything still builds, but without your signature, and the 
 
 ## The F-Droid catalog
 
-It has a key of its own that stays on the Mac (`.android/pangalacticmonkey-catalog.p12` and `.pass`; keep a copy of those as well). After publishing, download the release's files into a folder and run `tools/catalog.sh V3.2.1 that-folder`, then commit and push. F-Droid goes by the number alone, so for an app that didn't change, take its file from the release in which it last did: `tools/catalog.sh V3.2.1 changed-apps V3.2.0 the-other-apps`. Until then F-Droid simply offers the version before.
+Nothing to do. Once you press **Publish release**, **After a release** makes the catalog, signs it and puts it online, in about five minutes. An app that only got a new number stays at the release in which it last changed, so nobody is offered an update for nothing.
+
+- If it goes wrong, you get an issue, and F-Droid keeps offering the version before. **Actions → After a release → Run workflow** tries again.
+- Its key is not the one of the apps. It is on the owner's Mac (`.android/pangalacticmonkey-catalog.p12` and `.pass`; keep a copy of those as well) and on GitHub as the secrets `CATALOG_KEY` and `CATALOG_PASS`. Losing it means everyone has to add the catalog again.
+- By hand, on the Mac: `uv tool install fdroidserver`, `tools/catalog-auto.sh`, then commit `catalog` and push.

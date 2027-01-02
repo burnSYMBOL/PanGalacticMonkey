@@ -1,17 +1,20 @@
 name: After a release
 
-# "Make a release" builds from a branch of its own. Once the owner publishes it, that branch becomes part of main.
+# "Make a release" builds from a branch of its own. Once the owner publishes it, that branch becomes part of main, and
+# the F-Droid catalog gets the new apps. If the catalog went wrong, start this by hand: it does the catalog again.
 on:
+  workflow_dispatch:
   release:
     types: [published]
 
 permissions:
   contents: write
   issues: write
+  actions: write
 
 jobs:
   merge:
-    if: startsWith(github.event.release.target_commitish, 'release/V')
+    if: github.event_name == 'release' && startsWith(github.event.release.target_commitish, 'release/V')
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -31,3 +34,39 @@ jobs:
           [ -z "$n" ] || gh issue close "$n" --comment "Published."
       - if: failure()
         run: bash tools/tell.sh "The code of $V isn't in main yet" "The release is out and fine. Its branch \`$BRANCH\` doesn't fit main by itself, so somebody has to merge it by hand."
+
+  catalog:
+    needs: merge
+    if: ${{ !cancelled() && (github.event_name != 'release' || (startsWith(github.event.release.tag_name, 'V') && !github.event.release.prerelease)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency: { group: catalog-update, cancel-in-progress: false }
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - name: Put the catalog's key in place
+        env:
+          KEY: ${{ secrets.CATALOG_KEY }}
+          PASS: ${{ secrets.CATALOG_PASS }}
+        run: |
+          [ -n "$KEY" ] && [ -n "$PASS" ] || { echo "::error::The secrets CATALOG_KEY and CATALOG_PASS are missing. See docs/RELEASING.md"; exit 1; }
+          umask 077; mkdir -p ~/.android
+          printf %s "$KEY" | base64 -d > ~/.android/pangalacticmonkey-catalog.p12
+          printf '%s\n' "$PASS" > ~/.android/pangalacticmonkey-catalog.pass
+      - name: Make the catalog
+        run: |
+          pipx install fdroidserver==2.4.6
+          bash tools/catalog-auto.sh
+      - name: Put it online
+        run: |
+          git config user.name github-actions; git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add catalog
+          git diff --cached --quiet || git commit -qm "Catalog: $(gh release view --json tagName -q .tagName)"
+          git pull -q --rebase origin main; git push -q origin HEAD:main
+          # A push by a workflow starts no other workflow, so this one has to be started.
+          gh workflow run catalog.yml --ref main
+      - if: failure()
+        run: |
+          bash tools/tell.sh "The F-Droid catalog didn't get the new version" "The release on GitHub is fine, and F-Droid keeps offering the version before. [This run]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) says why. To try again: **Actions → After a release → Run workflow**."
