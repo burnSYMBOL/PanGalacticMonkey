@@ -46,7 +46,7 @@ Nothing else runs on its own, and nothing runs while the browser is closed.
 | `Http`, `Downloads`, `FileShare` | Loading and saving files, and handing one to another app |
 | `Pictures` | Tile pictures and site icons. Up to 24 MB in memory, given back when memory runs low |
 | `Phone`, `Qr` | Typing from a phone, and the square code for it |
-| `Show` | Photos and videos from a phone, shown by Android's own player and deleted afterwards. Chunky only |
+| `Show` | Photos and videos from a phone, shown by Android's own player and deleted afterwards. The phone keeps the list and sends each one when it is its turn. Chunky only; Hefty's `HeftyShow` is the same code |
 | `Sync`, `Devices` | Bookmarks, tabs, sent pages, settings and sealed passwords between a person's devices. Chunky only |
 | `Backup`, `BookmarkFile`, `PasswordFile` | Reading and writing backup, bookmark and password files |
 | `Passwords`, `PasswordKeeper`, `Vault` | Saved passwords and their encryption. Chunky only |

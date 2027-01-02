@@ -1,0 +1,2 @@
+- Full-screen video is no longer black on some TVs
+- The player's buttons show on YouTube's phone site

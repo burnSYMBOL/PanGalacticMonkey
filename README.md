@@ -190,7 +190,7 @@
 | Your phone as a touchpad | ❌ | ✅ | ✅ |
 | Photos and videos from your phone on the TV | ❌ | ✅ | ✅ |
 | Swipe, pinch to zoom and pan them from your phone | ❌ | ✅ | ✅ |
-| Progress bar, repeat and full screen for those videos | ❌ | ✅ | ✅ |
+| Pause, skip, repeat and fill the screen with those videos from your phone | ❌ | ✅ | ✅ |
 | Settings and bookmarks of the TV on your phone | ❌ | ✅ After you allow it on the TV | ✅ After you allow it on the TV |
 | Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps |
 | Pointer speed | ✅ | ✅ | ✅ |
@@ -341,6 +341,12 @@
 **[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 
 <img src="docs/art/slide-hefty.jpg" width="100%" alt="Hefty, the first TV browser with Chrome extensions as far as we know: Chromium 159, uBlock Origin included"/>
+
+## 📲 Your photos on the TV
+
+Scan the code in Menu → **Phone and Send to TV…**, choose photos and videos on your phone, and swipe. Pinch to zoom, drag to pan, fill the screen or let a video repeat. The same page is a touchpad and a keyboard, and shows the TV's settings and bookmarks once you allow it. In Chunky and Hefty.
+
+<img src="docs/art/phone-photos.svg" width="100%" alt="Photos and videos from your phone on a Fire TV or Android TV: swipe on the phone and the TV follows, in Chunky and Hefty"/>
 
 ## 🎮 Remote
 
