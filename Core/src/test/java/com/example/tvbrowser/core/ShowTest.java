@@ -12,10 +12,4 @@ public class ShowTest {
         assertEquals(4, Show.fit(3024, 8064, 1920));
         assertEquals(1, Show.fit(4000, 3000, 0));
     }
-
-    @Test public void clockShowsHoursOnlyWhenThereAreAny() {
-        assertEquals("0:07", Show.clock(7_900));
-        assertEquals("12:05", Show.clock(725_000));
-        assertEquals("1:02:03", Show.clock(3_723_000));
-    }
 }

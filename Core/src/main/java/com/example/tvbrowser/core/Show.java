@@ -16,8 +16,6 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.VideoView;
 
@@ -55,7 +53,7 @@ final class Show {
 
     private static final String TAG = "MonkeyShow";
     private static final long ROOM_LEFT = 150_000_000;
-    private static final int STEP_MS = 10_000, BAR_MS = 4000;
+    private static final int STEP_MS = 10_000;
     private static final float MOST = 8;
 
     private static final class Item {
@@ -102,10 +100,7 @@ final class Show {
     private Film film;
     private MediaPlayer player;
     private Bitmap bitmap;
-    private TextView note, time;
-    private View bar;
-    private ProgressBar done;
-    private final Runnable tick = this::tick, hideBar = () -> { if (bar != null) bar.setVisibility(View.GONE); };
+    private TextView note;
     private final Runnable waiting = () -> { if (note != null && have.get(at) == null) note.setVisibility(View.VISIBLE); };
 
     Show(Activity activity, Host h) {
@@ -216,9 +211,9 @@ final class Show {
                 break;
             case "fill": setFill(w.length > 2 && w[2].equals("1")); break;
             case "loop": setLoop(w.length > 2 && w[2].equals("1")); break;
-            case "play": if (video) { film.start(); showBar(); } break;
-            case "pause": if (video) { film.pause(); showBar(); } break;
-            case "seek": if (video && w.length > 2) { film.seekTo(whole(w[2])); showBar(); } break;
+            case "play": if (video) film.start(); break;
+            case "pause": if (video) film.pause(); break;
+            case "seek": if (video && w.length > 2) film.seekTo(whole(w[2])); break;
             case "keep": keep(); break;
             case "close": close(); return "{}";
             default:
@@ -269,8 +264,6 @@ final class Show {
 
     boolean key(KeyEvent e) { return screen != null && screen.dispatchKeyEvent(e); }
 
-    private int dp(float d) { return Math.round(d * a.getResources().getDisplayMetrics().density); }
-
     private TextView text(float size) {
         TextView t = new TextView(a);
         t.setTextColor(Color.WHITE);
@@ -294,33 +287,19 @@ final class Show {
         note = text(18);
         note.setText("Getting it from your phone\u2026");
         all.addView(note, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
-        LinearLayout line = new LinearLayout(a);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(dp(40), dp(20), dp(40), dp(28));
-        line.setBackgroundColor(0x99000000);
-        done = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
-        done.setMax(1000);
-        done.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
-        line.addView(done, new LinearLayout.LayoutParams(0, dp(8), 1));
-        time = text(16);
-        time.setPadding(dp(18), 0, 0, 0);
-        line.addView(time);
-        bar = line;
-        all.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         film.setOnPreparedListener(m -> {
             player = m;
             m.setLooping(loop);
             film.wide = m.getVideoWidth();
             film.high = m.getVideoHeight();
             film.requestLayout();
-            showBar();
         });
         film.setOnErrorListener((m, what, more) -> {
             player = null;
             host.say("This device can't play that kind of video");
             return true;
         });
-        film.setOnCompletionListener(m -> { if (!loop && at + 1 < count) to(at + 1); else showBar(); });
+        film.setOnCompletionListener(m -> { if (!loop && at + 1 < count) to(at + 1); });
         screen.setContentView(all);
         screen.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         host.hideBars(screen);
@@ -338,8 +317,6 @@ final class Show {
     }
 
     private void closed() {
-        photo.removeCallbacks(tick);
-        photo.removeCallbacks(hideBar);
         photo.removeCallbacks(waiting);
         film.stopPlayback();
         album = "";
@@ -349,8 +326,7 @@ final class Show {
         film = null;
         player = null;
         bitmap = null;
-        note = time = null;
-        bar = done = null;
+        note = null;
         moving = false;
         host.work(this::tidy);
         host.pausePage(false);
@@ -374,10 +350,8 @@ final class Show {
         zoom = zoomNow = 1;
         x = y = xNow = yNow = .5f;
         photo.setImageDrawable(null);
-        photo.removeCallbacks(tick);
         photo.removeCallbacks(waiting);
         note.setVisibility(View.GONE);
-        bar.setVisibility(View.GONE);
         boolean video = i != null && i.video;
         // Not gone: it also tells how large the screen is.
         photo.setVisibility(video ? View.INVISIBLE : View.VISIBLE);
@@ -507,30 +481,6 @@ final class Show {
         move();
     }
 
-    // ---- the line under a video ----
-
-    private void showBar() {
-        if (bar == null) return;
-        bar.setVisibility(View.VISIBLE);
-        photo.removeCallbacks(hideBar);
-        photo.removeCallbacks(tick);
-        tick();
-        if (film.isPlaying() || player == null) photo.postDelayed(hideBar, BAR_MS);
-    }
-
-    private void tick() {
-        if (bar == null || bar.getVisibility() != View.VISIBLE) return;
-        int len = film.getDuration(), pos = film.getCurrentPosition();
-        done.setProgress(len > 0 ? (int) (1000L * pos / len) : 0);
-        time.setText((film.isPlaying() ? "" : "\u275A\u275A  ") + clock(pos) + " / " + clock(Math.max(0, len)) + (loop ? "  \u21BB" : ""));
-        photo.postDelayed(tick, 250);
-    }
-
-    static String clock(int ms) {
-        int s = ms / 1000;
-        return s < 3600 ? String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60) : String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
-    }
-
     // ---- the remote ----
 
     private boolean pressed(KeyEvent e) {
@@ -562,7 +512,6 @@ final class Show {
                 else {
                     if (film.isPlaying()) film.pause();
                     else film.start();
-                    showBar();
                 }
                 return true;
             case KeyEvent.KEYCODE_MENU:
@@ -581,7 +530,6 @@ final class Show {
 
     private void skip(int way) {
         film.seekTo(Math.max(0, Math.min(Math.max(0, film.getDuration() - 500), film.getCurrentPosition() + way * STEP_MS)));
-        showBar();
     }
 
     private void pan(int dx, int dy) {
@@ -602,7 +550,6 @@ final class Show {
                         if (screen == null) return;
                         film.seekTo(0);
                         film.start();
-                        showBar();
                     }, this::keep, this::close});
         } else host.menu(new String[] {full, keep, close}, new Runnable[] {flip, this::keep, this::close});
     }
