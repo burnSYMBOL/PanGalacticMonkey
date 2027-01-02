@@ -276,6 +276,8 @@ final class Show {
         host.pausePage(true);
         screen = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
             @Override public boolean dispatchKeyEvent(KeyEvent e) { return pressed(e) || super.dispatchKeyEvent(e); }
+            /** Newer Android says it this way, without a key. */
+            @Override public void onBackPressed() { back(); }
         };
         FrameLayout all = new FrameLayout(a);
         photo = new ImageView(a);
@@ -518,14 +520,18 @@ final class Show {
                 if (!down && !e.isCanceled()) menu(i);
                 return true;
             case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE:
-                if (down) return true;
-                if (zoom > 1.01f) {
-                    zoom = 1;
-                    move();
-                } else close();
+                if (!down) back();
                 return true;
             default: return false;
         }
+    }
+
+    /** From close up to the whole picture first, then out. */
+    private void back() {
+        if (screen != null && zoom > 1.01f) {
+            zoom = 1;
+            move();
+        } else close();
     }
 
     private void skip(int way) {
