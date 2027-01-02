@@ -1,4 +1,4 @@
-- Photos and videos from your phone: swipe, pinch to zoom, repeat, fill the screen
+- Photos and videos from your phone on the TV, with no app on the phone: swipe, pinch to zoom, repeat, fill the screen
 - Change the TV's settings and bookmarks on your phone
 - Sync settings and passwords, send a page to another device
 - Downloads to a USB stick or SD card

@@ -328,6 +328,21 @@
 
 <sub>Measured on an Android TV emulator on a Mac. A real Fire TV will give different numbers. [How we measured, and what is inside](docs/INSIDE.md)</sub>
 
+## 📲 Like AirPlay, for Fire TV and Android TV
+
+**Your photos and videos, from your phone to the TV, with nothing to install on the phone.** Scan a code, choose photos and videos, and swipe: the TV follows.
+
+<img src="docs/art/phone-photos.svg" width="100%" alt="Like AirPlay for Fire TV and Android TV: send photos and videos from an iPhone or Android phone to the TV. Swipe on the phone and the TV follows, in PanGalactic Monkey Chunky and Hefty"/>
+
+- 🎬 **Videos:** pause, skip, repeat and fill the screen from your phone. The controls stay on the phone, so nothing covers the picture  
+- 🖼️ **Photos:** pinch to zoom, drag to pan, swipe to the next one  
+- 📱 **Any phone with a web browser**, iPhone or Android, on the same Wi-Fi. No app and no account  
+- 🔒 **Straight to your TV:** nothing goes through the internet, and it is deleted from the TV when you close it  
+
+In Chunky and Hefty: Menu → **Phone and Send to TV…**. The same page is a touchpad and a keyboard too, and shows the TV's settings and bookmarks once you allow it.
+
+<sub>It shows the photos and videos you choose; it doesn't mirror the phone's screen. AirPlay is a trademark of Apple Inc., which has nothing to do with this project.</sub>
+
 ## 🦍 Chunky
 
 **Firefox add-ons on your TV.** Chunky has Firefox's engine and add-ons such as uBlock Origin, Tampermonkey and Dark Reader, all usable with the remote. It suggests five good ones, one press each, and their buttons can sit in the toolbar: open Dark Reader over the page and watch the page change as you set it. Firefox themes work too. It also saves passwords behind a PIN, keeps videos in a small window, groups tabs, saves pages as PDF, and does nearly everything Slim does. Pick the 32-bit or 64-bit download for your device; if unsure, try both.
@@ -341,12 +356,6 @@
 **[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 
 <img src="docs/art/slide-hefty.jpg" width="100%" alt="Hefty, the first TV browser with Chrome extensions as far as we know: Chromium 159, uBlock Origin included"/>
-
-## 📲 Your photos on the TV
-
-Scan the code in Menu → **Phone and Send to TV…**, choose photos and videos on your phone, and swipe. Pinch to zoom, drag to pan, fill the screen or let a video repeat. The same page is a touchpad and a keyboard, and shows the TV's settings and bookmarks once you allow it. In Chunky and Hefty.
-
-<img src="docs/art/phone-photos.svg" width="100%" alt="Photos and videos from your phone on a Fire TV or Android TV: swipe on the phone and the TV follows, in Chunky and Hefty"/>
 
 ## 🎮 Remote
 
@@ -674,6 +683,9 @@ PanGalactic Monkey Chunky installs Firefox add-ons such as uBlock Origin, Tamper
 
 ### Which Fire TV browser blocks ads, on YouTube too?
 All three editions. Slim and Chunky block ads and trackers on web pages and video ads on YouTube by themselves. Hefty does it with uBlock Origin.
+
+### Can I send photos and videos from my iPhone to a Fire TV or Android TV, like with AirPlay?
+Yes, with Chunky or Hefty. Open Menu → **Phone and Send to TV…** on the TV, scan the code, and choose photos and videos on your phone. They play on the TV, and you swipe, pinch and pause from the phone. It works with Android phones too and needs no app on the phone. It doesn't mirror the phone's screen.
 
 ### Does it work with a Fire TV Stick remote?
 Yes. In all three a pointer moves with the arrow buttons, or you can jump from link to link. You don't need a mouse, a keyboard or an air mouse.
