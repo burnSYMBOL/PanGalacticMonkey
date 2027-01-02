@@ -917,10 +917,10 @@ index 22cba7e7c54fea21d40ef9d27c022ce2d8d605d6..dd94073a62db78f7af843bff44cb7200
                      "",
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..e20c19d55c8bd4eca95edc0b0cc69bc34b045939
+index 0000000000000000000000000000000000000000..166c3cbc9dc5a0dfe3845f31594fcd45858f6c4f
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
-@@ -0,0 +1,332 @@
+@@ -0,0 +1,336 @@
 +// Copyright 2027 burnSYMBOL.com
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -987,7 +987,6 @@ index 0000000000000000000000000000000000000000..e20c19d55c8bd4eca95edc0b0cc69bc3
 +
 +    private final Activity mActivity;
 +    private final Runnable mPausePage;
-+    private final File mFolder;
 +    private final Handler mUi = new Handler(Looper.getMainLooper());
 +    private final List<Item> mItems = new ArrayList<>();
 +    private Dialog mScreen;
@@ -999,13 +998,17 @@ index 0000000000000000000000000000000000000000..e20c19d55c8bd4eca95edc0b0cc69bc3
 +    HeftyShow(Activity activity, Runnable pausePage) {
 +        mActivity = activity;
 +        mPausePage = pausePage;
-+        mFolder = new File(activity.getCacheDir(), "shown");
++    }
++
++    /** Not in the constructor: this is made with the activity, which can't tell its folders yet. */
++    private File folder() {
++        return new File(mActivity.getCacheDir(), "shown");
 +    }
 +
 +    /** Takes away what is left from a browser that was closed in the middle. */
 +    void tidy() {
 +        if (mScreen != null) return;
-+        File[] old = mFolder.listFiles();
++        File[] old = folder().listFiles();
 +        if (old == null) return;
 +        for (File f : old) if (!f.delete()) Log.w(TAG, "can't delete");
 +    }
@@ -1015,15 +1018,16 @@ index 0000000000000000000000000000000000000000..e20c19d55c8bd4eca95edc0b0cc69bc3
 +    /** Returns what the phone says about it. */
 +    String receive(String name, boolean video, InputStream in, long length) throws IOException {
 +        if (length <= 0) return "That file is empty";
-+        if (!mFolder.isDirectory() && !mFolder.mkdirs()) return "Your TV can't keep that";
-+        if (length > mFolder.getUsableSpace() - ROOM_LEFT) {
++        File folder = folder();
++        if (!folder.isDirectory() && !folder.mkdirs()) return "Your TV can't keep that";
++        if (length > folder.getUsableSpace() - ROOM_LEFT) {
 +            return "Your TV doesn't have enough room for that";
 +        }
 +        int dot = name.lastIndexOf('.');
 +        String end = dot < 0 ? "" : name.substring(dot).toLowerCase(Locale.ROOT);
 +        File file;
 +        synchronized (this) {
-+            file = new File(mFolder, mNumber++ + end.replaceAll("[^a-z0-9.]", ""));
++            file = new File(folder, mNumber++ + end.replaceAll("[^a-z0-9.]", ""));
 +        }
 +        if (length > 20_000_000) mUi.post(() -> say("Getting a video from your phone\u2026"));
 +        boolean whole = false;
