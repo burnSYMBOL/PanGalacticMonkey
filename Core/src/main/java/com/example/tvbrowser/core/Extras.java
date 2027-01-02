@@ -42,9 +42,44 @@ public final class Extras {
         store = a.store;
         prefs = a.getSharedPreferences("extras", Context.MODE_PRIVATE);
         devices = new Devices(a, this);
-        show = new Show(a);
+        show = new Show(a, new Show.Host() {
+            @Override public void pausePage(boolean on) {
+                if (on) {
+                    if (Panel.showing() != null) Panel.showing().cancel();
+                    a.tab.setPaused(true);
+                    return;
+                }
+                if (a.tab != null && BrowserActivity.onScreen()) a.tab.setPaused(false);
+                a.focusPage();
+            }
+            @Override public void say(String text) { Ui.toast(a, text); }
+            @Override public void work(Runnable job) { Http.IO.execute(job); }
+            @Override public void hideBars(android.app.Dialog screen) { Edges.hideBars(screen.getWindow(), true); }
+            @Override public void menu(String[] names, Runnable[] jobs) {
+                new Panel(a, "From your phone").rows(rows -> {
+                    for (int i = 0; i < names.length; i++) rows.add(new Panel.Row(names[i], jobs[i]));
+                }).show();
+            }
+            @Override public void keep(java.io.File file, String name) { a.downloads.withPermission(() -> save(file, name)); }
+        });
         Ui.menuPercent = menuPercent();
         readButtons();
+    }
+
+    private void save(java.io.File file, String name) {
+        java.io.File to = Downloads.freeFile(a.downloads.folder(), Downloads.named(name, file.getName()));
+        Http.IO.execute(() -> {
+            boolean ok = false;
+            if (to != null) try (java.io.InputStream in = new java.io.FileInputStream(file); java.io.OutputStream out = new java.io.FileOutputStream(to)) {
+                byte[] part = new byte[65536];
+                for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
+                ok = true;
+            } catch (java.io.IOException e) {
+                android.util.Log.w("Monkey", "keep", e);
+            }
+            boolean done = ok;
+            a.runOnUiThread(() -> Ui.toast(a, done ? "Saved to " + to.getPath() : "It couldn't be saved"));
+        });
     }
 
     boolean on(String name) { return prefs.getBoolean(name, false); }

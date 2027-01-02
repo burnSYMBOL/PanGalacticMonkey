@@ -32,10 +32,10 @@ index 750055e6b2f59a2e204871e5983016a2b727ff77..c66526bc44aed71f7fccfbbe8fb24925
    "java/src/org/chromium/chrome/browser/bare/HeftySyncLine.java",
    "java/src/org/chromium/chrome/browser/bare/HeftyTheme.java",
 diff --git a/chrome/android/java/res/raw/hefty_phone.html b/chrome/android/java/res/raw/hefty_phone.html
-index 9368e14443a87562be4510c819370d74fdd39d28..dd25809f97293f29d271deb9032c56460a6d9464 100644
+index 9368e14443a87562be4510c819370d74fdd39d28..e6f8b86e294159ecad82704d25c055f85c3d8859 100644
 --- a/chrome/android/java/res/raw/hefty_phone.html
 +++ b/chrome/android/java/res/raw/hefty_phone.html
-@@ -22,6 +22,12 @@ small{color:#a79dcb}
+@@ -22,6 +22,21 @@ small{color:#a79dcb}
  #pad{height:260px;margin-top:18px;border:2px solid #4b3b87;border-radius:16px;background:#0d0822;color:#8d80bd;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
  #pad.on{border-color:#6fcf87}
  .three{display:flex;gap:12px}
@@ -44,43 +44,210 @@ index 9368e14443a87562be4510c819370d74fdd39d28..dd25809f97293f29d271deb9032c5646
 +.row button{margin:0;padding:12px 14px}.row .wide{flex:1;text-align:left;font-weight:500;min-width:0;overflow-wrap:anywhere}.row .wide small{display:block;font-weight:400}
 +.row .wide b{float:right;margin-left:10px;color:#6fcf87}.row .wide b i{display:inline-block;width:18px;height:18px;border-radius:9px}
 +.row .less{width:auto}
-+#bar{height:6px;border-radius:3px;background:#3a2a75;margin-top:12px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#6fcf87}
++#view{position:fixed;inset:0;z-index:9;background:#08051a;display:flex;flex-direction:column;padding:10px 12px 14px;touch-action:none;user-select:none;-webkit-user-select:none}
++#view[hidden],#film[hidden],#view button[hidden]{display:none}
++#view button{width:auto;margin:0;padding:12px 14px;font-size:15px}#view button.on{background:#6fcf87;color:#08210f}
++#top{display:flex;justify-content:space-between;align-items:center;gap:10px}#which{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
++#stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
++#frame{position:relative;overflow:hidden;background:#000;border-radius:6px;pointer-events:none}
++#frame img,#frame video{position:absolute;max-width:none;object-fit:fill}#frame span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px}
++#bar{height:4px;border-radius:2px;background:#3a2a75;margin:10px 0;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#6fcf87}
++#film{display:flex;align-items:center;gap:10px;margin-bottom:10px}#seek{accent-color:#6fcf87;flex:1;min-width:0;height:32px;touch-action:auto}#time{font-size:14px;min-width:84px;text-align:right}
++#tools{display:flex;gap:8px}#tools button{flex:1;padding:12px 6px}#tell{margin:8px 0 0;min-height:24px;font-size:14px}
  </style>
  <main>
  <h1>PanGalactic Monkey</h1>
-@@ -35,7 +41,12 @@ small{color:#a79dcb}
+@@ -35,7 +50,19 @@ small{color:#a79dcb}
  <div id="pad" role="application" aria-label="Touchpad"><small>Slide to move, tap to click<br>Hold for more, two fingers to scroll</small></div>
  <div class="three"><button data-k="back">Back</button><button data-k="home">Home</button><button data-k="menu">Menu</button></div>
  <p id="said" role="status"><!--said--></p>
 -<details><summary>Bookmarks</summary>
-+<details><summary>Show photos and videos</summary>
-+<p>They fill the TV's screen and are deleted from it when you close them there.</p>
-+<input type="file" id="shots" accept="image/*,video/*" multiple>
-+<div id="bar" hidden><i></i></div></details>
++<details id="pics"><summary>Show photos and videos</summary>
++<p>Choose as many as you like. Then swipe here and the TV follows. They are deleted from the TV when you close them.</p>
++<input type="file" id="shots" accept="image/*,video/*" multiple></details>
++<div id="view" hidden>
++<div id="top"><b id="which"></b><button data-v="close">Close</button></div>
++<div id="stage"><div id="frame"></div></div>
++<div id="bar"><i></i></div>
++<div id="film" hidden><button data-v="play">Pause</button><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Where in the video"><span id="time"></span></div>
++<div id="tools"><button data-v="prev" aria-label="Previous">&#8249;</button><button data-v="fill">Fill screen</button><button data-v="loop">Repeat</button><button data-v="keep">Save on TV</button><button data-v="next" aria-label="Next">&#8250;</button></div>
++<p id="tell" role="status"></p>
++</div>
 +<details id="menus"><summary>Settings and bookmarks</summary><div id="copy"></div></details>
 +<details><summary>Add bookmarks</summary>
  <button id="star">Save the address above as a bookmark</button>
  <p style="margin-top:18px">Or send all your bookmarks: export them as a file in the browser on your phone or computer, then choose the file here.</p>
  <button id="choose">Choose a bookmark file</button><input type="file" id="file" accept=".html,.htm,text/html" hidden></details>
-@@ -131,6 +142,56 @@ addEventListener('load',function(){
+@@ -131,6 +158,207 @@ addEventListener('load',function(){
      clearTimeout(hold);pad.classList.remove('on');
      if(e.type==='pointerup'&&most===1&&moved<8&&e.timeStamp-began<550)say('t');
    }
 +  var said=document.getElementById('said'),home=at.slice(0,-3),copy=document.getElementById('copy'),menus=document.getElementById('menus');
-+  document.getElementById('shots').onchange=function(){
-+    var files=[].slice.call(this.files),all=files.length,input=this,bar=document.getElementById('bar');
-+    (function next(){
-+      var f=files.shift();if(!f){bar.hidden=true;input.value='';return}
-+      if(f.size>2e9){said.textContent=f.name+' is too large';next();return}
-+      bar.hidden=false;said.textContent='Sending '+(all-files.length)+' of '+all+'\u2026';
-+      var x=new XMLHttpRequest();
-+      x.open('POST',home+'file?'+(/^video/.test(f.type)?'v':'p')+encodeURIComponent(f.name));
-+      x.upload.onprogress=function(e){bar.firstChild.style.width=100*e.loaded/e.total+'%'};
-+      x.onload=function(){said.textContent=x.status===200?x.responseText:"The TV didn't take it";next()};
-+      x.onerror=function(){said.textContent="Can't reach the TV. Is the browser open on it?";bar.hidden=true;input.value=''};
-+      x.send(f);
-+    })();
++  // Photos and videos: the phone holds all that was chosen, shows what the TV shows, and sends each one when it is its turn.
++  var $=function(i){return document.getElementById(i)},view=$('view'),stage=$('stage'),frame=$('frame'),tell=$('tell'),A=null;
++  function film(f){return /^video/.test(f.type)||/\.(mp4|m4v|mov|webm|mkv|3gp)$/i.test(f.name)}
++  function clock(ms){var s=Math.floor(ms/1000);return Math.floor(s/60)+':'+('0'+s%60).slice(-2)}
++  $('shots').onchange=function(){
++    var f=[].slice.call(this.files);this.value='';if(!f.length)return;
++    var id='';while(id.length<12)id+='abcdefghijkmnpqrstuvwxyz23456789'.charAt(Math.random()*32);
++    var size=f.reduce(function(n,x){return n+x.size},0);
++    // Small choices go to the TV at once, so nothing is waited for.
++    A={id:id,files:f,at:0,z:1,x:.5,y:.5,fill:false,loop:false,w:1920,h:1080,have:{},bad:{},said:['new '+f.length+' 0'],up:null,all:f.length<=30&&size<4e8};
++    view.hidden=false;document.documentElement.style.overflow='hidden';tell.textContent='';draw1();talk(A);
 +  };
++  function shut(why){
++    if(!A)return;if(A.up)A.up.x.abort();if(A.url)URL.revokeObjectURL(A.url);
++    A=null;view.hidden=true;frame.textContent='';document.documentElement.style.overflow='';said.textContent=why||'';
++  }
++  // One question at a time. Of several places to zoom to only the last one matters.
++  function say1(what){
++    if(!A)return;
++    if(/^zoom/.test(what)&&/^zoom/.test(A.said[A.said.length-1]||''))A.said.pop();
++    A.said.push(what);if(!A.busy)talk(A);
++  }
++  function talk(B){
++    if(A!==B||B.busy)return;
++    clearTimeout(B.later);B.busy=true;
++    var what=B.said.shift()||'';
++    fetch(home+'show',{method:'POST',body:B.id+' '+what}).then(function(r){if(r.status!==200)throw 0;return r.json()}).then(function(r){
++      B.lost=0;if(A!==B)return;
++      if(!r.open){shut('Closed on the TV.');return}
++      hear(r);
++    }).catch(function(){B.lost=(B.lost||0)+1;if(what)B.said.unshift(what);if(A===B&&B.lost>1)tell.textContent="Can't reach the TV. Is the browser open on it?"}).then(function(){
++      B.busy=false;if(A!==B)return;
++      if(B.said.length&&!B.lost)talk(B);else B.later=setTimeout(function(){talk(B)},B.lost?1500:600);
++    });
++  }
++  function hear(r){
++    if(/^Can't reach/.test(tell.textContent))tell.textContent='';
++    A.have={};r.have.forEach(function(i){A.have[i]=1});
++    if(r.w&&(r.w!==A.w||r.h!==A.h)){A.w=r.w;A.h=r.h}
++    // What was pressed on the remote counts, unless something from here is still on its way.
++    if(!A.said.length&&!touching()){
++      if(r.at!==A.at){A.at=r.at;draw1()}
++      A.fill=r.fill;A.loop=r.loop;A.z=r.z;A.x=r.x;A.y=r.y;place();
++    }
++    A.tv=r;buttons();feed();
++  }
++  function buttons(){
++    var f=A.files[A.at],v=film(f),r=A.tv;
++    $('which').textContent=(A.at+1)+' of '+A.files.length;
++    $('film').hidden=!v;
++    act('fill').className=A.fill?'on':'';act('loop').className=A.loop?'on':'';act('loop').hidden=!v;
++    act('prev').disabled=!A.at;act('next').disabled=A.at===A.files.length-1;
++    if(!v)return;
++    var on=r&&r.video&&r.at===A.at;
++    act('play').textContent=on&&!r.playing?'Play':'Pause';
++    if(on&&!A.seeking&&!A.said.length){$('seek').max=r.len||1;$('seek').value=r.pos}
++    $('time').textContent=on?clock(A.seeking?+$('seek').value:r.pos)+' / '+clock(r.len):'';
++  }
++  function act(n){return view.querySelector('[data-v="'+n+'"]')}
++  // ---- what the TV needs next ----
++  function feed(){
++    var n=A.files.length,i=A.at,want=[i,i+1,i-1,i+2];
++    if(A.all)for(var k=0;k<n;k++)want.push(k);
++    want=want.filter(function(k){return k>=0&&k<n&&!A.have[k]&&!(A.bad[k]>2)});
++    if(!want.length)return;
++    if(A.up){if(A.up.n===want[0]||want[0]!==i)return;A.up.stop=true;A.up.x.abort();return}
++    send1(A,want[0]);
++  }
++  function send1(B,n){
++    var f=B.files[n],x=new XMLHttpRequest(),up=B.up={n:n,x:x},fill=$('bar').firstChild;
++    if(f.size>2e9||B.tv&&f.size>B.tv.room){B.up=null;B.bad[n]=9;if(n===B.at)tell.textContent=f.size>2e9?f.name+' is too large':"Your TV doesn't have enough room for "+f.name;feed();return}
++    function end(why){
++      if(B.up===up)B.up=null;if(A!==B)return;
++      fill.style.width='0';
++      if(why===''){B.have[n]=1;tell.textContent=''}
++      else if(!up.stop){B.bad[n]=(B.bad[n]||0)+1;if(n===B.at)tell.textContent=why}
++      feed();
++    }
++    x.open('POST',home+'file?'+(film(f)?'v':'p')+encodeURIComponent(B.id+'/'+n+'/'+f.name));
++    x.upload.onprogress=function(e){if(n===B.at&&A===B)fill.style.width=100*e.loaded/e.total+'%'};
++    x.onload=function(){end(x.status===200?x.responseText:"The TV didn't take it")};
++    x.onerror=function(){end("It didn't get through to the TV")};x.onabort=function(){end('-')};
++    x.send(f);
++  }
++  // ---- the picture ----
++  function draw1(){
++    var f=A.files[A.at],B=A,n=A.at,url=URL.createObjectURL(f),e=document.createElement(film(f)?'video':'img');
++    if(A.url)URL.revokeObjectURL(A.url);A.url=url;A.e=null;A.z=1;A.x=A.y=.5;
++    frame.textContent='';var name=document.createElement('span');name.textContent=f.name;frame.appendChild(name);
++    function ready(w,h){if(A!==B||A.at!==n||!w)return;A.e=e;A.iw=w;A.ih=h;frame.textContent='';frame.appendChild(e);place()}
++    if(film(f)){e.muted=true;e.playsInline=true;e.setAttribute('playsinline','');e.preload='auto';e.onloadeddata=function(){ready(e.videoWidth,e.videoHeight)};e.src=url+'#t=0.1'}
++    else{e.onload=function(){ready(e.naturalWidth,e.naturalHeight)};e.src=url}
++    size();buttons();
++  }
++  function size(){
++    var by=Math.min(stage.clientWidth/A.w,stage.clientHeight/A.h);
++    A.fw=A.w*by;A.fh=A.h*by;frame.style.width=A.fw+'px';frame.style.height=A.fh+'px';
++  }
++  function inside(m,screen,pic){if(pic<=screen)return .5;var half=screen/2/pic;return Math.max(half,Math.min(1-half,m))}
++  function large(){var w=A.fw/A.iw,h=A.fh/A.ih,s=(A.fill?Math.max(w,h):Math.min(w,h))*A.z;return[A.iw*s,A.ih*s]}
++  function place(){
++    size();if(!A.e)return;
++    var l=large();A.x=inside(A.x,A.fw,l[0]);A.y=inside(A.y,A.fh,l[1]);
++    A.e.style.width=l[0]+'px';A.e.style.height=l[1]+'px';
++    A.e.style.left=A.fw/2-A.x*l[0]+(A.drag||0)+'px';A.e.style.top=A.fh/2-A.y*l[1]+'px';
++  }
++  addEventListener('resize',function(){if(A)place()});
++  function tellZoom(){say1('zoom '+A.z.toFixed(3)+' '+A.x.toFixed(4)+' '+A.y.toFixed(4))}
++  /** Larger or smaller, while what is under the fingers stays there. */
++  function zoomAt(z,px,py){
++    if(!A.e||film(A.files[A.at]))return;
++    var l=large(),fx=A.x+px/l[0],fy=A.y+py/l[1];
++    A.z=Math.max(1,Math.min(8,z));l=large();A.x=fx-px/l[0];A.y=fy-py/l[1];place();
++  }
++  function go(by){var n=A.at+by;if(n<0||n>=A.files.length)return;A.at=n;A.bad[n]=0;draw1();say1('go '+n);feed()}
++  // ---- fingers ----
++  var on={},start=null,tapped=0;
++  function touching(){return Object.keys(on).length>0}
++  function mid(){var k=Object.keys(on),b=frame.getBoundingClientRect(),x=0,y=0;
++    k.forEach(function(i){x+=on[i].x;y+=on[i].y});
++    return{x:x/k.length-b.left-b.width/2,y:y/k.length-b.top-b.height/2,
++      d:k.length>1?Math.hypot(on[k[0]].x-on[k[1]].x,on[k[0]].y-on[k[1]].y):0}}
++  stage.addEventListener('pointerdown',function(e){
++    if(!A)return;stage.setPointerCapture(e.pointerId);on[e.pointerId]={x:e.clientX,y:e.clientY};
++    if(!start)start={x:e.clientX,y:e.clientY,t:e.timeStamp,most:0,way:''};
++    start.most=Math.max(start.most,Object.keys(on).length);start.last=mid();
++  });
++  stage.addEventListener('pointermove',function(e){
++    if(!A||!on[e.pointerId]||!start)return;
++    on[e.pointerId]={x:e.clientX,y:e.clientY};
++    var m=mid(),l=start.last,still=film(A.files[A.at]);start.last=m;
++    if(m.d&&l.d&&!still){
++      A.drag=0;zoomAt(A.z*m.d/l.d,l.x,l.y);var s=large();A.x-=(m.x-l.x)/s[0];A.y-=(m.y-l.y)/s[1];place();tellZoom();return}
++    if(start.most>1)return;
++    var dx=e.clientX-start.x,dy=e.clientY-start.y;
++    if(!start.way&&Math.hypot(dx,dy)>8)start.way=A.z>1.01?'pan':Math.abs(dx)>=Math.abs(dy)?'swipe':A.fill&&!still?'pan':'-';
++    if(start.way==='pan'&&A.e){var g=large();A.x-=(m.x-l.x)/g[0];A.y-=(m.y-l.y)/g[1];place();tellZoom()}
++    if(start.way==='swipe'){A.drag=dx;place()}
++  });
++  function off(e){
++    if(!on[e.pointerId])return;delete on[e.pointerId];
++    if(!A){start=null;return}
++    if(touching()){start.last=mid();return}
++    var s=start,dx=e.clientX-s.x;start=null;A.drag=0;
++    if(e.type==='pointerup'&&s.way==='swipe'&&Math.abs(dx)>45){var was=A.at;go(dx<0?1:-1);if(A.at!==was)return}
++    if(e.type==='pointerup'&&!s.way&&s.most===1){
++      if(film(A.files[A.at]))act('play').click();
++      else if(e.timeStamp-tapped<350){tapped=0;zoomAt(A.z>1.01?1:2.5,s.last.x,s.last.y);tellZoom()}
++      else tapped=e.timeStamp;
++    }
++    place();
++  }
++  stage.addEventListener('pointerup',off);stage.addEventListener('pointercancel',off);
++  stage.addEventListener('contextmenu',function(e){e.preventDefault()});
++  $('seek').oninput=function(){if(A){A.seeking=true;if(A.e&&A.e.duration)A.e.currentTime=this.value/1000;buttons()}};
++  $('seek').onchange=function(){if(A){A.seeking=false;say1('seek '+this.value)}};
++  [].forEach.call(view.querySelectorAll('[data-v]'),function(b){b.onclick=function(){
++    if(!A)return;var w=b.dataset.v;
++    if(w==='prev')go(-1);else if(w==='next')go(1);
++    else if(w==='fill'){A.fill=!A.fill;place();say1('fill '+(A.fill?1:0));buttons()}
++    else if(w==='loop'){A.loop=!A.loop;say1('loop '+(A.loop?1:0));buttons()}
++    else if(w==='play'){var p=!A.tv||A.tv.playing;if(A.tv)A.tv.playing=!p;say1(p?'pause':'play');buttons()}
++    else if(w==='keep'){say1('keep');tell.textContent='Look at your TV'}
++    else{fetch(home+'show',{method:'POST',body:A.id+' close'}).catch(function(){});shut('')}
++  }});
 +  // A copy of the menu that is open on the TV. Drawn again only when it has changed, so the keyboard stays.
 +  var drawn='';
 +  function make(tag,text,to,cls){var e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;to.appendChild(e);return e}
@@ -637,7 +804,7 @@ index bd084f1470f47d12ab53e36d60fd0f1c014b812d..8cbbe6775a8b20b7924eb8f8447a565f
  
      private void pointer() {
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
-index 41b17c9620663a44b289426b3e40c2e580d8c7cc..0d2300266f911088fa79a33ce34954f505e6880e 100644
+index 41b17c9620663a44b289426b3e40c2e580d8c7cc..f2c76f195dfd4284488be32879c20ebdca3dc8f2 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
 @@ -4,7 +4,6 @@
@@ -688,10 +855,21 @@ index 41b17c9620663a44b289426b3e40c2e580d8c7cc..0d2300266f911088fa79a33ce34954f5
          mActivity = activity;
          mRemote = remote;
          mTab = tab;
-+        mShow = new HeftyShow(activity, this::pausePage);
++        mShow = new HeftyShow(activity, HeftyShow.host(activity, this::pausePage));
      }
  
      private static boolean isOn() {
+@@ -148,8 +154,8 @@ public final class HeftyPhone {
+         }
+         ThreadPoolExecutor workers =
+                 new ThreadPoolExecutor(
+-                        2,
+-                        2,
++                        4,
++                        4,
+                         10,
+                         TimeUnit.SECONDS,
+                         new ArrayBlockingQueue<>(8),
 @@ -171,6 +177,7 @@ public final class HeftyPhone {
                          },
                          "HeftyPhone");
@@ -855,12 +1033,15 @@ index 41b17c9620663a44b289426b3e40c2e580d8c7cc..0d2300266f911088fa79a33ce34954f5
              boolean marks = first[1].equals("/" + mCode + "/bookmarks");
              if (length < 0 || length > (marks ? MOST_BOOKMARKS : MOST_TEXT * 4)) {
                  answer(socket, 413, "text/plain", "That's too long");
-@@ -473,6 +621,8 @@ public final class HeftyPhone {
+@@ -473,6 +621,11 @@ public final class HeftyPhone {
          } else if (post && action.equals("pad")) {
              mUi.post(() -> mRemote.pad(body));
              answer(socket, 200, "text/plain", "");
 +        } else if (post && action.equals("panel")) {
 +            answer(socket, 200, "application/json", ask(a -> panel(body, a)));
++        } else if (post && action.equals("show")) {
++            answer(
++                    socket, 200, "application/json", ask(a -> a.onResult(mShow.command(body))));
          } else if (post && action.equals("star")) {
              answer(socket, 200, "text/plain", ask(a -> star(body, a)));
          } else if (post && action.equals("bookmarks")) {
@@ -947,10 +1128,10 @@ index 22cba7e7c54fea21d40ef9d27c022ce2d8d605d6..dd94073a62db78f7af843bff44cb7200
                      "",
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..166c3cbc9dc5a0dfe3845f31594fcd45858f6c4f
+index 0000000000000000000000000000000000000000..3f58811c4850de6d510a4caaa10e091d3b5f8092
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
-@@ -0,0 +1,336 @@
+@@ -0,0 +1,723 @@
 +// Copyright 2027 burnSYMBOL.com
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -958,14 +1139,17 @@ index 0000000000000000000000000000000000000000..166c3cbc9dc5a0dfe3845f31594fcd45
 +package org.chromium.chrome.browser.bare;
 +
 +import android.app.Activity;
++import android.app.ActivityManager;
 +import android.app.Dialog;
 +import android.content.ContentValues;
++import android.content.Context;
 +import android.graphics.Bitmap;
++import android.graphics.Color;
 +import android.graphics.ImageDecoder;
++import android.graphics.Matrix;
++import android.media.MediaPlayer;
 +import android.net.Uri;
 +import android.os.Environment;
-+import android.os.Handler;
-+import android.os.Looper;
 +import android.provider.MediaStore;
 +import android.view.Gravity;
 +import android.view.KeyEvent;
@@ -976,12 +1160,19 @@ index 0000000000000000000000000000000000000000..166c3cbc9dc5a0dfe3845f31594fcd45
 +import android.webkit.MimeTypeMap;
 +import android.widget.FrameLayout;
 +import android.widget.ImageView;
++import android.widget.LinearLayout;
++import android.widget.ProgressBar;
++import android.widget.TextView;
 +import android.widget.VideoView;
 +
 +import org.chromium.base.Log;
 +import org.chromium.base.task.PostTask;
 +import org.chromium.base.task.TaskTraits;
 +import org.chromium.ui.widget.Toast;
++
++import org.json.JSONArray;
++import org.json.JSONException;
++import org.json.JSONObject;
 +
 +import java.io.File;
 +import java.io.FileInputStream;
@@ -992,271 +1183,646 @@ index 0000000000000000000000000000000000000000..166c3cbc9dc5a0dfe3845f31594fcd45
 +import java.util.ArrayList;
 +import java.util.List;
 +import java.util.Locale;
++import java.util.Map;
++import java.util.concurrent.ConcurrentHashMap;
 +
 +/**
-+ * Photos and videos from a phone, on the whole screen of the TV. Android's own player shows them,
-+ * so web pages have nothing to do with it. They are only kept until they are closed, unless someone
-+ * keeps one.
++ * Photos and videos from a phone, on the whole screen of the TV. The phone holds what was chosen there, however much it
++ * is, and sends each one when it is about to be seen. Android's own player shows them, so web pages have nothing to do
++ * with it. They are only kept until they are closed, unless someone keeps one.
 + */
 +final class HeftyShow {
++    /** What differs from browser to browser. */
++    interface Host {
++        void pausePage(boolean on);
++        void say(String text);
++        /** Away from the main thread. */
++        void work(Runnable job);
++        void hideBars(Dialog screen);
++        void menu(String[] names, Runnable[] jobs);
++        void keep(File file, String name);
++    }
++
 +    private static final String TAG = "HeftyShow";
 +    private static final long ROOM_LEFT = 150_000_000;
-+    private static final int STEP_MS = 10_000;
++    private static final int STEP_MS = 10_000, BAR_MS = 4000;
++    private static final float MOST = 8;
 +
 +    private static final class Item {
-+        final File mFile;
-+        final String mName;
-+        final boolean mVideo;
++        final File file;
++        final String name;
++        final boolean video;
 +
-+        Item(File file, String name, boolean video) {
-+            mFile = file;
-+            mName = name;
-+            mVideo = video;
++        Item(File f, String n, boolean v) {
++            file = f;
++            name = n;
++            video = v;
 +        }
 +    }
 +
-+    private final Activity mActivity;
-+    private final Runnable mPausePage;
-+    private final Handler mUi = new Handler(Looper.getMainLooper());
-+    private final List<Item> mItems = new ArrayList<>();
-+    private Dialog mScreen;
-+    private ImageView mPhoto;
-+    private VideoView mFilm;
-+    private int mAt;
-+    private int mNumber;
++    /** Fills the screen when asked to, with the edges of the picture outside of it. */
++    private final class Film extends VideoView {
++        private int wide, high;
 +
-+    HeftyShow(Activity activity, Runnable pausePage) {
-+        mActivity = activity;
-+        mPausePage = pausePage;
++        Film(Context c) { super(c); }
++
++        @Override protected void onMeasure(int w, int h) {
++            super.onMeasure(w, h);
++            int all = View.MeasureSpec.getSize(w), tall = View.MeasureSpec.getSize(h);
++            if (!fill || wide <= 0 || high <= 0) return;
++            float by = Math.max(all / (float) wide, tall / (float) high);
++            setMeasuredDimension(Math.round(wide * by), Math.round(high * by));
++        }
++    }
++
++    private final Activity a;
++    private final Host host;
++    private final Map<Integer, Item> have = new ConcurrentHashMap<>();
++    /** Which choice on which phone this is. Empty while nothing is shown. */
++    private volatile String album = "";
++    private int count, number;
++    private volatile int at;
++    private boolean fill, loop;
++    /** How large, and which point of the picture is in the middle: where it should be, and where it is on its way. */
++    private float zoom = 1, x = .5f, y = .5f, zoomNow = 1, xNow = .5f, yNow = .5f;
++    private boolean moving, sharp;
++
++    private Dialog screen;
++    private ImageView photo;
++    private Film film;
++    private MediaPlayer player;
++    private Bitmap bitmap;
++    private TextView note, time;
++    private View bar;
++    private ProgressBar done;
++    private final Runnable tick = this::tick, hideBar = () -> { if (bar != null) bar.setVisibility(View.GONE); };
++    private final Runnable waiting = () -> { if (note != null && have.get(at) == null) note.setVisibility(View.VISIBLE); };
++
++    HeftyShow(Activity activity, Host h) {
++        a = activity;
++        host = h;
 +    }
 +
 +    /** Not in the constructor: this is made with the activity, which can't tell its folders yet. */
-+    private File folder() {
-+        return new File(mActivity.getCacheDir(), "shown");
-+    }
++    private File folder() { return new File(a.getCacheDir(), "shown"); }
 +
-+    /** Takes away what is left from a browser that was closed in the middle. */
++    /** What is left when the browser was closed in the middle. */
 +    void tidy() {
-+        if (mScreen != null) return;
++        if (screen != null) return;
 +        File[] old = folder().listFiles();
-+        if (old == null) return;
-+        for (File f : old) if (!f.delete()) Log.w(TAG, "can't delete");
++        if (old != null) for (File f : old) if (!f.delete()) Log.w(TAG, "can't delete");
 +    }
 +
 +    // ---- from the phone, away from the main thread ----
 +
-+    /** Returns what the phone says about it. */
-+    String receive(String name, boolean video, InputStream in, long length) throws IOException {
-+        if (length <= 0) return "That file is empty";
++    /**
++     * @param about the album, which one of it, and its name, with a slash in between
++     * @return what the phone says about it, or nothing when it worked
++     */
++    String receive(String about, boolean video, InputStream in, long length) throws IOException {
++        String[] w = about.split("/", 3);
++        if (w.length < 3 || !w[1].matches("[0-9]{1,6}")) return "That has no name";
++        if (length <= 0) return w[2] + " is empty";
++        if (!w[0].equals(album)) return "It was closed on the TV";
++        int n = Integer.parseInt(w[1]);
 +        File folder = folder();
 +        if (!folder.isDirectory() && !folder.mkdirs()) return "Your TV can't keep that";
-+        if (length > folder.getUsableSpace() - ROOM_LEFT) {
-+            return "Your TV doesn't have enough room for that";
++        while (length > folder.getUsableSpace() - ROOM_LEFT) if (!makeRoom(n)) return "Your TV doesn't have enough room for " + w[2];
++        int dot = w[2].lastIndexOf('.');
++        String end = dot < 0 ? "" : w[2].substring(dot).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9.]", "");
++        File f;
++        synchronized (have) {
++            f = new File(folder, number++ + end);
 +        }
-+        int dot = name.lastIndexOf('.');
-+        String end = dot < 0 ? "" : name.substring(dot).toLowerCase(Locale.ROOT);
-+        File file;
-+        synchronized (this) {
-+            file = new File(folder, mNumber++ + end.replaceAll("[^a-z0-9.]", ""));
-+        }
-+        if (length > 20_000_000) mUi.post(() -> say("Getting a video from your phone\u2026"));
 +        boolean whole = false;
-+        try (OutputStream out = new FileOutputStream(file)) {
++        try (OutputStream out = new FileOutputStream(f)) {
 +            byte[] part = new byte[65536];
 +            long left = length;
-+            while (left > 0) {
-+                int n = in.read(part, 0, (int) Math.min(part.length, left));
-+                if (n < 0) break;
-+                out.write(part, 0, n);
-+                left -= n;
-+            }
++            for (int got; left > 0 && (got = in.read(part, 0, (int) Math.min(part.length, left))) > 0; left -= got) out.write(part, 0, got);
 +            whole = left == 0;
 +        } finally {
-+            if (!whole && !file.delete()) Log.w(TAG, "can't delete");
++            if (!whole && !f.delete()) Log.w(TAG, "can't delete");
 +        }
 +        if (!whole) return "The connection was cut off";
-+        mUi.post(() -> add(new Item(file, name, video)));
-+        return "On your TV: " + name;
++        a.runOnUiThread(() -> add(w[0], n, new Item(f, w[2], video)));
++        return "";
++    }
++
++    /** Lets go of the one that is farthest from what is on screen. The phone can send it again. */
++    private boolean makeRoom(int coming) {
++        int far = -1;
++        for (int k : have.keySet()) if (k != at && (far < 0 || Math.abs(k - at) > Math.abs(far - at))) far = k;
++        // Nothing that is nearer makes way for something that is farther.
++        if (far < 0 || Math.abs(far - at) < Math.abs(coming - at)) return false;
++        Item gone = have.remove(far);
++        return gone != null && gone.file.delete();
++    }
++
++    private void delete(List<Item> gone) {
++        host.work(() -> {
++            for (Item i : gone) if (!i.file.delete()) Log.w(TAG, "can't delete");
++        });
++    }
++
++    private void add(String of, int n, Item i) {
++        if (screen == null || !of.equals(album)) {
++            delete(java.util.Collections.singletonList(i));
++            return;
++        }
++        Item old = have.put(n, i);
++        if (old != null) delete(java.util.Collections.singletonList(old));
++        if (n == at) show();
++    }
++
++    /**
++     * What the phone wants: the album, a word and what goes with it. "new 12 0" begins with 12 of them, "go 3", "zoom 2
++     * .5 .5", "fill 1", "loop 1", "play", "pause", "seek 9000", "keep" and "close". Without a word it only asks.
++     *
++     * @return what is on screen
++     */
++    String command(String said) {
++        String[] w = said.trim().split(" ");
++        String what = w.length > 1 ? w[1] : "";
++        if (what.equals("new") && w[0].matches("[a-z0-9]{6,20}") && w.length > 3) {
++            if (a.isFinishing() || a.isDestroyed()) return "{}";
++            forget();
++            album = w[0];
++            count = Math.max(1, whole(w[2]));
++            at = Math.max(0, Math.min(count - 1, whole(w[3])));
++            if (screen == null) open();
++            show();
++        } else if (screen == null || !w[0].equals(album)) return "{}";
++        Item i = have.get(at);
++        boolean video = i != null && i.video;
++        switch (what) {
++            case "go": to(whole(w.length > 2 ? w[2] : "")); break;
++            case "zoom":
++                if (w.length > 4) {
++                    zoom = part(w[2], 1, MOST);
++                    x = part(w[3], 0, 1);
++                    y = part(w[4], 0, 1);
++                    move();
++                }
++                break;
++            case "fill": setFill(w.length > 2 && w[2].equals("1")); break;
++            case "loop": setLoop(w.length > 2 && w[2].equals("1")); break;
++            case "play": if (video) { film.start(); showBar(); } break;
++            case "pause": if (video) { film.pause(); showBar(); } break;
++            case "seek": if (video && w.length > 2) { film.seekTo(whole(w[2])); showBar(); } break;
++            case "keep": keep(); break;
++            case "close": close(); return "{}";
++            default:
++        }
++        return state();
++    }
++
++    private static int whole(String s) {
++        try {
++            return Integer.parseInt(s);
++        } catch (NumberFormatException e) {
++            return 0;
++        }
++    }
++
++    private static float part(String s, float least, float most) {
++        try {
++            float f = Float.parseFloat(s);
++            return f >= least ? Math.min(f, most) : least;
++        } catch (NumberFormatException e) {
++            return least;
++        }
++    }
++
++    private String state() {
++        Item i = have.get(at);
++        JSONArray here = new JSONArray();
++        long room = a.getCacheDir().getUsableSpace() - ROOM_LEFT;
++        for (Map.Entry<Integer, Item> e : have.entrySet()) {
++            here.put(e.getKey());
++            room += e.getValue().file.length(); // it can go
++        }
++        try {
++            JSONObject o = new JSONObject().put("open", true).put("at", at).put("n", count).put("have", here).put("room", room).put("fill", fill).put("loop", loop)
++                    .put("z", zoom).put("x", x).put("y", y).put("w", photo.getWidth()).put("h", photo.getHeight());
++            if (i != null && i.video) {
++                o.put("video", true).put("playing", film.isPlaying()).put("pos", film.getCurrentPosition()).put("len", Math.max(0, film.getDuration()));
++            }
++            return o.toString();
++        } catch (JSONException | IllegalStateException e) {
++            return "{}";
++        }
 +    }
 +
 +    // ---- on screen ----
 +
-+    private void say(String text) {
-+        Toast.makeText(mActivity, text, Toast.LENGTH_LONG).show();
-+    }
++    boolean isOpen() { return screen != null; }
 +
-+    private void add(Item item) {
-+        if (mActivity.isFinishing() || mActivity.isDestroyed()) {
-+            PostTask.postTask(TaskTraits.BEST_EFFORT_MAY_BLOCK, this::tidy);
-+            return;
-+        }
-+        mItems.add(item);
-+        if (mScreen == null) {
-+            mAt = mItems.size() - 1;
-+            open();
-+        } else if (mItems.size() == mAt + 2 && !mItems.get(mAt).mVideo) {
-+            say("More are coming: Right shows the next");
-+        }
++    boolean key(KeyEvent e) { return screen != null && screen.dispatchKeyEvent(e); }
++
++    private int dp(float d) { return Math.round(d * a.getResources().getDisplayMetrics().density); }
++
++    private TextView text(float size) {
++        TextView t = new TextView(a);
++        t.setTextColor(Color.WHITE);
++        t.setTextSize(size);
++        t.setShadowLayer(6, 0, 1, Color.BLACK);
++        return t;
 +    }
 +
 +    private void open() {
-+        mPausePage.run();
-+        mScreen =
-+                new Dialog(mActivity, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
-+                    @Override
-+                    public boolean dispatchKeyEvent(KeyEvent event) {
-+                        return pressed(event) || super.dispatchKeyEvent(event);
-+                    }
-+                };
-+        FrameLayout all = new FrameLayout(mActivity);
-+        mPhoto = new ImageView(mActivity);
-+        mFilm = new VideoView(mActivity);
-+        int fill = FrameLayout.LayoutParams.MATCH_PARENT;
-+        all.addView(mFilm, new FrameLayout.LayoutParams(fill, fill, Gravity.CENTER));
-+        all.addView(mPhoto, new FrameLayout.LayoutParams(fill, fill));
-+        mFilm.setOnErrorListener(
-+                (player, what, more) -> {
-+                    say("This device can't play that kind of video");
-+                    return true;
-+                });
-+        mFilm.setOnCompletionListener(player -> go(1));
-+        mScreen.setContentView(all);
-+        mScreen.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-+        mScreen.setOnDismissListener(dialog -> closed());
-+        mScreen.show();
-+        if (android.os.Build.VERSION.SDK_INT >= 30) {
-+            WindowInsetsController bars = mScreen.getWindow().getInsetsController();
-+            if (bars != null) bars.hide(WindowInsets.Type.systemBars());
-+        }
-+        say("Left and Right: more \u00B7 Menu: keep it \u00B7 Back: close");
-+        show();
++        host.pausePage(true);
++        screen = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
++            @Override public boolean dispatchKeyEvent(KeyEvent e) { return pressed(e) || super.dispatchKeyEvent(e); }
++        };
++        FrameLayout all = new FrameLayout(a);
++        photo = new ImageView(a);
++        photo.setScaleType(ImageView.ScaleType.MATRIX);
++        photo.addOnLayoutChangeListener((v, l, t, r, b, l2, t2, r2, b2) -> place());
++        film = new Film(a);
++        all.addView(film, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
++        all.addView(photo, new FrameLayout.LayoutParams(-1, -1));
++        note = text(18);
++        note.setText("Getting it from your phone\u2026");
++        all.addView(note, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
++        LinearLayout line = new LinearLayout(a);
++        line.setGravity(Gravity.CENTER_VERTICAL);
++        line.setPadding(dp(40), dp(20), dp(40), dp(28));
++        line.setBackgroundColor(0x99000000);
++        done = new ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
++        done.setMax(1000);
++        done.setProgressTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
++        line.addView(done, new LinearLayout.LayoutParams(0, dp(8), 1));
++        time = text(16);
++        time.setPadding(dp(18), 0, 0, 0);
++        line.addView(time);
++        bar = line;
++        all.addView(bar, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
++        film.setOnPreparedListener(m -> {
++            player = m;
++            m.setLooping(loop);
++            film.wide = m.getVideoWidth();
++            film.high = m.getVideoHeight();
++            film.requestLayout();
++            showBar();
++        });
++        film.setOnErrorListener((m, what, more) -> {
++            player = null;
++            host.say("This device can't play that kind of video");
++            return true;
++        });
++        film.setOnCompletionListener(m -> { if (!loop && at + 1 < count) to(at + 1); else showBar(); });
++        screen.setContentView(all);
++        screen.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
++        host.hideBars(screen);
++        screen.setOnDismissListener(d -> closed());
++        screen.show();
++        host.say("Left and Right: more \u00B7 OK: larger \u00B7 Menu: more choices");
++    }
++
++    private void forget() {
++        List<Item> gone = new ArrayList<>(have.values());
++        have.clear();
++        if (!gone.isEmpty()) delete(gone);
++        zoom = zoomNow = 1;
++        x = y = xNow = yNow = .5f;
 +    }
 +
 +    private void closed() {
-+        mFilm.stopPlayback();
-+        mScreen = null;
-+        mPhoto = null;
-+        mFilm = null;
-+        mItems.clear();
-+        mAt = 0;
-+        PostTask.postTask(TaskTraits.BEST_EFFORT_MAY_BLOCK, this::tidy);
++        photo.removeCallbacks(tick);
++        photo.removeCallbacks(hideBar);
++        photo.removeCallbacks(waiting);
++        film.stopPlayback();
++        album = "";
++        forget();
++        screen = null;
++        photo = null;
++        film = null;
++        player = null;
++        bitmap = null;
++        note = time = null;
++        bar = done = null;
++        moving = false;
++        host.work(this::tidy);
++        host.pausePage(false);
 +    }
 +
-+    void close() {
-+        if (mScreen != null) mScreen.dismiss();
-+    }
++    void close() { if (screen != null) screen.dismiss(); }
 +
-+    private void go(int by) {
-+        int to = mAt + by;
-+        if (to < 0 || to >= mItems.size()) return;
-+        mAt = to;
++    private void to(int n) {
++        if (n < 0 || n >= count || n == at) return;
++        at = n;
 +        show();
 +    }
 +
 +    private void show() {
-+        Item item = mItems.get(mAt);
-+        mFilm.stopPlayback();
-+        mPhoto.setImageDrawable(null);
-+        mPhoto.setVisibility(item.mVideo ? View.GONE : View.VISIBLE);
-+        mFilm.setVisibility(item.mVideo ? View.VISIBLE : View.GONE);
-+        if (item.mVideo) {
-+            mFilm.setVideoPath(item.mFile.getPath());
-+            mFilm.start();
-+            return;
++        Item i = have.get(at);
++        film.stopPlayback();
++        player = null;
++        film.wide = film.high = 0;
++        bitmap = null;
++        sharp = false;
++        zoom = zoomNow = 1;
++        x = y = xNow = yNow = .5f;
++        photo.setImageDrawable(null);
++        photo.removeCallbacks(tick);
++        photo.removeCallbacks(waiting);
++        note.setVisibility(View.GONE);
++        bar.setVisibility(View.GONE);
++        boolean video = i != null && i.video;
++        // Not gone: it also tells how large the screen is.
++        photo.setVisibility(video ? View.INVISIBLE : View.VISIBLE);
++        film.setVisibility(video ? View.VISIBLE : View.GONE);
++        if (i == null) photo.postDelayed(waiting, 500);
++        else if (video) {
++            film.setVideoPath(i.file.getPath());
++            film.start();
++        } else {
++            View window = a.getWindow().getDecorView();
++            read(i, Math.max(window.getWidth(), window.getHeight()));
 +        }
-+        View decor = mActivity.getWindow().getDecorView();
-+        int most = Math.max(decor.getWidth(), decor.getHeight());
-+        PostTask.postTask(
-+                TaskTraits.USER_VISIBLE_MAY_BLOCK,
-+                () -> {
-+                    Bitmap read = null;
-+                    try {
-+                        read =
-+                                ImageDecoder.decodeBitmap(
-+                                        ImageDecoder.createSource(item.mFile),
-+                                        (decoder, info, source) ->
-+                                                decoder.setTargetSampleSize(
-+                                                        fit(
-+                                                                info.getSize().getWidth(),
-+                                                                info.getSize().getHeight(),
-+                                                                most)));
-+                    } catch (IOException | RuntimeException | OutOfMemoryError e) {
-+                        Log.w(TAG, "photo", e);
-+                    }
-+                    Bitmap got = read;
-+                    mUi.post(
-+                            () -> {
-+                                if (mScreen == null || mItems.get(mAt) != item) return;
-+                                mPhoto.setImageBitmap(got);
-+                                if (got == null) say("This device can't show that kind of picture");
-+                            });
-+                });
++    }
++
++    private void read(Item i, int most) {
++        host.work(() -> {
++            Bitmap b = null;
++            try {
++                b = ImageReader.read(i.file, most);
++            } catch (IOException | RuntimeException | OutOfMemoryError e) {
++                Log.w(TAG, "photo", e);
++            }
++            Bitmap got = b;
++            a.runOnUiThread(() -> {
++                if (screen == null || have.get(at) != i) return;
++                if (got == null) {
++                    if (bitmap == null) host.say("This device can't show that kind of picture");
++                    return;
++                }
++                bitmap = got;
++                photo.setImageBitmap(got);
++                place();
++            });
++        });
 +    }
 +
 +    /** Halves it as long as it stays sharp on a screen whose longer side is this many pixels. */
-+    static int fit(int width, int height, int most) {
++    static int fit(int w, int h, int most) {
 +        int by = 1;
-+        while (most > 0 && Math.max(width, height) / (by * 2) >= most) by *= 2;
++        while (most > 0 && Math.max(w, h) / (by * 2) >= most) by *= 2;
 +        return by;
 +    }
 +
-+    private boolean pressed(KeyEvent event) {
-+        boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
-+        if (mFilm == null || mItems.isEmpty()) return false;
-+        boolean video = mItems.get(mAt).mVideo;
-+        int key = event.getKeyCode();
++    // ---- larger and smaller ----
++
++    private float size(float times) {
++        float w = photo.getWidth() / (float) bitmap.getWidth(), h = photo.getHeight() / (float) bitmap.getHeight();
++        return (fill ? Math.max(w, h) : Math.min(w, h)) * times;
++    }
++
++    /** Keeps the edges of the picture at the edges of the screen. */
++    private static float inside(float middle, float screen, float picture) {
++        if (picture <= screen) return .5f;
++        float half = screen / 2 / picture;
++        return Math.max(half, Math.min(1 - half, middle));
++    }
++
++    private void place() {
++        if (bitmap == null || photo.getWidth() == 0) return;
++        float s = size(zoomNow), w = bitmap.getWidth() * s, h = bitmap.getHeight() * s, all = photo.getWidth(), tall = photo.getHeight();
++        Matrix m = new Matrix();
++        m.setScale(s, s);
++        m.postTranslate(all / 2 - inside(xNow, all, w) * w, tall / 2 - inside(yNow, tall, h) * h);
++        photo.setImageMatrix(m);
++    }
++
++    /** Goes there smoothly, however seldom the phone says where. */
++    private void move() {
++        if (bitmap == null) return;
++        float s = size(zoom);
++        x = inside(x, photo.getWidth(), bitmap.getWidth() * s);
++        y = inside(y, photo.getHeight(), bitmap.getHeight() * s);
++        Item i = have.get(at);
++        if (zoom > 1.4f && !sharp && i != null) {
++            sharp = true; // once, and only for one that is looked at closely
++            if (!((ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE)).isLowRamDevice()) read(i, 2100);
++        }
++        if (moving) return;
++        moving = true;
++        photo.postOnAnimation(this::step);
++    }
++
++    private void step() {
++        if (screen == null || bitmap == null) {
++            moving = false;
++            return;
++        }
++        zoomNow += (zoom - zoomNow) * .35f;
++        xNow += (x - xNow) * .35f;
++        yNow += (y - yNow) * .35f;
++        moving = Math.abs(zoom - zoomNow) > .002f || Math.abs(x - xNow) > .0005f || Math.abs(y - yNow) > .0005f;
++        if (moving) photo.postOnAnimation(this::step);
++        else {
++            zoomNow = zoom;
++            xNow = x;
++            yNow = y;
++        }
++        place();
++    }
++
++    private void setFill(boolean on) {
++        fill = on;
++        film.requestLayout();
++        place();
++        move();
++    }
++
++    private void setLoop(boolean on) {
++        loop = on;
++        if (player != null) player.setLooping(on);
++    }
++
++    /** The whole picture, then the whole screen, then closer and closer, then the whole picture again. */
++    private void larger() {
++        if (bitmap == null) return;
++        float w = photo.getWidth() / (float) bitmap.getWidth(), h = photo.getHeight() / (float) bitmap.getHeight();
++        boolean same = Math.abs(w / h - 1) < .02f;
++        if (zoom >= 3.9f) {
++            zoom = 1;
++            setFill(false);
++        } else if (zoom > 1.9f) zoom = 4;
++        else if (fill || same) zoom = 2;
++        else {
++            zoom = 1;
++            setFill(true);
++        }
++        move();
++    }
++
++    // ---- the line under a video ----
++
++    private void showBar() {
++        if (bar == null) return;
++        bar.setVisibility(View.VISIBLE);
++        photo.removeCallbacks(hideBar);
++        photo.removeCallbacks(tick);
++        tick();
++        if (film.isPlaying() || player == null) photo.postDelayed(hideBar, BAR_MS);
++    }
++
++    private void tick() {
++        if (bar == null || bar.getVisibility() != View.VISIBLE) return;
++        int len = film.getDuration(), pos = film.getCurrentPosition();
++        done.setProgress(len > 0 ? (int) (1000L * pos / len) : 0);
++        time.setText((film.isPlaying() ? "" : "\u275A\u275A  ") + clock(pos) + " / " + clock(Math.max(0, len)) + (loop ? "  \u21BB" : ""));
++        photo.postDelayed(tick, 250);
++    }
++
++    static String clock(int ms) {
++        int s = ms / 1000;
++        return s < 3600 ? String.format(Locale.ROOT, "%d:%02d", s / 60, s % 60) : String.format(Locale.ROOT, "%d:%02d:%02d", s / 3600, s / 60 % 60, s % 60);
++    }
++
++    // ---- the remote ----
++
++    private boolean pressed(KeyEvent e) {
++        if (film == null) return false;
++        boolean down = e.getAction() == KeyEvent.ACTION_DOWN;
++        Item i = have.get(at);
++        boolean video = i != null && i.video;
++        int key = e.getKeyCode();
 +        switch (key) {
-+            case KeyEvent.KEYCODE_DPAD_LEFT:
-+            case KeyEvent.KEYCODE_DPAD_RIGHT:
-+                if (down) go(key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1);
++            case KeyEvent.KEYCODE_DPAD_LEFT: case KeyEvent.KEYCODE_DPAD_RIGHT:
++                int way = key == KeyEvent.KEYCODE_DPAD_LEFT ? -1 : 1;
++                if (!down) return true;
++                if (video && count == 1) skip(way);
++                else if (zoom > 1.01f && bitmap != null) pan(way, 0);
++                else to(at + way);
 +                return true;
-+            case KeyEvent.KEYCODE_MEDIA_REWIND:
-+            case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
-+            case KeyEvent.KEYCODE_DPAD_UP:
-+            case KeyEvent.KEYCODE_DPAD_DOWN:
-+                boolean on =
-+                        key == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD
-+                                || key == KeyEvent.KEYCODE_DPAD_UP;
-+                if (down && video) {
-+                    mFilm.seekTo(
-+                            Math.max(0, mFilm.getCurrentPosition() + (on ? STEP_MS : -STEP_MS)));
++            case KeyEvent.KEYCODE_MEDIA_REWIND: case KeyEvent.KEYCODE_MEDIA_FAST_FORWARD:
++                if (down && video) skip(key == KeyEvent.KEYCODE_MEDIA_REWIND ? -1 : 1);
++                return true;
++            case KeyEvent.KEYCODE_DPAD_UP: case KeyEvent.KEYCODE_DPAD_DOWN:
++                int side = key == KeyEvent.KEYCODE_DPAD_UP ? -1 : 1;
++                if (down && video) skip(-side);
++                else if (down && bitmap != null) pan(0, side);
++                return true;
++            case KeyEvent.KEYCODE_DPAD_CENTER: case KeyEvent.KEYCODE_ENTER: case KeyEvent.KEYCODE_BUTTON_A:
++            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: case KeyEvent.KEYCODE_MEDIA_PLAY: case KeyEvent.KEYCODE_MEDIA_PAUSE:
++                if (!down || e.getRepeatCount() > 0) return true;
++                if (!video) larger();
++                else {
++                    if (film.isPlaying()) film.pause();
++                    else film.start();
++                    showBar();
 +                }
 +                return true;
-+            case KeyEvent.KEYCODE_DPAD_CENTER:
-+            case KeyEvent.KEYCODE_ENTER:
-+            case KeyEvent.KEYCODE_BUTTON_A:
-+            case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE:
-+            case KeyEvent.KEYCODE_MEDIA_PLAY:
-+            case KeyEvent.KEYCODE_MEDIA_PAUSE:
-+                if (!down || event.getRepeatCount() > 0) return true;
-+                if (!video) go(1);
-+                else if (mFilm.isPlaying()) mFilm.pause();
-+                else mFilm.start();
-+                return true;
 +            case KeyEvent.KEYCODE_MENU:
-+                if (!down && !event.isCanceled()) keep(mItems.get(mAt));
++                if (!down && !e.isCanceled()) menu(i);
 +                return true;
-+            case KeyEvent.KEYCODE_BACK:
-+            case KeyEvent.KEYCODE_ESCAPE:
-+                if (!down) close();
++            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE:
++                if (down) return true;
++                if (zoom > 1.01f) {
++                    zoom = 1;
++                    move();
++                } else close();
 +                return true;
-+            default:
-+                return false;
++            default: return false;
 +        }
 +    }
 +
-+    /** Puts it with the downloads, which needs no permission. */
-+    private void keep(Item item) {
-+        PostTask.postTask(
-+                TaskTraits.USER_VISIBLE_MAY_BLOCK,
-+                () -> {
-+                    String file = item.mFile.getName();
++    private void skip(int way) {
++        film.seekTo(Math.max(0, Math.min(Math.max(0, film.getDuration() - 500), film.getCurrentPosition() + way * STEP_MS)));
++        showBar();
++    }
++
++    private void pan(int dx, int dy) {
++        float s = size(zoom);
++        x += dx * .3f * photo.getWidth() / (bitmap.getWidth() * s);
++        y += dy * .3f * photo.getHeight() / (bitmap.getHeight() * s);
++        move();
++    }
++
++    private void menu(Item i) {
++        if (i == null) return;
++        String full = "Fill the screen: " + (fill ? "On" : "Off"), keep = "Save it on this TV", close = "Close";
++        Runnable flip = () -> { if (screen != null) setFill(!fill); };
++        if (i.video) {
++            host.menu(new String[] {full, "Repeat the video: " + (loop ? "On" : "Off"), "From the beginning", keep, close}, new Runnable[] {flip,
++                    () -> { if (screen != null) setLoop(!loop); },
++                    () -> {
++                        if (screen == null) return;
++                        film.seekTo(0);
++                        film.start();
++                        showBar();
++                    }, this::keep, this::close});
++        } else host.menu(new String[] {full, keep, close}, new Runnable[] {flip, this::keep, this::close});
++    }
++
++    private void keep() {
++        Item i = screen == null ? null : have.get(at);
++        if (i != null) host.keep(i.file, i.name);
++    }
++
++    /** No larger than it has to be, and the right way up. */
++    private static final class ImageReader {
++        static Bitmap read(File f, int most) throws IOException {
++            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(f), (d, info, s) ->
++                    d.setTargetSampleSize(fit(info.getSize().getWidth(), info.getSize().getHeight(), most)));
++        }
++    }
++
++    /** What belongs to this browser. */
++    static Host host(Activity activity, Runnable pausePage) {
++        return new Host() {
++            @Override
++            public void pausePage(boolean on) {
++                if (on) pausePage.run();
++            }
++
++            @Override
++            public void say(String text) {
++                Toast.makeText(activity, text, Toast.LENGTH_LONG).show();
++            }
++
++            @Override
++            public void work(Runnable job) {
++                PostTask.postTask(TaskTraits.USER_VISIBLE_MAY_BLOCK, job);
++            }
++
++            @Override
++            public void hideBars(Dialog screen) {
++                screen.getWindow()
++                        .getDecorView()
++                        .post(
++                                () -> {
++                                    if (!screen.isShowing()
++                                            || android.os.Build.VERSION.SDK_INT < 30) {
++                                        return;
++                                    }
++                                    WindowInsetsController bars =
++                                            screen.getWindow().getInsetsController();
++                                    if (bars != null) bars.hide(WindowInsets.Type.systemBars());
++                                });
++            }
++
++            @Override
++            public void menu(String[] names, Runnable[] jobs) {
++                HeftyMenu menu = new HeftyMenu(activity, "From your phone");
++                for (int i = 0; i < names.length; i++) menu.add(names[i], "", jobs[i]);
++                menu.show();
++            }
++
++            /** Puts it with the downloads, which needs no permission. */
++            @Override
++            public void keep(File file, String name) {
++                work(
++                        () -> {
++                    String own = file.getName();
 +                    String type =
 +                            MimeTypeMap.getSingleton()
 +                                    .getMimeTypeFromExtension(
-+                                            file.substring(file.lastIndexOf('.') + 1));
++                                            own.substring(own.lastIndexOf('.') + 1));
 +                    ContentValues about = new ContentValues();
-+                    about.put(MediaStore.MediaColumns.DISPLAY_NAME, item.mName);
++                    about.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
 +                    if (type != null) about.put(MediaStore.MediaColumns.MIME_TYPE, type);
 +                    about.put(
 +                            MediaStore.MediaColumns.RELATIVE_PATH,
@@ -1265,14 +1831,14 @@ index 0000000000000000000000000000000000000000..166c3cbc9dc5a0dfe3845f31594fcd45
 +                    Uri to = null;
 +                    try {
 +                        to =
-+                                mActivity
++                                activity
 +                                        .getContentResolver()
 +                                        .insert(
 +                                                MediaStore.Downloads.EXTERNAL_CONTENT_URI, about);
 +                        if (to != null) {
-+                            try (InputStream in = new FileInputStream(item.mFile);
++                            try (InputStream in = new FileInputStream(file);
 +                                    OutputStream out =
-+                                            mActivity.getContentResolver().openOutputStream(to)) {
++                                            activity.getContentResolver().openOutputStream(to)) {
 +                                byte[] part = new byte[65536];
 +                                for (int n; (n = in.read(part)) > 0; ) out.write(part, 0, n);
 +                                saved = true;
@@ -1280,11 +1846,13 @@ index 0000000000000000000000000000000000000000..166c3cbc9dc5a0dfe3845f31594fcd45
 +                        }
 +                    } catch (IOException | RuntimeException e) {
 +                        Log.w(TAG, "keep", e);
-+                        if (to != null) mActivity.getContentResolver().delete(to, null, null);
++                        if (to != null) activity.getContentResolver().delete(to, null, null);
 +                    }
 +                    String said = saved ? "Saved to Downloads" : "It couldn't be saved";
-+                    mUi.post(() -> say(said));
-+                });
++                    activity.runOnUiThread(() -> say(said));
++                        });
++            }
++        };
 +    }
 +}
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftySync.java

@@ -108,7 +108,7 @@ final class Phone {
             stop();
             return false;
         }
-        workers = new ThreadPoolExecutor(2, 2, 10, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8),
+        workers = new ThreadPoolExecutor(4, 4, 10, TimeUnit.SECONDS, new ArrayBlockingQueue<>(8),
                 new ThreadPoolExecutor.DiscardPolicy());
         ServerSocket mine = server;
         ThreadPoolExecutor pool = workers;
@@ -214,6 +214,7 @@ final class Phone {
             answer(s, 200, "text/plain", ask(a -> screen.bookmarks(found, a)));
         } else if (pad != null && post && action.equals("pad")) answer(s, 200, "text/plain", ask(a -> pad.pad(body, a)));
         else if (pad != null && action.equals("panel")) answer(s, 200, "application/json", ask(a -> pad.panel(body, a)));
+        else if (pad != null && post && action.equals("show")) answer(s, 200, "application/json", ask(a -> a.on(pad.show.command(body))));
         else answer(s, 404, "text/plain", "Not found");
     }
 

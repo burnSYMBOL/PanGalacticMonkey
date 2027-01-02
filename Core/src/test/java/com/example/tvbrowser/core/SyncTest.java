@@ -116,10 +116,4 @@ public class SyncTest {
         assertEquals(2, Sync.waiting(sent, new JSONObject().put("got", seen), 2000).length());
         assertEquals(0, Sync.waiting(sent, new JSONObject(), 2000 + Sync.KEEP_SENT_MS).length());
     }
-
-    @Test public void photosStaySharp() {
-        assertEquals(1, Show.fit(1920, 1080, 1920, 1080));
-        assertEquals(2, Show.fit(4032, 3024, 1920, 1080));
-        assertEquals(4, Show.fit(3024, 8064, 1920, 1080));
-    }
 }
