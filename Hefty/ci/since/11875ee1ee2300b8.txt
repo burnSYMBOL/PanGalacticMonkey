@@ -1,0 +1,4 @@
+fe2a902dd4be7c1e78b4898955791d72bc7dea7cbaa8df3ff11e9860eb2444fe
+chrome/android/java/res/raw/hefty_phone.html
+chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
+chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
