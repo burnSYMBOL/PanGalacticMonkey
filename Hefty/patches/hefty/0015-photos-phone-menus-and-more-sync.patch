@@ -637,7 +637,7 @@ index bd084f1470f47d12ab53e36d60fd0f1c014b812d..8cbbe6775a8b20b7924eb8f8447a565f
  
      private void pointer() {
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
-index 41b17c9620663a44b289426b3e40c2e580d8c7cc..4a57c5cd2931d5375db6aaff2aafdaced7eac421 100644
+index 41b17c9620663a44b289426b3e40c2e580d8c7cc..0d2300266f911088fa79a33ce34954f505e6880e 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
 @@ -4,7 +4,6 @@
@@ -700,7 +700,7 @@ index 41b17c9620663a44b289426b3e40c2e580d8c7cc..4a57c5cd2931d5375db6aaff2aafdace
      }
  
      public void stop() {
-@@ -375,6 +382,124 @@ public final class HeftyPhone {
+@@ -375,6 +382,126 @@ public final class HeftyPhone {
          if (!model.finishLoadingBookmarkModel(work)) answer.onResult("Try again in a moment");
      }
  
@@ -749,6 +749,8 @@ index 41b17c9620663a44b289426b3e40c2e580d8c7cc..4a57c5cd2931d5375db6aaff2aafdace
 +
 +    private void askForMenus() {
 +        String code = mCode;
++        // Asked again while the question is still there: one is enough.
++        HeftyMenu.close();
 +        HeftyMenu menu = new HeftyMenu(mActivity, "Show the menus on your phone?");
 +        menu.add(
 +                "Allow",
@@ -825,7 +827,7 @@ index 41b17c9620663a44b289426b3e40c2e580d8c7cc..4a57c5cd2931d5375db6aaff2aafdace
      private void enter(Callback<String> answer) {
          // Typing doesn't need the page to have the focus, but a key does.
          Tab tab = mTab.get();
-@@ -400,6 +525,27 @@ public final class HeftyPhone {
+@@ -400,6 +527,27 @@ public final class HeftyPhone {
                      length = Integer.parseInt(line.substring(15).trim());
                  }
              }
@@ -853,7 +855,7 @@ index 41b17c9620663a44b289426b3e40c2e580d8c7cc..4a57c5cd2931d5375db6aaff2aafdace
              boolean marks = first[1].equals("/" + mCode + "/bookmarks");
              if (length < 0 || length > (marks ? MOST_BOOKMARKS : MOST_TEXT * 4)) {
                  answer(socket, 413, "text/plain", "That's too long");
-@@ -473,6 +619,8 @@ public final class HeftyPhone {
+@@ -473,6 +621,8 @@ public final class HeftyPhone {
          } else if (post && action.equals("pad")) {
              mUi.post(() -> mRemote.pad(body));
              answer(socket, 200, "text/plain", "");

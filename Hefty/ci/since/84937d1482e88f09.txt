@@ -1,0 +1,2 @@
+11875ee1ee2300b8101ffb83e3016c9ebad615f31d9fca8a5ef196e1ecc14502
+chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPhone.java
