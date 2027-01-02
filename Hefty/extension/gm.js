@@ -50,8 +50,17 @@ function (script, run) {
   gm.GM_openInTab = function (u, o) { send({ what: 'tab', url: new URL(u, here).href, behind: o === true || !!o && o.active === false }); return { closed: false, close: function () {} }; };
   gm.GM_setClipboard = function (t) { navigator.clipboard.writeText(String(t)).catch(function () {}); };
   gm.GM_log = console.log.bind(console);
-  gm.GM_registerMenuCommand = function () { return 0; };
-  gm.GM_unregisterMenuCommand = function () {};
+  // Its commands stand in the menu of this extension. A press there comes back as an event whose name only this script knows.
+  var commands = {}, last = 0, pressed = '';
+  gm.GM_registerMenuCommand = function (name, f, o) {
+    if (!script.menu) return 0;
+    if (!pressed) hear(pressed = 'm' + Math.random() + Math.random(), function (e) { var c = commands[detail(e)]; if (c) c(new MouseEvent('click')); });
+    var id = o && typeof o === 'object' && o.id != null ? o.id : ++last;
+    commands[id] = f;
+    send({ what: 'command', key: String(id), name: String(name), event: pressed });
+    return id;
+  };
+  gm.GM_unregisterMenuCommand = function (id) { if (commands[id]) { delete commands[id]; send({ what: 'command', key: String(id) }); } };
   gm.GM_notification = function (o) {
     var b = doc.createElement('div');
     b.style.cssText = 'all:initial;position:fixed;z-index:2147483647;left:50%;bottom:32px;transform:translateX(-50%);max-width:80vw;padding:12px 20px;border-radius:14px;background:#1f1147;color:#fff;font:500 18px system-ui';
@@ -95,7 +104,7 @@ function (script, run) {
     return { abort: function () { if (!over) { over = true; if (d.onabort) d.onabort({ status: 0 }); } } };
   };
 
-  var info = { script: { name: script.name, version: script.version, description: script.about }, scriptHandler: 'Hefty Monkey', version: '3.5' };
+  var info = { script: { name: script.name, version: script.version, description: script.about }, scriptHandler: 'Hefty Monkey', version: '3.6' };
   var GM = { info: info };
   Object.keys(gm).forEach(function (k) {
     GM[k.slice(3)] = function () { var a = arguments; return new Promise(function (ok) { ok(gm[k].apply(null, a)); }); };
