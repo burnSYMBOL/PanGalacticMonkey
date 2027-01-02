@@ -475,7 +475,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     GeckoSession openPopup() {
         closePopup(); // another add-on's
         GeckoTab under = (GeckoTab) tab, t = (GeckoTab) openTab(null, under, false);
-        t.becomePopup(new PopupView(this, extras().popupPercent(), () -> closeTab(t)));
+        t.becomePopup(new PopupView(this, extras().popupPercent(), !Kind.TOUCH && store.cursorMode, () -> closeTab(t)));
         under.underPopup = true;
         switchTo(t);
         return t.session;

@@ -396,6 +396,7 @@ final class GeckoTab extends Tab {
     public void scroll(float x, float y, float dx, float dy) {
         if (fullscreen || !session.isOpen()) return;
         if (sheet != null) {
+            if (sheet.pan(dy)) return;
             x = Math.max(1, Math.min(sheet.pageX(x), view.getWidth() - 1));
             y = Math.max(1, Math.min(sheet.pageY(y), view.getHeight() - 1));
         }
