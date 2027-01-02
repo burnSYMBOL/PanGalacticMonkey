@@ -43,7 +43,9 @@
 
 ## Three editions. Three ways to power them.
 
-**[Which one is right for my device?](https://burnsymbol.github.io/PanGalacticMonkey/choose.html)** Pick your Fire TV, TV or phone and see what runs on it.
+<a href="https://burnsymbol.com/pick-your-device/"><img src="docs/art/pick-device.svg" width="100%" alt="Pick your device: see whether Slim, Chunky or Hefty is recommended for your Fire TV, TV box, tablet or phone"/></a>
+
+**[Pick your device](https://burnsymbol.com/pick-your-device/)** and see which one is recommended, which ones run and which don't. Over 120 Fire TVs, TV boxes, tablets and more are in the list.
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
 |:--|:--|:--|:--|
@@ -55,54 +57,129 @@
 | **Best for** | Any Fire TV with Fire OS | Add-on fans, 2 GB of memory | 2 GB sticks, Fire OS 8+ |
 | | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) | [**Download**](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) |
 
-<details>
-<summary><b>📊 Everything compared: which edition can do what</b></summary>
-<br>
+## 📊 Every feature, side by side
+
+**What each one is missing**
+
+| 🐒 **Slim** has no… | 🦍 **Chunky** has no… | 🏋️ **Hefty** has no… |
+|:--|:--|:--|
+| Extensions or store themes | Chrome extensions | Firefox add-ons |
+| Saved passwords or addresses | Password maker or 2FA codes | Translation on the device |
+| Tab groups, PDF or printing | Video player of its own | Frame counter |
+| Small window for videos | Reading list or side tabs | Support for Fire OS 7 and older |
+| Phone touchpad or sync | Automatic backups | |
+| Camera, microphone or location for websites | Pausing of downloads | |
+
+**All 103 compared.** Press a group to open it.
 
 ✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no
 
+<details open>
+<summary><b>🌐 Basics</b> (14)</summary>
+<br>
+
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
 |:--|:--|:--|:--|
-| **BASICS** | | | |
 | Web engine | Android WebView, kept up to date by the device | Firefox (GeckoView 162) | Chromium 159 |
 | Download | **120 KB** | 86 to 88 MB | 139 MB (32-bit), 149 MB (64-bit) |
 | Android | 5.0 or newer | 8.0 or newer | 10 or newer, about 2 GB of memory |
-| Fire TV | Every Fire OS model, but not Vega OS | Fire OS 7 or newer, so most sticks | 4K and 4K Max (2nd gen), 4K Plus |
+| Fire TV | Fire OS 5 or newer, but not Vega OS | Fire OS 7 or newer, best with 2 GB of memory | Fire OS 8 or newer with 2 GB, such as 4K Plus, and 4K and 4K Max (2nd gen) |
 | Phones and tablets | ✅ Touch version | ✅ Touch version | ✅ Same app |
-| **ADS AND EXTENSIONS** | | | |
+| Tabs, bookmarks, history and downloads | ✅ | ✅ | ✅ |
+| History goes back | 20 pages | 20 pages | ✅ As far as you keep it |
+| Request the desktop site | ✅ | ✅ | ✅ |
+| Zoom | ✅ | ✅ | ✅ |
+| Turn JavaScript off | ✅ | ✅ | ✅ |
+| Choose your search engine | ✅ Eight, or your own | ✅ Eight, or your own | ✅ |
+| Choose the download folder | ✅ | ✅ | ✅ |
+| Pause downloads and go on later | ❌ | ❌ | ✅ |
+| Save pictures and videos by holding OK | ✅ | ✅ | ✅ |
+
+</details>
+
+<details open>
+<summary><b>🛡️ Ads, extensions and userscripts</b> (11)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Ad blocker | ✅ Built in, with your own lists | 🧩 uBlock Origin, a Firefox add-on | ✅ uBlock Origin included |
+| Allow ads on sites you like | ✅ | 🧩 In uBlock Origin | ✅ In uBlock Origin |
 | YouTube without ads | ✅ Built in | ✅ Built in | ✅ Built in, and through uBlock Origin |
 | Hide cookie pop-ups | ✅ Off at first | 🧩 Suggested add-on | ✅ Off at first, in uBlock Origin |
 | Extensions | ❌ | ✅ **Firefox add-ons**, five suggested ones | ✅ **Chrome extensions** |
+| Open extensions as a pop-up, full screen or a slide card | ❌ | ✔️ Over the page | ✅ |
+| Install an extension from a file or address | ❌ | ✅ .xpi | ✅ .crx |
 | Extension buttons in the toolbar | ❌ | ✅ Asks after each install | ✅ |
 | Extensions update by themselves | ❌ | ✅ Off at first | ✅ |
 | Userscripts | ✅ Built in | 🧩 With Tampermonkey | ✅ Built in, or with Tampermonkey |
 | Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | ✅ Off at first |
-| **VIDEO** | | | |
+
+</details>
+
+<details>
+<summary><b>🎬 Video</b> (8)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Fix blue videos on Fire TV | ✅ Costs smoothness | ✅ Hardly any cost | ✅ Off at first |
 | Smoother videos: skips 4K, 60 fps and AV1 | ❌ | ✅ Off at first | ✅ On for TVs |
 | Match the TV's refresh rate to the video | ❌ | ✅ On TV, off at first | ✅ On TV, off at first |
 | Small window while you use other apps | ❌ | ✅ Off at first, where Android allows it | ✅ A button in the full-screen player |
+| Own player: skip 10 seconds, speed, subtitles, quality | ❌ | ❌ | ✅ |
+| Download the video that is playing | ✔️ Where the site offers a file | ✔️ Where the site offers a file | ✅ From many sites |
+| Show the frames a second of a video | ❌ | ✅ | ❌ |
 | Go on with a stopped YouTube video from another site | ✅ | ✅ | ✅ |
-| **READING AND TABS** | | | |
+
+</details>
+
+<details>
+<summary><b>🗂️ Reading and tabs</b> (17)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Find on the page | ✅ | ✅ | ✅ |
 | Reader view | ✅ | ✅ | ✅ |
 | Translate pages | ✅ Through Google | ✅ Through Google, or on the device if it's 64-bit | ✅ Through Google |
+| Translate with your own LibreTranslate server | ❌ | ❌ | ✅ |
 | Reopen closed tabs | ✅ | ✅ With a list of them, off at first | ✅ |
 | Undo a closed tab or a deleted bookmark | ❌ | ✅ | ✅ |
 | Tabs come back next time | ✅ On TV, off at first | ✅ On TV, off at first | ✅ |
 | Tab groups | ❌ | ✅ | ✅ |
+| Tabs in a list at the side | ❌ | ❌ | ✅ On wide screens |
+| Reading list | ❌ | ❌ | ✅ |
 | Open a link in a private tab | ❌ | ✅ | ✅ |
 | Save a page as PDF, or print it | ❌ | ✅ | ✅ |
 | Copy a picture | ❌ | ✅ | ✅ |
 | Ask for a name before saving a file | ❌ | ✅ Off at first | ✅ |
 | Pictures of the open tabs | ❌ | ✅ Off at first | ✅ |
-| Private browsing | ✅ | ✅ | ✅ |
-| **PASSWORDS AND FORMS** | | | |
+| Private browsing | ✅ | ✅ | ✅ Incognito |
+| Lock private tabs behind the screen lock | ❌ | ❌ | ✅ Where the device has one |
+
+</details>
+
+<details>
+<summary><b>🔑 Passwords and forms</b> (5)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Saved passwords | ❌ | ✅ Encrypted, with a PIN, off at first | ✅ Encrypted, with a PIN, off at first |
+| Make strong passwords | ❌ | ❌ | ✅ |
+| Two-step sign-in codes (2FA) | ❌ | ❌ | ✅ |
 | Import passwords from other apps | ❌ | ✅ 11 apps and browsers | ✅ The same ones, where the device has a file app |
 | Fill in addresses | ❌ | ✅ With the PIN | ✅ With the PIN |
-| **REMOTE AND TYPING** | | | |
+
+</details>
+
+<details>
+<summary><b>🎮 Remote and typing</b> (9)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Pointer and link-by-link control | ✅ | ✅ | ✅ On devices that report themselves as a TV |
 | Type from your phone, send pages to the TV | ✅ | ✅ | ✅ |
 | Your phone as a touchpad | ❌ | ✅ | ✅ |
@@ -112,18 +189,49 @@
 | Give spare remote buttons a job | ❌ | ✅ | ✅ |
 | Keyboard shortcuts | ❌ | ✅ | ✅ |
 | Paste an address and go | ❌ | ✅ | ✅ |
-| **WHAT SITES MAY USE** | | | |
+
+</details>
+
+<details>
+<summary><b>🔒 Privacy and what sites may use</b> (10)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Camera, microphone and location | ❌ | ✅ Asks first | ✅ Asks first |
 | Notifications from websites | ❌ | ✅ While the browser runs, asks first | ✅ Asks first |
 | Private DNS | ❌ | ✅ Off at first | ✅ |
 | Block trackers and their cookies | ✔️ With its ad blocker | ✅ Off at first | ✅ With uBlock Origin |
-| **ON PHONES AND TABLETS** | | | |
+| Block known dangerous sites | ❌ | ✅ With tracker blocking, off at first | ✅ With the lists in uBlock Origin |
+| Secure connections only | ❌ | ❌ | ✅ |
+| Remove tracking from links | ❌ | ❌ | ✅ Off at first, in uBlock Origin |
+| Hide your local network address in calls | ❌ | ❌ | ✅ |
+| Hardened JavaScript | ❌ | ❌ | ✅ Off at first, slower |
+| Clear chosen data on exit | ❌ | ❌ | ✅ You choose what |
+
+</details>
+
+<details>
+<summary><b>📱 On phones and tablets</b> (4)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Address bar at the bottom | ✅ | ✅ | ✅ |
 | Swipe over the bar to change tabs | ✅ | ✅ | ✅ |
 | Pull down to reload | ✅ | ✅ | ✅ |
 | Share pages and links | ✅ | ✅ | ✅ |
-| **MAKE IT YOURS** | | | |
+
+</details>
+
+<details>
+<summary><b>🎨 Make it yours</b> (18)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Light and dark | ✅ | ✅ | ✅ |
+| Pure black for AMOLED screens | ❌ | ❌ | ✅ |
 | Dark web pages | ✅ Built in, one button | ✅ Built in, one button, or with Dark Reader | ✅ Built in, one button, or with Dark Reader |
 | Highlight color | ✅ Any color | ✅ Any color | ✅ Any color |
 | Themes from a store | ❌ | ✅ Firefox themes | ✅ Chrome themes |
@@ -134,21 +242,32 @@
 | Most visited sites on the start page | ❌ | ✅ Off at first | ✅ Off at first |
 | Icons of the websites in lists | ❌ | ✅ | ✅ |
 | Choose and sort the toolbar buttons | ✅ | ✅ | ✅ |
+| Choose and sort the menu entries | ❌ | ❌ | ✅ |
 | Bigger menu text | ❌ | ✅ | ✔️ Follows the device |
 | Several pages at startup | ❌ | ✅ | ✅ |
 | A website on the home screen | ❌ | ✅ Where the device allows it | ✅ Where the device allows it |
 | Low-memory mode | ✅ Off at first | ✅ On at first | ✅ Off at first |
 | Drops extras by itself when memory runs out | ❌ | ✅ On at first | ✅ |
-| **YOUR DATA** | | | |
+
+</details>
+
+<details>
+<summary><b>💾 Your data</b> (7)</summary>
+<br>
+
+| | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
+|:--|:--|:--|:--|
 | Import and export bookmarks | ✅ Files of every common browser | ✅ Files of every common browser | ✅ Files of every common browser |
 | Backup and restore | ✅ | ✅ Also reads Slim's, and the other way round | ✅ Also reads Slim's and Chunky's, and the other way round |
+| Automatic encrypted backups | ❌ | ❌ | ✅ Daily, weekly or monthly |
+| Move everything to a device nearby | ❌ | ❌ | ✅ Over Wi-Fi Direct |
 | Sync bookmarks and tabs without an account | ❌ | ✅ Between your devices on the same Wi-Fi, off at first | ✅ The same, and between Chunky and Hefty |
 | Clear browsing data | ✅ | ✅ | ✅ |
 | Update notices | ✅ Picks the right file | ✅ Picks the right file | ✅ |
 
-**Why the difference?** Slim leaves out what would take it much past 120 KB. Chunky has room for more, and what costs memory or speed is off until you turn it on.
-
 </details>
+
+**Why the difference?** Slim leaves out what would take it much past 120 KB. Chunky has room for more, and what costs memory or speed is off until you turn it on. Hefty is a whole Chromium of our own, so it can do the most, but it needs a newer device.
 
 **On a phone or tablet?** Take a file that starts with **Mobile-** ([Slim or Chunky](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)). You tap and swipe instead of using a remote. Hefty is one app for both.
 
@@ -233,7 +352,7 @@
 ## 📖 Everything else
 
 <details>
-<summary><b>All features of Slim and Chunky</b></summary>
+<summary><b>How the features work, in detail</b></summary>
 <br>
 
 **🎨 Themes**
@@ -256,10 +375,10 @@
 - Press one to try it on. Colors and pictures go on the toolbar, and the menus take the same colors  
 - Themes with a light and a dark look switch between the two  
 
-**🗂️ Pictures of the Tabs (Chunky)**
+**🗂️ Pictures of the Tabs (Chunky & Hefty)**
 
 - The list of tabs can show what each page looks like  
-- Off until you turn it on. Kept in memory only  
+- In Chunky, off until you turn it on and kept in memory only  
 
 **🖱️ Dual Navigation Modes**
 
@@ -292,37 +411,37 @@
 
 - Both off until you turn them on  
 - Skips the sponsored parts of YouTube videos, with the times people share at [SponsorBlock](https://sponsor.ajay.app)  
-- Chunky only: Home shrinks a full-screen video instead of stopping it, on devices that allow it  
+- Chunky: Home shrinks a full-screen video instead of stopping it, on devices that allow it. Hefty has a button for it in the full-screen player  
 
-**📲 Phone as a Touchpad & Sync (Chunky)**
+**📲 Phone as a Touchpad & Sync (Chunky & Hefty)**
 
 - Open the page of **Phone and Send to TV…** on your phone and it is a touchpad too: slide to move the pointer, tap to click, two fingers to scroll  
-- **Sync** keeps bookmarks the same on two devices with Chunky, and shows the tabs of the other one. No account and no server: both are open on the same Wi-Fi, and a code connects them. Off until you turn it on  
+- **Sync** keeps bookmarks the same on two devices with Chunky or Hefty, and shows the tabs of the other one. No account and no server: both are open on the same Wi-Fi, and a code connects them. Off until you turn it on  
 
-**🗂️ Tab Groups & Undo (Chunky)**
+**🗂️ Tab Groups & Undo (Chunky & Hefty)**
 
 - Put tabs in groups with a name and a color, and close or ungroup them together  
 - **Undo** brings back a tab you closed or a bookmark you removed  
 - Hold **OK** on a link to open it in a private tab  
 - Open several pages at startup. Only the first one loads right away  
 
-**🖨️ PDF, Print & Shortcuts (Chunky)**
+**🖨️ PDF, Print & Shortcuts (Chunky & Hefty)**
 
 - Save a page as a PDF, or print it where the device has a print service  
 - Put a website on the home screen, where the home screen allows it  
-- Hold **OK** on a picture to copy it. If you like, Chunky asks for a name before it saves a file  
+- Hold **OK** on a picture to copy it. If you like, the browser asks for a name before it saves a file  
 
-**🎛️ Your Remote, Your Way (Chunky)**
+**🎛️ Your Remote, Your Way (Chunky & Hefty)**
 
 - Give spare buttons something to do, such as the colored ones or the numbers  
-- Cursor size and color, and bigger menu text  
+- Cursor size and color. Chunky also has bigger menu text  
 - Keyboard shortcuts for those who have one: Ctrl T, Ctrl W, Ctrl L and more  
 
-**🔒 Privacy & What Sites May Use (Chunky)**
+**🔒 Privacy & What Sites May Use (Chunky & Hefty)**
 
-- A website has to ask before it gets the camera, the microphone, your location or notifications. Menu → **Privacy…** lists what you allowed  
-- Notifications arrive while the browser is running  
-- **Block trackers** stops known trackers and their cookies. **Private DNS** hides from your internet provider which names you look up. Both off until you turn them on  
+- A website has to ask before it gets the camera, the microphone, your location or notifications. In Chunky, menu → **Privacy…** lists what you allowed  
+- In Chunky, notifications arrive while the browser is running  
+- In Chunky, **Block trackers** stops known trackers and their cookies. **Private DNS** hides from your internet provider which names you look up. Both off until you turn them on  
 
 **🔖 Bookmarks**
 
@@ -332,18 +451,18 @@
 - Add from menu or top bar  
 - **Import and export:** Menu → **Bookmarks** → **Import and export…** reads the usual bookmarks file, plain lists and the zip file from an iPhone, or a file sent from your phone  
 
-**🔑 Saved Passwords (Chunky Only)**
+**🔑 Saved Passwords (Chunky & Hefty)**
 
-- Off at first: Menu → **Passwords…**  
+- Off at first. In Chunky: Menu → **Passwords…**  
 - Stored encrypted on the device and only filled in after your PIN, only on the site they belong to  
-- Give single sites their own PIN  
+- In Chunky, give single sites their own PIN  
 - Import from other password apps and browsers  
 - Addresses for checkouts work the same way. Card numbers are never saved  
-- Nobody can recover a forgotten PIN, and passwords are not part of backups  
+- Nobody can recover a forgotten PIN. In Chunky, passwords are not part of backups  
 
 **🕘 History**
 
-- Tracks your last 20 pages  
+- Slim and Chunky keep your last 20 pages  
 - Delete individual entries or clear all  
 
 **🕵️ Private Browsing**
@@ -358,7 +477,6 @@
 - Shows full file path  
 - Install / Open / Delete actions  
 - Custom download location support  
-- Works identically in Slim & Chunky  
 
 **📸 Long-Press Save**
 
@@ -440,7 +558,7 @@
 
 **📺 YouTube Without Ads**
 
-- Built into both editions and on by default  
+- Built into all three and on by default  
 - Videos start right away, with no blank wait where the ad would be  
 - A YouTube video inside another website that stops loading goes on at the same second with **Keep watching on YouTube**  
 
@@ -471,6 +589,15 @@
 
 - Use **Tampermonkey (.xpi)**  
 - No built-in engine (by design) 
+
+**🏋️ Only in Hefty**
+
+- Chrome extensions from the Chrome Web Store, as a pop-up, a slide card or full screen  
+- A video player with 10-second skips, speed, subtitles and quality, and a download button for videos  
+- Strong passwords made for you, and 2FA codes filled in  
+- Automatic encrypted backups, and moving everything to a device nearby without the internet  
+- Secure connections only, links without tracking, clear on exit, and a lock for Incognito  
+- Tabs at the side on wide screens, a reading list, downloads you can pause, and a menu you can sort  
 
 **🧩 Extension Support (Chunky Only)**
 
@@ -532,13 +659,13 @@ PanGalactic Monkey Chunky installs Firefox add-ons such as uBlock Origin, Tamper
 All three editions. Slim and Chunky block ads and trackers on web pages and video ads on YouTube by themselves. Hefty does it with uBlock Origin.
 
 ### Does it work with a Fire TV Stick remote?
-Yes. In Slim and Chunky a pointer moves with the arrow buttons, or you can jump from link to link. You don't need a mouse, a keyboard or an air mouse.
+Yes. In all three a pointer moves with the arrow buttons, or you can jump from link to link. You don't need a mouse, a keyboard or an air mouse.
 
 ### Is there a version for Android phones and tablets?
 Yes. Download the Slim or Chunky file whose name starts with **Mobile-**. They work by touch and have their own bar and menus for small screens. Chunky brings Firefox add-ons and saved passwords, and Hefty runs Chrome extensions on phones too.
 
 ### Can I import my bookmarks and passwords?
-Bookmarks: yes, in Slim and Chunky, from the usual bookmarks file (HTML), or from a plain list of addresses. Passwords: yes, in Chunky, from Bitwarden, Apple Passwords and others.
+Bookmarks: yes, in all three, from the usual bookmarks file (HTML), or from a plain list of addresses. Passwords: yes, in Chunky and Hefty, from Bitwarden, Apple Passwords and others.
 
 ### How do I install it on a Fire TV Stick or Android TV?
 Download the APK for your device from [Releases](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest) and open it on the TV. Your TV asks you to allow apps from unknown sources the first time.
@@ -547,7 +674,7 @@ Download the APK for your device from [Releases](https://github.com/burnSYMBOL/P
 You can install and update Slim, Chunky and Hefty with the F-Droid app through our own catalog. [Open its page](https://burnsymbol.github.io/PanGalacticMonkey/) and scan the code, or add this address under Settings → Repositories: `https://burnsymbol.github.io/PanGalacticMonkey/fdroid/repo`. It holds the same files as the releases here. They are not in F-Droid's main catalog.
 
 ### Slim, Chunky or Hefty: which one should I pick?
-[Pick your device on this page](https://burnsymbol.github.io/PanGalacticMonkey/choose.html) and it tells you. In short: Slim runs on almost any Fire TV or Android TV. Chunky has the most features and is best with 2 GB of memory. Hefty is for Chrome extensions, on a newer device with 2 GB of memory.
+[Pick your device on this page](https://burnsymbol.com/pick-your-device/) and it tells you. In short: Slim runs on almost any Fire TV or Android TV. Chunky has the most features and is best with 2 GB of memory. Hefty is for Chrome extensions, on a newer device with 2 GB of memory.
 
 ### Does it work on the Fire TV Stick 4K Select or other Vega OS sticks?
 No. The Fire TV Stick 4K Select, the Fire TV Stick HD from 2026 and the 3rd generation Fire TV Stick 4K run Vega OS. It isn't Android, so Android apps like this one can't be installed on it.
