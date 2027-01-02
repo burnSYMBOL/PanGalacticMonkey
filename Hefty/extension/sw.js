@@ -1,5 +1,5 @@
 // Puts each helper into pages only while its switch is on, so a helper that is off costs nothing.
-importScripts('config.js', 'vault.js', 'scripts.js', 'styles.js');
+importScripts('config.js', 'vault.js', 'scripts.js', 'styles.js', 'link.js');
 const YOUTUBE = ['*://*.youtube.com/*', '*://*.youtube-nocookie.com/*', '*://*.youtubekids.com/*'];
 
 let applying = Promise.resolve();
@@ -25,6 +25,7 @@ chrome.storage.onChanged.addListener((now, area) => {
   if (area === 'local' && ['youtube', 'sponsors', 'highlight', 'passwords', 'frames', 'most', 'free'].some(k => k in now)) apply();
   if (area === 'local' && now.most && !now.most.newValue) chrome.storage.local.remove('visits');
   if (area === 'local') scriptsChanged(now);
+  if (area === 'local') Link.changed(now);
 });
 
 // ---- userscripts ----
@@ -66,6 +67,8 @@ async function start(t) {
   chrome.tabs.remove(t.id);
 }
 chrome.tabs.onCreated.addListener(start);
+chrome.tabs.onCreated.addListener(Link.soon);
+chrome.runtime.onStartup.addListener(() => setTimeout(async () => await Link.sync() || setTimeout(Link.sync, 10_000), 5000));
 chrome.runtime.onStartup.addListener(async () => (await chrome.tabs.query({ active: true })).forEach(start));
 
 // ---- passwords ----

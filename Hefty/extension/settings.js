@@ -1,4 +1,12 @@
 let s, view = { '#scripts': scripts, '#styles': styles }[location.hash] || main;
+// The browser's menu opens this page with the way to its sync.
+let made;
+const link = /^#link-([\w-]{16,64})-(settings|passwords)$/.exec(location.hash);
+if (link) {
+  history.replaceState(null, '', location.pathname);
+  view = link[2] === 'passwords' ? sharing : linked;
+  made = Link.make(link[1]);
+}
 const $ = id => document.getElementById(id);
 function say(t) { $('news').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('news').textContent = '', 5000); }
 
@@ -161,7 +169,42 @@ function pick() {
   });
 }
 
-async function passwords() {
+// ---- the same on other devices ----
+
+async function linked() {
+  await made;
+  const ok = await Link.sync();
+  return [head(ok ? 'Settings are synced' : 'That didn\u2019t work'), el('p', { textContent: ok ? 'Colors, the start page, YouTube, userscripts, styles and the sites where copying is allowed now follow your other devices, and theirs follow this one. It happens while both are open on the same Wi-Fi.'
+    : 'The browser\u2019s sync didn\u2019t answer. Turn it on again in Hefty\u2019s menu.' }), row(ok ? 'Done' : 'Try again', '', '', ok ? to(main) : draw)];
+}
+
+const wrongPin = wait => { if (wait) throw new Error(wait > 0 ? `Too many wrong PINs. Try again in ${wait} seconds.` : 'Wrong PIN'); };
+async function sharing() {
+  await made;
+  await Link.sync();
+  const exists = await Vault.exists(), theirs = await Vault.waiting(), shared = await Vault.shared(), back = row('Not now', '', '', to(main));
+  const pin = el('input', { type: 'password', inputMode: 'numeric', placeholder: 'PIN', autocomplete: 'off' });
+  const press = (name, f) => row(name, '', '', async () => {
+    say('One moment\u2026');
+    wrongPin(await f());
+    await chrome.storage.local.set({ passwords: true });
+    say('');
+    await Link.sync();
+    return to(sharing)();
+  });
+  if (!exists && !theirs) return [head('Sync passwords'), el('p', { textContent: 'Nothing came from your other devices. If one has passwords already, turn on \u201cSync passwords\u201d there first, then look again. Or start here with a PIN.' }),
+    row('Look again', '', '', draw), row('Choose a PIN here\u2026', '', '', to(() => passwords(sharing))), back];
+  if (theirs) {
+    // Its own are sealed again with the other key, so they have to be open.
+    if (exists && !await Vault.list()) return [head('The PIN of this device'), el('p', { textContent: 'The next question is for the PIN of your other device.' }), pin, press('Unlock', () => Vault.unlock(pin.value)), back];
+    return [head('The PIN of your other device'), el('p', { textContent: 'It opens the passwords here too from now on, in place of a PIN this device had.' }), pin, press('Sync', () => Vault.join(pin.value)), back];
+  }
+  if (!shared) return [head('The PIN of this device'), el('p', { textContent: 'Your other devices will ask for it once. Passwords go over encrypted, and only this PIN opens them.' }), pin, press('Sync', () => Vault.share(pin.value)), back];
+  return [head('Passwords are synced'), el('p', { textContent: 'With your other devices on the same Wi-Fi, while both are open. Addresses stay on each device.' }), row('Done', '', '', to(passwords))];
+}
+
+async function passwords(then) {
+  const after = () => typeof then === 'function' ? to(then)() : draw();
   const all = await Vault.list(), exists = await Vault.exists(), pin = el('input', { type: 'password', inputMode: 'numeric', placeholder: 'PIN', autocomplete: 'off' });
   if (!exists) {
     const twice = el('input', { type: 'password', inputMode: 'numeric', placeholder: 'The same PIN again', autocomplete: 'off' });
@@ -173,7 +216,7 @@ async function passwords() {
         await Vault.create(pin.value);
         await chrome.storage.local.set({ passwords: true });
         say('');
-        return draw();
+        return after();
       }), row('Back', '', '', to(main))];
   }
   if (!all) {
@@ -186,6 +229,7 @@ async function passwords() {
     }), row('Forgot the PIN\u2026', 'Deletes the saved passwords, so you can start again', '', to(forget)), row('Back', '', '', to(main))];
   }
   return [head('Saved passwords'), flip('passwords', 'Offer to fill in and save'),
+    ...await Vault.waiting() && (await chrome.storage.local.get('link')).link ? [row('Sync with your other device\u2026', 'Its passwords are waiting for its PIN', '', to(sharing))] : [],
     row('Import from another app\u2026', 'The file that Chrome, Firefox, Safari, Bitwarden, 1Password and others export', '', async () => {
       const n = await Vault.add(Vault.parse(await pick()));
       say(`${n} passwords added. Now delete the file: anyone can read it.`);
