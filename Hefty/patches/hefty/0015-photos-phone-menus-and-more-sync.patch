@@ -132,6 +132,32 @@ index e74f873547309152bad662483d5916a22b753b39..7be0cc569f3492828ac4e00b13158743
      <string name="bare_settings_cat_appearance">Appearance</string>
      <string name="bare_settings_cat_appearance_summary">Theme, toolbar, homepage</string>
      <string name="bare_settings_cat_privacy">Privacy &amp; security</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+index 8d50c0a3485b7ab603e4930bf261b266e2c4bf81..a68cf58a63024ed423362ba1479815a615fcb822 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+@@ -397,6 +397,10 @@ public final class BareTvCursor {
+ 
+     private void start(View page, int key) {
+         boolean moving = mHeldKey != 0;
++        if (!moving && mView != null && mView.isOld()) { // another look came from another device
++            hide();
++            show(page);
++        }
+         wake();
+         mSpeed = SPEEDS[getSpeed()];
+         mHeldKey = key;
+@@ -657,6 +661,10 @@ public final class BareTvCursor {
+         private final int mSizeDp = SIZES_DP[getSize()];
+         private final int mColor = getColor();
+ 
++        boolean isOld() {
++            return mSizeDp != SIZES_DP[getSize()] || mColor != getColor();
++        }
++
+         CursorView(Context context) {
+             super(context);
+             mDensity = context.getResources().getDisplayMetrics().density;
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java
 index 500e99f0fd3ce8e7f6a111606c4f41cf773ab4d8..36d4eddc8f0cde46ce1b959ecb7b5a5cfa305680 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyBookmarks.java
@@ -453,7 +479,7 @@ index 13643d2e09d9ad7d2d2d2835878874f067e8309e..50402b500f815c349a0d3d723044f7aa
      }
  
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
-index bd084f1470f47d12ab53e36d60fd0f1c014b812d..4cdf70820c7e9d23266397594b00b33f1b366702 100644
+index bd084f1470f47d12ab53e36d60fd0f1c014b812d..8cbbe6775a8b20b7924eb8f8447a565f0f8f0a12 100644
 --- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
 @@ -9,6 +9,7 @@ import android.graphics.Color;
@@ -464,13 +490,14 @@ index bd084f1470f47d12ab53e36d60fd0f1c014b812d..4cdf70820c7e9d23266397594b00b33f
  import android.widget.EditText;
  
  import org.chromium.base.ActivityState;
-@@ -17,19 +18,28 @@ import org.chromium.base.DeviceInfo;
+@@ -17,19 +18,29 @@ import org.chromium.base.DeviceInfo;
  import org.chromium.chrome.R;
  import org.chromium.chrome.browser.ChromeTabbedActivity;
  import org.chromium.chrome.browser.bare.adaptive.AdaptiveRowController;
 +import org.chromium.chrome.browser.download.DirectoryOption;
 +import org.chromium.chrome.browser.download.DownloadDialogBridge;
 +import org.chromium.chrome.browser.download.DownloadDirectoryProvider;
++import org.chromium.chrome.browser.download.dialogs.BareDownloadCard;
  import org.chromium.chrome.browser.fullscreen.FullscreenManager;
  import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
  import org.chromium.chrome.browser.night_mode.WebContentsDarkModeController;
@@ -493,7 +520,7 @@ index bd084f1470f47d12ab53e36d60fd0f1c014b812d..4cdf70820c7e9d23266397594b00b33f
  import java.util.Locale;
  
  /** Hefty's own settings that change what is on the screen right now. */
-@@ -118,6 +128,24 @@ public final class HeftyPanel {
+@@ -118,6 +129,24 @@ public final class HeftyPanel {
                          show();
                      });
          }
@@ -518,7 +545,7 @@ index bd084f1470f47d12ab53e36d60fd0f1c014b812d..4cdf70820c7e9d23266397594b00b33f
          menu.add(
                  "Browser identity\u2026",
                  "Amazon Silk, Chrome, Firefox, Safari and more, under User agent",
-@@ -127,6 +155,89 @@ public final class HeftyPanel {
+@@ -127,6 +156,90 @@ public final class HeftyPanel {
          menu.show();
      }
  
@@ -591,6 +618,7 @@ index bd084f1470f47d12ab53e36d60fd0f1c014b812d..4cdf70820c7e9d23266397594b00b33f
 +                    () -> {
 +                        DownloadDialogBridge.setDownloadAndSaveFileDefaultDirectory(
 +                                profile(), place.location);
++                        BareDownloadCard.remember(place.location);
 +                        say("New downloads go there");
 +                        downloads();
 +                    });
@@ -1881,6 +1909,49 @@ index 76c3841b6f76f79d268fa8b4e50980b2ac91e008..cb646c341deb3795ac46be4491186455
      static JSONObject part(JSONObject o, String name) throws JSONException {
          if (o.optJSONObject(name) == null) o.put(name, new JSONObject());
          return o.getJSONObject(name);
+diff --git a/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/dialogs/BareDownloadCard.java b/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/dialogs/BareDownloadCard.java
+index 3ac4ab9e52b82feab9504d6efe2770fc47608edd..c2e3f43f82251d73df5f4971a2f3a20d25e9b45d 100644
+--- a/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/dialogs/BareDownloadCard.java
++++ b/chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/dialogs/BareDownloadCard.java
+@@ -263,13 +263,23 @@ public final class BareDownloadCard {
+                         context.getString(R.string.bare_download_card_folder_downloads),
+                         mDefaultLocation,
+                         false));
++        int cards = 0;
+         for (DirectoryOption dir : dirs) {
+             if (dir.type == DirectoryOption.DownloadLocationDirectoryType.DEFAULT
+-                    || TextUtils.isEmpty(dir.location)
+-                    || dir.name == null) {
++                    || TextUtils.isEmpty(dir.location)) {
+                 continue;
+             }
+-            mRows.add(new Row(dir.name, dir.location, false));
++            // Hefty: sticks and memory cards come without a name.
++            cards++;
++            String name = dir.name;
++            if (name == null) {
++                name =
++                        cards == 1
++                                ? context.getString(R.string.downloads_location_sd_card)
++                                : context.getString(
++                                        R.string.downloads_location_sd_card_number, cards);
++            }
++            mRows.add(new Row(name, dir.location, false));
+         }
+         addTreeRow();
+         selectRemembered();
+@@ -293,6 +303,11 @@ public final class BareDownloadCard {
+         if (BareDownloadLocation.get() != null) mSelected = mRows.size() - 1;
+     }
+ 
++    /** Hefty: the folder chosen in the menu is the one the next card starts with. */
++    public static void remember(String location) {
++        prefs().edit().putString(PREF_LAST, location).apply();
++    }
++
+     private static SharedPreferences prefs() {
+         return ContextUtils.getAppSharedPreferences();
+     }
 diff --git a/chrome/browser/extensions/bare_bundled_extensions_loader.cc b/chrome/browser/extensions/bare_bundled_extensions_loader.cc
 index bd819be6acf85d8d1ab94c4ca86091bb969a3501..a7580843f89fa1dae4934f85b5296bddf3de5eb0 100644
 --- a/chrome/browser/extensions/bare_bundled_extensions_loader.cc

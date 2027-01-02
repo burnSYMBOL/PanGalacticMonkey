@@ -1,2 +1,5 @@
-c4bcf4b71e9fce31599e7909c7d3a4e54d872404d505665de4fda28873059a33
+84937d1482e88f0907f01a7964f285e0c98b9cb979af788a8512b77a1bb8f3a3
+chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
 chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
+chrome/browser/download/android/java/src/org/chromium/chrome/browser/download/dialogs/BareDownloadCard.java
