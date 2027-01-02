@@ -20,6 +20,8 @@ import java.io.IOException;
  * each address has to be handed over, and only files in the download folders have one.
  */
 public final class FileShare extends ContentProvider {
+    /** Set where downloads can go to a memory card or stick, which have a folder of this app too. */
+    public static boolean sticks;
 
     static Uri address(Context c, File f) throws IOException {
         File file = f.getCanonicalFile();
@@ -29,6 +31,7 @@ public final class FileShare extends ContentProvider {
     }
 
     private static boolean shared(Context c, File file) throws IOException {
+        if (sticks) for (File own : c.getExternalFilesDirs(null)) if (own != null && inside(file, own)) return true;
         File own = c.getExternalFilesDir(null);
         return inside(file, Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
                 || own != null && inside(file, own);

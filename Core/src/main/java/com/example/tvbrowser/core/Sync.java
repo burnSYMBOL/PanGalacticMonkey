@@ -134,8 +134,85 @@ final class Sync {
                 JSONObject tab = in.optJSONObject(i);
                 if (tab != null && tab.optString("url").startsWith("http")) out.put(tab);
             }
-            mine.put(id, new JSONObject().put("name", t.optString("name")).put("at", t.optLong("at")).put("tabs", out));
+            mine.put(id, new JSONObject().put("name", t.optString("name")).put("at", t.optLong("at")).put("tabs", out)
+                    .putOpt("addons", t.optJSONArray("addons")));
         }
+    }
+
+    // ---- settings ----
+
+    /** The same text for the same value, also after it went over the line, where 12.0 becomes 12. */
+    static String plain(Object value) throws JSONException {
+        return new JSONObject(new JSONObject().put("v", value).toString()).toString();
+    }
+
+    static Object value(String plain) throws JSONException { return new JSONObject(plain).opt("v"); }
+
+    /**
+     * Notes what changed since the last time. {@code first} is the time for settings that weren't noted before: now if
+     * this device's settings are to count, or 0 if those of the others are.
+     */
+    static void stampValues(JSONObject state, JSONObject values, long now, long first) throws JSONException {
+        for (String k : keys(values)) {
+            JSONObject old = state.optJSONObject(k);
+            String v = plain(values.get(k));
+            if (old == null) state.put(k, new JSONObject().put("v", v).put("at", first));
+            else if (!v.equals(old.optString("v"))) old.put("v", v).put("at", now);
+        }
+    }
+
+    /** The later change counts. Those of other kinds of devices are kept too, and passed on. */
+    static void mergeValues(JSONObject mine, JSONObject theirs) throws JSONException {
+        for (String k : keys(theirs)) {
+            JSONObject t = theirs.optJSONObject(k), o = mine.optJSONObject(k);
+            if (t == null || k.length() > 60 || o != null && o.optLong("at") >= t.optLong("at")) continue;
+            mine.put(k, new JSONObject().put("v", t.getString("v")).put("at", t.optLong("at")));
+        }
+    }
+
+    /** What is different from the values this device has. */
+    static JSONObject news(JSONObject state, JSONObject values) throws JSONException {
+        JSONObject out = new JSONObject();
+        for (String k : keys(values)) {
+            JSONObject now = state.optJSONObject(k);
+            if (now != null && !now.optString("v").equals(plain(values.get(k)))) out.put(k, value(now.getString("v")));
+        }
+        return out;
+    }
+
+    // ---- pages sent to one device ----
+
+    static final long KEEP_SENT_MS = 3L * 24 * 3600 * 1000;
+
+    /**
+     * Takes what is for this device out of a message. {@code seen} are the ones it already has, because a page is sent
+     * again until the other side has heard that it arrived.
+     */
+    static List<JSONObject> arrived(JSONObject message, String self, JSONArray seen) throws JSONException {
+        List<JSONObject> out = new ArrayList<>();
+        JSONArray sent = message.optJSONArray("sent");
+        for (int i = 0; sent != null && i < sent.length() && out.size() < 10; i++) {
+            JSONObject s = sent.optJSONObject(i);
+            if (s == null || !s.optString("to").equals(self) || !s.optString("url").startsWith("http")) continue;
+            boolean known = false;
+            for (int n = 0; n < seen.length(); n++) known |= seen.optString(n).equals(s.optString("id"));
+            if (known) continue;
+            seen.put(s.optString("id"));
+            out.add(s);
+        }
+        return out;
+    }
+
+    /** What still waits: not arrived, and not too old. */
+    static JSONArray waiting(JSONArray sent, JSONObject message, long now) {
+        JSONArray left = new JSONArray(), got = message.optJSONArray("got");
+        for (int i = 0; i < sent.length(); i++) {
+            JSONObject s = sent.optJSONObject(i);
+            boolean gone = s == null || now - s.optLong("at") > KEEP_SENT_MS;
+            for (int n = 0; !gone && got != null && n < got.length(); n++) gone = got.optString(n).equals(s.optString("id"));
+            if (!gone) left.put(s);
+        }
+        return left;
     }
 
     private static JSONObject part(JSONObject o, String name) throws JSONException {

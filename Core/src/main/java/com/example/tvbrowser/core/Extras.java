@@ -18,6 +18,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -34,12 +35,14 @@ public final class Extras {
     private final Store store;
     final SharedPreferences prefs;
     final Devices devices;
+    final Show show;
 
     Extras(BrowserActivity activity) {
         a = activity;
         store = a.store;
         prefs = a.getSharedPreferences("extras", Context.MODE_PRIVATE);
         devices = new Devices(a, this);
+        show = new Show(a);
         Ui.menuPercent = menuPercent();
         readButtons();
     }
@@ -66,8 +69,8 @@ public final class Extras {
         if (all == null) return;
         SharedPreferences.Editor e = prefs.edit();
         for (String k : new String[]{"most_visited", "closed_list", "ask_name"}) if (all.has(k)) e.putBoolean(k, all.optBoolean(k));
-        for (String k : new String[]{"menu_size", "pointer_size", "pointer_color"}) if (all.has(k)) e.putInt(k, all.optInt(k));
-        for (String k : new String[]{"buttons", "start_pages", "hidden_sites"}) if (all.has(k)) e.putString(k, all.optString(k));
+        for (String k : new String[]{"menu_size", "pointer_size", "pointer_color", "popup_size"}) if (all.has(k)) e.putInt(k, all.optInt(k));
+        for (String k : new String[]{"buttons", "start_pages", "hidden_sites", "free_sites"}) if (all.has(k)) e.putString(k, all.optString(k));
         e.apply();
         Ui.menuPercent = menuPercent();
         readButtons();
@@ -363,6 +366,54 @@ public final class Extras {
         }).show();
     }
 
+    // ---- sticks and memory cards ----
+
+    /** Android gives every app a folder of its own on each of them, for which it needs no permission. */
+    void addSticks(List<Panel.Row> rows, Tab.Reply choose) {
+        File[] all = a.getExternalFilesDirs(null);
+        boolean any = false;
+        for (int i = 1; i < all.length; i++) {
+            File f = all[i];
+            if (f == null || !f.canWrite()) continue;
+            any = true;
+            String name = null;
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                android.os.storage.StorageVolume v = a.getSystemService(android.os.storage.StorageManager.class).getStorageVolume(f);
+                if (v != null) name = v.getDescription(a);
+            }
+            rows.add(new Panel.Row(name == null || name.isEmpty() ? "USB stick or memory card" : name, () -> choose.on(f.getPath()))
+                    .subtitle(android.text.format.Formatter.formatShortFileSize(a, f.getFreeSpace()) + " free")
+                    .value(f.getPath().equals(store.downloadDir) ? "\u25CF" : null));
+        }
+        if (!any) rows.add(new Panel.Row("USB stick or memory card", () -> a.downloads.chooseFolder())
+                .subtitle("None found. Plug one in and press this to look again"));
+    }
+
+    /** How large the pop-ups of add-ons are drawn. */
+    public int popupPercent() { return Math.max(100, Math.min(200, prefs.getInt("popup_size", 100))); }
+
+    public Panel.Row popupSize() {
+        return new Panel.Row("Size of their pop-ups", null).value(popupPercent() + "%").adjust(d ->
+                prefs.edit().putInt("popup_size", Math.max(100, Math.min(200, popupPercent() + 25 * d))).apply());
+    }
+
+    // ---- sites that forbid copying ----
+
+    private Set<String> freeSites() { return new java.util.TreeSet<>(java.util.Arrays.asList(prefs.getString("free_sites", "").split(" "))); }
+
+    public boolean isFree(String url) {
+        String all = prefs.getString("free_sites", ""); // empty for nearly everyone, and asked after every page
+        return !all.isEmpty() && freeSites().contains(Store.siteOf(url));
+    }
+
+    public void free(String url, boolean on) {
+        Set<String> all = freeSites();
+        all.remove("");
+        if (on) all.add(Store.siteOf(url));
+        else all.remove(Store.siteOf(url));
+        prefs.edit().putString("free_sites", android.text.TextUtils.join(" ", all)).apply();
+    }
+
     // ---- the start page ----
 
     private Bitmap behind;
@@ -419,7 +470,7 @@ public final class Extras {
         new Panel(a, "Start page").rows(rows -> {
             rows.add(toggle("Show most visited sites", "most_visited", a::refreshStart).subtitle("From the history on this device"));
             if (!hiddenSites().isEmpty()) rows.add(new Panel.Row("Show hidden sites again", () -> {
-                prefs.edit().remove("hidden_sites").apply();
+                prefs.edit().putString("hidden_sites", "").apply(); // not removed, so that sync sees the change
                 a.refreshStart();
             }).value("" + hiddenSites().size()).stay());
             rows.add(new Panel.Row("Background from an address\u2026", () -> new Panel(a, "Picture address").input("https://example.com/picture.jpg", "", true,
@@ -528,7 +579,7 @@ public final class Extras {
             case "play": if (page) a.tab.page("media('toggle')", r -> { }); break;
             case "print": a.savePage(); break;
             case "menu": a.menu(); break;
-            default:
+            default: a.runButtonAction(action);
         }
     }
 
@@ -630,9 +681,15 @@ public final class Extras {
         return n.isEmpty() ? "" + key : n.substring(0, 1).toUpperCase(Locale.ROOT) + n.substring(1);
     }
 
-    private static String nameOf(String action) {
-        for (String[] s : ACTIONS) if (s[0].equals(action)) return s[1];
-        return action;
+    private List<String[]> actions() {
+        List<String[]> all = new ArrayList<>(java.util.Arrays.asList(ACTIONS));
+        a.addButtonActions(all);
+        return all;
+    }
+
+    private String nameOf(String action) {
+        for (String[] s : actions()) if (s[0].equals(action)) return s[1];
+        return "An add-on that is gone";
     }
 
     void remoteButtons() {
@@ -676,7 +733,7 @@ public final class Extras {
 
     private void chooseAction(int key) {
         new Panel(a, "What should " + nameOf(key) + " do?").rows(rows -> {
-            for (String[] s : ACTIONS) rows.add(new Panel.Row(s[1], () -> {
+            for (String[] s : actions()) rows.add(new Panel.Row(s[1], () -> {
                 buttons.put(key, s[0]);
                 saveButtons();
                 remoteButtons();
@@ -720,6 +777,39 @@ public final class Extras {
         }
     }
 
+    /**
+     * The menus of the TV, to read and press on the phone: "" asks what is on screen, "open menu" and "open bookmarks"
+     * open one, "row 3 Title" presses, "less" and "more" change a value, "text abc" fills in the box, "close" closes.
+     */
+    void panel(String said, Tab.Reply answer) {
+        JSONObject out = new JSONObject();
+        try {
+            if (!store.phoneCode.equals(prefs.getString("phone_menus", null))) {
+                // Until now nothing of what is on the TV went to a phone, so someone at the TV has to agree.
+                if (said.startsWith("open") && Panel.showing() == null) Panel.ask(a, "Show the menus on your phone?",
+                        "Your phone can then change settings and edit bookmarks. It shows the same menus as the TV, also your bookmarks and history.", "Allow", () -> {
+                            prefs.edit().putString("phone_menus", store.phoneCode).apply();
+                            a.menu();
+                        });
+                answer.on(out.put("ask", true).toString());
+                return;
+            }
+            Panel p = Panel.showing();
+            String[] w = said.split(" ", 3);
+            if (said.startsWith("open")) {
+                if (p != null) p.cancel();
+                if (said.endsWith("bookmarks")) a.bookmarks();
+                else a.menu();
+            } else if (p != null && w[0].equals("close")) p.cancel();
+            else if (p != null && w[0].equals("text")) p.submit(said.substring(Math.min(5, said.length())));
+            else if (p != null && w.length == 3 && w[1].matches("[0-9]{1,4}")) p.press(w[0], Integer.parseInt(w[1]), w[2]);
+            p = Panel.showing();
+            answer.on((p == null ? out : p.describe()).toString());
+        } catch (JSONException e) {
+            answer.on("{}");
+        }
+    }
+
     private static float number(String s) {
         try {
             float f = Float.parseFloat(s);
@@ -738,7 +828,8 @@ public final class Extras {
 
     private void send(KeyEvent e) {
         Panel p = Panel.showing();
-        if (p != null) p.dispatchKeyEvent(e);
+        if (show.isOpen()) show.key(e);
+        else if (p != null) p.dispatchKeyEvent(e);
         else a.dispatchKeyEvent(e);
     }
 
@@ -772,9 +863,9 @@ public final class Extras {
         String[][] all = Kind.TOUCH ? TOUR_TOUCH : TOUR_TV;
         new Panel(a, all[step][0]).message(all[step][1]).rows(rows -> {
             boolean last = step == all.length - 1;
-            rows.add(new Panel.Row(last ? "Start browsing" : "Next", last ? null : () -> tour(step + 1)).value(step + 1 + " of " + all.length));
+            rows.add(new Panel.Row(last ? "Start browsing" : "Next", last ? a::toured : () -> tour(step + 1)).value(step + 1 + " of " + all.length));
             if (last) rows.add(new Panel.Row("Theme\u2026", a::theme));
-            else rows.add(new Panel.Row("Skip", null));
+            else rows.add(new Panel.Row("Skip", a::toured));
         }).show();
     }
 }

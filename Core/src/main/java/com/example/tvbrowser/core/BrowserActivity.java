@@ -108,6 +108,17 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     protected void pressed() { }
     protected void keyboardChanged(boolean up) { }
     protected void passwordsPicked(Uri file) { }
+    /** What only this edition can do at the press of a button: a key and a name each. True when it was one of these. */
+    protected void addButtonActions(List<String[]> all) { }
+    protected boolean runButtonAction(String action) { return false; }
+    /** Settings came from another device and are in place, but this edition's own parts don't know yet. */
+    protected void settingsArrived(JSONObject settings) { }
+    /** Add-ons, for the other devices to see and to get as well. Null without any. */
+    protected org.json.JSONArray addons() { return null; }
+    protected void offerAddons(org.json.JSONArray theirs) { }
+    protected PasswordKeeper keeper() { return null; }
+    /** The last question of the first start. */
+    protected void toured() { }
 
     // ---- reader view ----
 
@@ -418,6 +429,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     @Override
     protected void onDestroy() {
         remote.close();
+        if (full()) extras.show.close();
         handler.removeCallbacksAndMessages(null);
         downloads.close();
         for (Tab t : tabs) t.destroy();
@@ -744,7 +756,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
     /** Keys belong to a text box right now. */
     boolean isTyping() { return keyboardUp || !bar.hasFocus() && ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).isAcceptingText(); }
 
-    private void copy(String text) {
+    protected void copy(String text) {
         ((ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE))
                 .setPrimaryClip(ClipData.newPlainText("Link", text));
         Ui.toast(this, "Copied");
@@ -1254,7 +1266,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
             if (!tab.atStart) rows.add(new Panel.Row("Find on this page\u2026", this::find));
             if (full() && !tab.atStart) addPageRows(rows);
             addEditionMenu(rows);
-            if (full()) rows.add(extras.devices.menuRow());
+            if (full()) extras.devices.addMenuRows(rows);
             rows.add(new Panel.Row("Private browsing", this::togglePrivate).value(onOff(privateMode)));
             if (!Kind.TOUCH) rows.add(new Panel.Row("Phone and Send to TV\u2026", this::phone).value(onOff(store.phone)));
             String site = tab.atStart ? "" : Store.siteOf(tab.url);
@@ -1460,6 +1472,19 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
         }
     }
 
+    /** Pages that are open stay as they are until they load again. */
+    void settingsSynced(JSONObject settings) {
+        themeChanged(null);
+        showCursorMode();
+        fitStage();
+        for (Tab t : tabs) t.applySettings(store);
+        settingsArrived(settings);
+        bar.dark.setSelected(store.darkPages());
+        if (tab != null && tab.atStart) showStart(true);
+    }
+
+    boolean isBusy() { return fullscreen || keyboardUp || Panel.showing() != null; }
+
     private void applyToTabs() {
         store.saveSettings();
         for (Tab t : tabs) t.applySettings(store);
@@ -1599,6 +1624,7 @@ public abstract class BrowserActivity extends Activity implements Tab.Host, Remo
                 .replace("#08210f", Theme.code(Theme.inkOn(color)));
         phone = new Phone(page, store.phoneCode, new FromPhone(), full() ? extras : null);
         if (!phone.start()) phone = null;
+        else if (full()) Http.IO.execute(extras.show::tidy);
     }
 
     private void stopPhone() {

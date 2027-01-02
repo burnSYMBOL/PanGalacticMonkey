@@ -8,5 +8,6 @@ public final class App extends Application {
     public void onCreate() {
         super.onCreate();
         EngineColors.onProcessStart(this);
+        com.example.tvbrowser.core.FileShare.sticks = true;
     }
 }

@@ -450,6 +450,39 @@ public final class Panel extends Dialog {
         if (r.keepOpen && isShowing()) refresh();
     }
 
+    // ---- on a phone ----
+
+    /** What it shows, for the phone's own copy of it. What is typed into a secret box never leaves the TV. */
+    org.json.JSONObject describe() throws org.json.JSONException {
+        org.json.JSONArray all = new org.json.JSONArray();
+        for (Row r : rows) {
+            if (all.length() == 300) break;
+            all.put(new org.json.JSONObject().put("t", r.title).putOpt("s", r.subtitle)
+                    .putOpt("v", r.swatch == null ? r.value : null).putOpt("c", r.swatch == null ? null : Theme.code(r.swatch))
+                    .putOpt("x", r.extra).put("a", r.adjust != null));
+        }
+        org.json.JSONObject o = new org.json.JSONObject().put("title", title).putOpt("message", message).put("rows", all);
+        if (input != null) o.put("input", new org.json.JSONObject().put("hint", inputHint).put("secret", secret).put("text", secret ? "" : text()));
+        return o;
+    }
+
+    /** @param what "row", "extra", "less" or "more". Only if that row is still the one the phone shows. */
+    void press(String what, int i, String title) {
+        if (i < 0 || i >= rows.size() || !title.equals(rows.get(i).title)) return;
+        selected = i;
+        onExtra = what.equals("extra");
+        if (what.equals("less") || what.equals("more")) {
+            onExtra = false;
+            if (rows.get(i).adjust != null) sideways(what.equals("less") ? -1 : 1);
+        } else activate();
+    }
+
+    void submit(String text) {
+        if (input == null || secret) return;
+        setText(text);
+        submitText();
+    }
+
     /** Scrolls only when the highlighted row is near or past an edge. */
     private void reveal() {
         if (selected < 0) return;

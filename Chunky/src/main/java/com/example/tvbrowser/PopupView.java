@@ -19,8 +19,11 @@ final class PopupView extends FrameLayout {
     final PageView page;
     private final Runnable close;
 
-    PopupView(Context c, Runnable close) {
+    private final float scale;
+
+    PopupView(Context c, int percent, Runnable close) {
         super(c);
+        scale = percent / 100f;
         this.close = close;
         page = new PageView(c);
         page.setViewBackend(org.mozilla.geckoview.GeckoView.BACKEND_TEXTURE_VIEW); // a second SurfaceView would hide behind the first
@@ -38,12 +41,21 @@ final class PopupView extends FrameLayout {
     protected void onMeasure(int w, int h) {
         int gap = Ui.dp(getContext(), 8);
         LayoutParams lp = (LayoutParams) page.getLayoutParams();
-        lp.width = Math.min(Ui.dp(getContext(), 360), MeasureSpec.getSize(w) - 2 * gap);
+        // Add-ons choose their own size, so a larger view alone would only add empty room. It is drawn larger instead.
+        lp.width = (int) Math.min(Ui.dp(getContext(), 360), (MeasureSpec.getSize(w) - 2 * gap) / scale);
         // The bar pushes this view down without making it shorter.
-        lp.height = Math.min(Ui.dp(getContext(), 600), MeasureSpec.getSize(h) - Ui.dp(getContext(), 52) - 2 * gap);
+        lp.height = (int) Math.min(Ui.dp(getContext(), 600), (MeasureSpec.getSize(h) - Ui.dp(getContext(), 52) - 2 * gap) / scale);
+        page.setPivotX(lp.width);
+        page.setPivotY(0);
+        page.setScaleX(scale);
+        page.setScaleY(scale);
         lp.setMargins(gap, gap, gap, gap);
         super.onMeasure(w, h);
     }
+
+    /** Where a point of this view is on the add-on's own page. */
+    float pageX(float x) { return (x - page.getLeft() - page.getWidth() * (1 - scale)) / scale; }
+    float pageY(float y) { return (y - page.getTop()) / scale; }
 
     @Override
     @SuppressLint("ClickableViewAccessibility")

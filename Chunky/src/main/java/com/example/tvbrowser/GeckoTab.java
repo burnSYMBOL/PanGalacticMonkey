@@ -50,6 +50,7 @@ final class GeckoTab extends Tab {
         void openFile(GeckoTab t, String url);
         void installExtension(String url);
         void tabCreated(GeckoTab t);
+        void textChosen(String text, Runnable all, Runnable none);
         void print(GeckoTab t, java.io.InputStream pdf);
     }
 
@@ -105,6 +106,15 @@ final class GeckoTab extends Tab {
         session.setProgressDelegate(new Progress());
         session.setPermissionDelegate(permissions);
         session.setPromptDelegate(prompts);
+        // Gecko's own little bar floats in a window of its own, where no remote can reach it.
+        if (!com.example.tvbrowser.core.Kind.TOUCH) session.setSelectionActionDelegate(new org.mozilla.geckoview.BasicSelectionActionDelegate(a) {
+            @Override
+            public void onShowActionRequest(GeckoSession s, Selection now) {
+                if ((now.flags & FLAG_IS_COLLAPSED) == 0 && now.text != null && !now.text.trim().isEmpty()) {
+                    chunky.textChosen(now.text.trim(), () -> now.execute(ACTION_SELECT_ALL), () -> now.execute(ACTION_UNSELECT));
+                }
+            }
+        });
         session.setMediaSessionDelegate(new Media());
         session.setPrintDelegate(new GeckoSession.PrintDelegate() {
             @Override public void onPrint(GeckoSession s) { s.saveAsPdf().accept(pdf -> { if (pdf != null) chunky.print(GeckoTab.this, pdf); }); }
@@ -386,8 +396,8 @@ final class GeckoTab extends Tab {
     public void scroll(float x, float y, float dx, float dy) {
         if (fullscreen || !session.isOpen()) return;
         if (sheet != null) {
-            x = Math.max(1, Math.min(x - view.getLeft(), view.getWidth() - 1));
-            y = Math.max(1, Math.min(y - view.getTop(), view.getHeight() - 1));
+            x = Math.max(1, Math.min(sheet.pageX(x), view.getWidth() - 1));
+            y = Math.max(1, Math.min(sheet.pageY(y), view.getHeight() - 1));
         }
         pointer[0].id = 0;
         pointer[0].toolType = MotionEvent.TOOL_TYPE_MOUSE;

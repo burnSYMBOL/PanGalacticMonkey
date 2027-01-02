@@ -309,6 +309,7 @@ public final class Downloads {
                                     t -> setFolder(new File(base, t.replaceAll("[\\\\/:*?\"<>|]", "_")).getPath()))
                                     .show()));
                     Extras extras = ((BrowserActivity) activity).extras;
+                    if (extras != null) extras.addSticks(rows, this::setFolder);
                     if (extras != null) rows.add(new Panel.Row("Ask for a name each time", () -> extras.set("ask_name", !extras.on("ask_name")))
                             .value(BrowserActivity.onOff(extras.on("ask_name"))).stay());
                 }).show();

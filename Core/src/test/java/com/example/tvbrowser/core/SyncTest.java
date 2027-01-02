@@ -81,4 +81,45 @@ public class SyncTest {
         assertFalse(mine.has("me"));
         assertEquals(1, mine.getJSONObject("tv").getJSONArray("tabs").length());
     }
+
+    private static JSONObject over(JSONObject o) throws Exception { return new JSONObject(o.toString()); }
+
+    @Test public void settingsFollowTheLaterChange() throws Exception {
+        JSONObject a = new JSONObject(), b = new JSONObject();
+        JSONObject va = new JSONObject().put("zoom", 12.0).put("home", "https://a.com"), vb = new JSONObject().put("zoom", 1.1).put("home", "https://b.com");
+        Sync.stampValues(a, va, 1000, 1000); // the first device keeps its own
+        Sync.stampValues(b, vb, 1000, 0);
+        Sync.mergeValues(b, over(a));
+        Sync.mergeValues(a, over(b));
+        assertEquals(0, Sync.news(a, va).length());
+        JSONObject news = Sync.news(b, vb);
+        assertEquals("https://a.com", news.getString("home"));
+        assertEquals(12.0, news.getDouble("zoom"), 0);
+        // 12 from the line and 12.0 from the device are the same, so nothing counts as changed.
+        Sync.stampValues(b, new JSONObject().put("zoom", 12.0).put("home", "https://a.com"), 2000, 0);
+        assertEquals(1000, b.getJSONObject("zoom").getLong("at"));
+        // A change on the second one reaches the first.
+        vb = new JSONObject().put("zoom", 12.0).put("home", "https://c.com");
+        Sync.stampValues(b, vb, 3000, 0);
+        Sync.mergeValues(a, over(b));
+        assertEquals("{\"home\":\"https://c.com\"}", Sync.news(a, va).toString());
+    }
+
+    @Test public void aPageArrivesOnce() throws Exception {
+        org.json.JSONArray sent = new org.json.JSONArray(), seen = new org.json.JSONArray();
+        sent.put(new JSONObject().put("id", "1").put("to", "tv").put("url", "https://x.com").put("at", 1000));
+        sent.put(new JSONObject().put("id", "2").put("to", "other").put("url", "https://y.com").put("at", 1000));
+        sent.put(new JSONObject().put("id", "3").put("to", "tv").put("url", "javascript:alert(1)").put("at", 1000));
+        JSONObject message = new JSONObject().put("sent", sent);
+        assertEquals(1, Sync.arrived(message, "tv", seen).size());
+        assertEquals(0, Sync.arrived(message, "tv", seen).size());
+        assertEquals(2, Sync.waiting(sent, new JSONObject().put("got", seen), 2000).length());
+        assertEquals(0, Sync.waiting(sent, new JSONObject(), 2000 + Sync.KEEP_SENT_MS).length());
+    }
+
+    @Test public void photosStaySharp() {
+        assertEquals(1, Show.fit(1920, 1080, 1920, 1080));
+        assertEquals(2, Show.fit(4032, 3024, 1920, 1080));
+        assertEquals(4, Show.fit(3024, 8064, 1920, 1080));
+    }
 }

@@ -41,7 +41,14 @@ final class Passwords {
         /** Whose PIN opens it. */
         String lock;
         private byte[] sealed;
+        /** When it last changed, for the other devices. */
+        private long at;
     }
+
+    /** Set once passwords are shared between devices, which then all have the same key under their main PIN. */
+    private String shared;
+    /** Removed ones, with the time they went. */
+    private JSONObject gone = new JSONObject();
 
     private final Context context;
     private final AtomicFile file;
@@ -98,6 +105,7 @@ final class Passwords {
             e.user = x.getString("user");
             e.lock = x.getString("lock");
             e.sealed = bytes(x.getString("password"));
+            e.at = x.optLong("at", 1);
             entries.add(e);
         }
         JSONArray more = o.optJSONArray("addresses");
@@ -109,6 +117,8 @@ final class Passwords {
         }
         for (int i = 0; i < n.length(); i++) never.add(n.getString(i));
         offer = o.optBoolean("offer", true);
+        shared = o.has("shared") ? o.getString("shared") : null;
+        if (o.optJSONObject("gone") != null) gone = o.getJSONObject("gone");
         wrong = o.optInt("wrong");
         boot = o.optInt("boot");
         until = o.optLong("until");
@@ -120,11 +130,11 @@ final class Passwords {
         try {
             JSONArray a = new JSONArray();
             for (Entry e : entries) a.put(new JSONObject().put("site", e.site).put("user", e.user).put("lock", e.lock)
-                    .put("password", text(e.sealed)));
+                    .put("password", text(e.sealed)).put("at", e.at));
             JSONArray more = new JSONArray();
             for (Entry e : addresses) more.put(new JSONObject().put("name", e.user).put("address", text(e.sealed)));
             byte[] all = Vault.seal(deviceKey(), new JSONObject().put("locks", locks).put("entries", a).put("addresses", more)
-                    .put("never", new JSONArray(never)).put("offer", offer).put("wrong", wrong).put("boot", boot)
+                    .put("never", new JSONArray(never)).put("offer", offer).putOpt("shared", shared).put("gone", gone).put("wrong", wrong).put("boot", boot)
                     .put("until", until).toString().getBytes(UTF8));
             out = file.startWrite();
             out.write(all);
@@ -156,8 +166,11 @@ final class Passwords {
 
     /** The key behind this PIN, or null if the PIN is wrong. */
     synchronized Key unlock(String lock, String pin) throws GeneralSecurityException, IOException, JSONException {
+        return unlock(locks.getJSONObject(lock), pin);
+    }
+
+    private Key unlock(JSONObject l, String pin) throws GeneralSecurityException, IOException, JSONException {
         if (pauseLeft() > 0) return null;
-        JSONObject l = locks.getJSONObject(lock);
         // Counted before the answer is known, so that closing the app in between gains nothing.
         wrong++;
         boot = boots();
@@ -227,10 +240,98 @@ final class Passwords {
         e.user = user;
         e.lock = lock;
         e.sealed = sealed;
+        e.at = System.currentTimeMillis();
+        gone.remove(name(e));
+    }
+
+    // ---- the same passwords on all of a person's devices ----
+
+    private static String name(Entry e) { return e.site + " " + e.user; }
+
+    String shared() { return shared; }
+
+    /** Needs no PIN to run later: what goes over is sealed already, and stays sealed on the way and on the other side. */
+    void share(boolean on) throws GeneralSecurityException, IOException {
+        shared = on ? text(Vault.random(12)) : null;
+        save();
+    }
+
+    /** The sealed passwords under the main PIN, and the key to them, which only that PIN opens. */
+    JSONObject forOthers() throws JSONException {
+        JSONArray all = new JSONArray();
+        for (Entry e : entries) if (e.lock.equals(MAIN)) all.put(new JSONObject().put("site", e.site).put("user", e.user).put("password", text(e.sealed)).put("at", e.at));
+        return new JSONObject().put("id", shared).put("lock", locks.getJSONObject(MAIN)).put("entries", all).put("gone", gone);
+    }
+
+    /** The later change counts. True if something is different now. */
+    boolean merge(JSONObject theirs) throws JSONException, GeneralSecurityException, IOException {
+        boolean changed = false;
+        JSONArray all = theirs.getJSONArray("entries");
+        for (int i = 0; i < all.length(); i++) {
+            JSONObject t = all.getJSONObject(i);
+            String site = t.getString("site"), user = t.getString("user");
+            long at = t.optLong("at");
+            Entry e = find(site, user);
+            if (e != null ? !e.lock.equals(MAIN) || e.at >= at : gone.optLong(site + " " + user, -1) >= at) continue;
+            if (e == null) {
+                entries.add(e = new Entry());
+                e.site = site;
+                e.user = user;
+                e.lock = MAIN;
+                gone.remove(name(e));
+            }
+            e.sealed = bytes(t.getString("password"));
+            e.at = at;
+            changed = true;
+        }
+        JSONObject x = theirs.optJSONObject("gone");
+        for (java.util.Iterator<String> i = x == null ? null : x.keys(); i != null && i.hasNext(); ) {
+            String n = i.next();
+            long at = x.optLong(n);
+            for (Entry e : new ArrayList<>(entries)) if (name(e).equals(n) && e.lock.equals(MAIN) && at > e.at) {
+                entries.remove(e);
+                changed = true;
+            }
+            if (at > gone.optLong(n, -1) && !has(n)) {
+                gone.put(n, at);
+                changed = true;
+            }
+        }
+        if (changed) save();
+        return changed;
+    }
+
+    private boolean has(String name) {
+        for (Entry e : entries) if (name(e).equals(name)) return true;
+        return false;
+    }
+
+    /**
+     * Takes over the key of another device, and with it that device's PIN. What is here already is sealed again with it.
+     *
+     * @param own the key behind this device's PIN, or null without one
+     * @return false if the PIN was wrong
+     */
+    synchronized boolean join(JSONObject theirs, String pin, Key own) throws GeneralSecurityException, IOException, JSONException {
+        Key key = unlock(theirs.getJSONObject("lock"), pin);
+        if (key == null) return false;
+        List<byte[]> again = new ArrayList<>();
+        List<Entry> mine = new ArrayList<>(addresses);
+        for (Entry e : entries) if (e.lock.equals(MAIN)) mine.add(e);
+        for (Entry e : mine) again.add(Vault.seal(key, Vault.open(own, e.sealed))); // all of them before the first is changed
+        for (int i = 0; i < mine.size(); i++) mine.get(i).sealed = again.get(i);
+        locks.put(MAIN, new JSONObject(theirs.getJSONObject("lock").toString()));
+        shared = theirs.getString("id");
+        save();
+        merge(theirs);
+        return true;
     }
 
     void remove(Entry e) throws GeneralSecurityException, IOException {
         entries.remove(e);
+        try {
+            if (shared != null) gone.put(name(e), System.currentTimeMillis());
+        } catch (JSONException ignored) { }
         dropUnusedLocks();
         save();
     }
@@ -272,6 +373,8 @@ final class Passwords {
         entries.clear();
         addresses.clear();
         never.clear();
+        shared = null;
+        gone = new JSONObject();
         locks = new JSONObject();
         wrong = 0;
         broken = false;

@@ -2,9 +2,20 @@
 #pad{height:260px;margin-top:18px;border:2px solid #4b3b87;border-radius:16px;background:#0d0822;color:#8d80bd;display:flex;align-items:center;justify-content:center;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
 #pad.on{border-color:#6fcf87}
 .three{display:flex;gap:12px}
+#menus h2{font-size:19px;color:#fff;margin:14px 0 4px}#menus p{white-space:pre-line}
+.row{display:flex;gap:8px;margin-top:8px}
+.row button{margin:0;padding:12px 14px}.row .wide{flex:1;text-align:left;font-weight:500;min-width:0;overflow-wrap:anywhere}.row .wide small{display:block;font-weight:400}
+.row .wide b{float:right;margin-left:10px;color:#6fcf87}.row .wide b i{display:inline-block;width:18px;height:18px;border-radius:9px}
+.row .less{width:auto}
+#bar{height:6px;border-radius:3px;background:#3a2a75;margin-top:12px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:#6fcf87}
 </style>
 <div id="pad" role="application" aria-label="Touchpad"><small>Slide to move, tap to click<br>Hold for more, two fingers to scroll</small></div>
 <div class="three"><button data-k="back">Back</button><button data-k="home">Home</button><button data-k="menu">Menu</button></div>
+<details><summary>Show photos and videos</summary>
+<p>They fill the TV's screen and are deleted from it when you close them there.</p>
+<input type="file" id="shots" accept="image/*,video/*" multiple>
+<div id="bar" hidden><i></i></div></details>
+<details id="menus"><summary>Settings and bookmarks</summary><div id="copy"></div></details>
 <script>
 addEventListener('load',function(){
   var pad=document.getElementById('pad'),at='/'+location.pathname.split('/')[1]+'/pad';
@@ -47,6 +58,56 @@ addEventListener('load',function(){
   }
   pad.addEventListener('pointerup',up);pad.addEventListener('pointercancel',up);
   pad.addEventListener('contextmenu',function(e){e.preventDefault()});
+  var said=document.getElementById('said'),home=at.slice(0,-3),copy=document.getElementById('copy'),menus=document.getElementById('menus');
+  document.getElementById('shots').onchange=function(){
+    var files=[].slice.call(this.files),all=files.length,input=this,bar=document.getElementById('bar');
+    (function next(){
+      var f=files.shift();if(!f){bar.hidden=true;input.value='';return}
+      if(f.size>2e9){said.textContent=f.name+' is too large';next();return}
+      bar.hidden=false;said.textContent='Sending '+(all-files.length)+' of '+all+'\u2026';
+      var x=new XMLHttpRequest();
+      x.open('POST',home+'file?'+(/^video/.test(f.type)?'v':'p')+encodeURIComponent(f.name));
+      x.upload.onprogress=function(e){bar.firstChild.style.width=100*e.loaded/e.total+'%'};
+      x.onload=function(){said.textContent=x.status===200?x.responseText:"The TV didn't take it";next()};
+      x.onerror=function(){said.textContent="Can't reach the TV. Is the browser open on it?";bar.hidden=true;input.value=''};
+      x.send(f);
+    })();
+  };
+  // A copy of the menu that is open on the TV. Drawn again only when it has changed, so the keyboard stays.
+  var drawn='';
+  function make(tag,text,to,cls){var e=document.createElement(tag);if(text)e.textContent=text;if(cls)e.className=cls;to.appendChild(e);return e}
+  function press(text,what,to,cls){var b=make('button',text,to,cls);b.onclick=function(){menu(what)};return b}
+  function draw(t){
+    if(t===drawn)return;drawn=t;
+    var p=JSON.parse(t);copy.textContent='';
+    if(p.ask)make('p','Choose Allow on your TV first. Then open the menu again.',copy);
+    if(!p.title){var two=make('div','',copy,'two');press('Menu','open menu',two);press('Bookmarks','open bookmarks',two);return}
+    make('h2',p.title,copy);if(p.message)make('p',p.message,copy);
+    if(p.input){
+      if(p.input.secret)make('p','Type this one on the TV.',copy);
+      else{var i=make('input','',copy);i.type='text';i.placeholder=p.input.hint||'';i.value=p.input.text;
+        i.onkeydown=function(e){if(e.key==='Enter')menu('text '+i.value)};
+        make('button','OK',copy,'main').onclick=function(){menu('text '+i.value)}}
+    }
+    p.rows.forEach(function(r,n){
+      var line=make('div','',copy,'row'),rest=n+' '+r.t;
+      if(r.a)press('\u2212','less '+rest,line,'less');
+      var b=press(r.t,'row '+rest,line,'wide');
+      if(r.v||r.c){var v=make('b',r.v,b);if(r.c)make('i','',v).style.background=r.c}
+      if(r.s)make('small',r.s,b);
+      if(r.a)press('+','more '+rest,line,'less');
+      if(r.x)press(r.x,'extra '+rest,line,'less');
+    });
+    press('Close','close',copy);
+  }
+  function menu(what){
+    return fetch(home+'panel',{method:'POST',body:what}).then(function(r){if(r.status!==200)throw 0;return r.text()}).then(draw)
+      .catch(function(){if(what)said.textContent="Can't reach the TV. Is the browser open on it?"});
+  }
+  (function look(){
+    if(menus.open&&!document.hidden)menu('').then(function(){setTimeout(look,1500)});
+    else setTimeout(look,700);
+  })();
   Array.prototype.forEach.call(document.querySelectorAll('[data-k]'),function(b){b.onclick=function(){say('k '+b.dataset.k)}});
 });
 </script>

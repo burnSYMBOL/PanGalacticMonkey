@@ -247,6 +247,71 @@ public final class PasswordKeeper {
     /** Percent-encoded, so nothing in the text can be taken for a script. */
     private static String code(String s) { return Uri.encode(s).replace("'", "%27"); }
 
+    // ---- the same ones on other devices ----
+
+    /** Sealed passwords of another device, whose PIN is still needed before they can be used here. */
+    private static JSONObject waiting;
+
+    static boolean shares() { return store != null && !store.broken && store.shared() != null && store.hasPin(); }
+
+    static JSONObject forOthers() throws JSONException { return store.forOthers(); }
+
+    static void fromOthers(JSONObject theirs) throws JSONException {
+        if (store == null || store.broken) return;
+        if (!theirs.optString("id").equals(store.shared())) {
+            waiting = theirs;
+            return;
+        }
+        try {
+            store.merge(theirs);
+        } catch (java.security.GeneralSecurityException | IOException e) {
+            Log.w("Monkey", "passwords", e);
+        }
+    }
+
+    static boolean needsPin() { return waiting != null && !(store != null && waiting.optString("id").equals(store.shared())); }
+
+    static void forgetOthers() { waiting = null; }
+
+    /** Turned on or off from the sync menu. With nobody to join, this device is the first. */
+    public void share(boolean on, Runnable done) {
+        if (!on) {
+            attempt(() -> {
+                store.share(false);
+                return true;
+            }, ok -> done.run());
+        } else if (needsPin()) join(done);
+        else withKey(Passwords.MAIN, key -> attempt(() -> {
+            if (store.shared() == null) store.share(true);
+            return true;
+        }, ok -> done.run()));
+    }
+
+    /** First this device's own PIN, if something is here, then the other one's, which is used on both from now on. */
+    private void join(Runnable done) {
+        JSONObject theirs = waiting;
+        WithKey then = own -> {
+            if (store.pauseLeft() > 0) {
+                Ui.toast(activity, "Too many wrong PINs. Try again in a while");
+                return;
+            }
+            pinBox("The PIN of your other device", "It opens the passwords here too from now on, in place of a PIN this device had.", pin -> attempt(() -> store.join(theirs, pin, own), ok -> {
+                if (ok) {
+                    waiting = null;
+                    Ui.toast(activity, "Passwords are the same on both now");
+                    done.run();
+                } else {
+                    Ui.toast(activity, "That PIN is wrong");
+                    join(done);
+                }
+            }));
+        };
+        if (store.hasPin()) askPin(Passwords.MAIN, then);
+        else run(then, null);
+    }
+
+    static boolean isOn() { return store != null && !store.broken; }
+
     // ---- PINs ----
 
     private void withKey(String lock, WithKey then) {
@@ -356,7 +421,7 @@ public final class PasswordKeeper {
         Tab t = activity.tab;
         String site = t.atStart ? "" : Urls.origin(t.url);
         new Panel(activity, "Passwords")
-                .message("Encrypted on this device and opened only by PIN. Not part of backups.").rows(rows -> {
+                .message("Encrypted on this device and opened only by PIN. Not part of backups." + (shares() ? "\n\nSynced with your other devices, except those with a PIN of their own." : "")).rows(rows -> {
             if (!store.at(site).isEmpty()) rows.add(new Panel.Row("Fill in on this page", () -> fill(site)).subtitle(site));
             rows.add(new Panel.Row("Addresses\u2026", () -> addresses(site)).value(store.addresses.isEmpty() ? null : "" + store.addresses.size()));
             if (!site.isEmpty()) rows.add(new Panel.Row("+ Add one for this site\u2026", () -> add(site)).subtitle(site));

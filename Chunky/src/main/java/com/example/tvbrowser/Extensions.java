@@ -68,7 +68,7 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
                 installed.add(e);
                 e.setActionDelegate(this);
                 e.setTabDelegate(this);
-                if (!Engine.sparing && (e.metaData.disabledFlags & WebExtension.DisabledFlags.APP) != 0) {
+                if (!Engine.sparing && !paused && (e.metaData.disabledFlags & WebExtension.DisabledFlags.APP) != 0) {
                     controller.enable(e, WebExtensionController.EnableSource.APP).accept(now -> refresh(), x -> Log.w("Monkey", "wake", x));
                 }
                 activity.eachTab(t -> watch(e, t));
@@ -77,6 +77,53 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
             if (panel != null && panel.isShowing()) panel.refresh();
         }, e -> Log.w("Monkey", "extension list", e));
     }
+
+    // ---- buttons of the remote ----
+
+    static final String BUTTON = "addon:";
+
+    void addButtonActions(List<String[]> all) { for (WebExtension e : installed) all.add(new String[]{BUTTON + e.id, "Open " + name(e)}); }
+
+    void press(String action) {
+        WebExtension e = find(action.substring(BUTTON.length()));
+        if (e == null) Ui.toast(activity, "That add-on isn't installed any more");
+        else openPopup(e);
+    }
+
+    // ---- without any of them, to see whether one causes trouble ----
+
+    /** Until the browser starts anew. Each one keeps its settings, and whether it was on. */
+    private static boolean paused;
+
+    private void pauseAll(boolean on) {
+        paused = on;
+        if (!on) { // refresh() wakes them
+            refresh();
+            handler.postDelayed(activity::reloadPage, 1500);
+            return;
+        }
+        List<GeckoResult<WebExtension>> all = new ArrayList<>();
+        for (WebExtension e : installed) if (e.metaData.enabled) all.add(controller.disable(e, WebExtensionController.EnableSource.APP));
+        GeckoResult.allOf(all).accept(done -> changed("All add-ons are paused"), this::failed);
+    }
+
+    // ---- the first start ----
+
+    private String agreed; // to this one just now, so Gecko's own question would be the same again
+
+    void offerBlocker() {
+        if (find(PRESETS[0][1]) != null) return;
+        new Panel(activity, "Block ads?").message("uBlock Origin blocks ads and trackers on every website. To do that, it can read and change the pages you open."
+                + "\n\nIt comes from Mozilla's add-on store and takes about 90 MB of memory, so you only get it if you want it.").rows(rows -> {
+            rows.add(new Panel.Row("Block ads", () -> {
+                agreed = PRESETS[0][1];
+                install(PRESETS[0][2]);
+            }));
+            rows.add(new Panel.Row("Not now", null).subtitle("Later: Extensions \u2192 Suggested add-ons"));
+        }).show();
+    }
+
+    private final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
 
     private android.content.SharedPreferences prefs() { return activity.getSharedPreferences("chunky", 0); }
 
@@ -158,7 +205,8 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
     @Override
     public void onInstalled(WebExtension e) {
         if (e.id.endsWith("@tvbrowser") || find(e.id) != null) return; // one of ours, or an update
-        fresh = e.id;
+        fresh = e.id.equals(agreed) ? null : e.id; // one question is enough at the first start
+        agreed = null;
         refresh();
     }
 
@@ -229,9 +277,12 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
             for (WebExtension e : installed) {
                 rows.add(new Panel.Row(name(e), () -> manage(e))
                         .subtitle("Version " + e.metaData.version + (wantMore.contains(e.id) ? " \u00b7 Its update wants more access" : ""))
-                        .value(e.metaData.enabled ? "ON" : "OFF"));
+                        .value(e.metaData.enabled ? "ON" : paused ? "PAUSED" : "OFF"));
             }
             if (!installed.isEmpty()) {
+                rows.add(new Panel.Row("Pause all add-ons", () -> pauseAll(!paused))
+                        .subtitle("To see whether one causes trouble. They come back at the next start").value(paused ? "ON" : "OFF"));
+                rows.add(activity.more().popupSize());
                 rows.add(new Panel.Row("Update add-ons automatically", () -> {
                     prefs().edit().putBoolean("addon_updates", !updates()).apply();
                     updateSoon();
@@ -278,7 +329,7 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
     }
 
     /** Offers what the backup had and this device lacks. Slim's own ad blocker and userscripts need an add-on here. */
-    void offer(JSONObject backup) {
+    boolean offer(JSONObject backup) {
         Map<String, String> missing = new java.util.LinkedHashMap<>();
         JSONObject ads = backup.optJSONObject("adblock");
         JSONArray scripts = backup.optJSONArray("userscripts"), all = backup.optJSONArray("extensions");
@@ -294,8 +345,8 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
         keepPinned();
         showPinned();
         for (WebExtension e : installed) missing.remove(e.id);
-        if (missing.isEmpty()) return;
-        panel = new Panel(activity, "Add-ons from your backup").rows(rows -> {
+        if (missing.isEmpty()) return false;
+        panel = new Panel(activity, backup.has("kind") || backup.has("settings") ? "Add-ons from your backup" : "Add-ons from your other device").rows(rows -> {
             panel.message(busy != null ? busy : "Press one to get it from Mozilla's add-on store. Its own settings are not part of a backup.");
             for (Map.Entry<String, String> m : missing.entrySet()) {
                 boolean here = find(m.getKey()) != null;
@@ -306,6 +357,16 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
             rows.add(new Panel.Row("Done", null));
         });
         panel.show();
+        return true;
+    }
+
+    /** What the other devices may offer to get. */
+    JSONArray forOthers() {
+        try {
+            return installed.isEmpty() ? null : list();
+        } catch (JSONException e) {
+            return null;
+        }
     }
 
     /** Dark Reader works through every page again and again. It comes back when the browser starts anew. */
@@ -343,6 +404,10 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
     }
 
     private void toggle(WebExtension e) {
+        if (paused) {
+            Ui.toast(activity, "All add-ons are paused. Start them again first");
+            return;
+        }
         (e.metaData.enabled ? controller.disable(e, WebExtensionController.EnableSource.USER)
                 : controller.enable(e, WebExtensionController.EnableSource.USER))
                 .accept(now -> changed(name(e) + (now.metaData.enabled ? " is on" : " is off")), this::failed);
@@ -386,7 +451,7 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
     }
 
     private void failed(Throwable e) {
-        busy = null;
+        busy = agreed = null;
         Log.w("Monkey", "extension", e);
         if (panel != null && panel.isShowing()) panel.refresh();
         int code = e instanceof WebExtension.InstallException ? ((WebExtension.InstallException) e).code : 0;
@@ -406,6 +471,9 @@ final class Extensions implements WebExtensionController.PromptDelegate, WebExte
     @Override
     public GeckoResult<WebExtension.PermissionPromptResponse> onInstallPromptRequest(
             WebExtension e, String[] permissions, String[] origins, String[] data) {
+        if (e.id.equals(agreed)) {
+            return GeckoResult.fromValue(new WebExtension.PermissionPromptResponse(true, true, false));
+        }
         GeckoResult<WebExtension.PermissionPromptResponse> r = new GeckoResult<>();
         ask("Install " + name(e) + "?", wants(permissions, origins), "Install", yes ->
                 r.complete(new WebExtension.PermissionPromptResponse(yes, yes, false)));

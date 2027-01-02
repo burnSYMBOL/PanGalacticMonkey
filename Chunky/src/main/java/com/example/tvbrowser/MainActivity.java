@@ -83,6 +83,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected void pageDone() {
         passwords.pageDone();
+        if (extras().isFree(tab.url)) add(tab, "free", () -> { });
         pictures.pageDone((GeckoTab) tab);
         android.app.ActivityManager.MemoryInfo m = new android.app.ActivityManager.MemoryInfo();
         getSystemService(android.app.ActivityManager.class).getMemoryInfo(m);
@@ -124,6 +125,21 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override
     protected Tab createTab(boolean isPrivate) {
         return new GeckoTab(this, this, this, runtime, view, prompts, sites, isPrivate);
+    }
+
+    @Override
+    public void textChosen(String text, Runnable all, Runnable none) {
+        Panel p = new Panel(this, "Selected text").message(text.length() > 300 ? text.substring(0, 300) + "\u2026" : text).rows(rows -> {
+            rows.add(new Panel.Row("Copy", () -> {
+                copy(text);
+                none.run();
+            }));
+            rows.add(new Panel.Row("Select everything on the page", all));
+            if (text.length() < 200) rows.add(new Panel.Row("Search for it", () -> openTab(com.example.tvbrowser.core.Urls.fromInput(text, store.search), tab, true)));
+            rows.add(new Panel.Row("Close", none));
+        });
+        p.setOnCancelListener(d -> none.run());
+        p.show();
     }
 
     @Override public void tabCreated(GeckoTab t) { extensions.watch(t); }
@@ -185,6 +201,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     @Override public void themeChanged(Panel p) { super.themeChanged(p); }
     com.example.tvbrowser.core.PinnedButton pinButton(String label, Runnable r) { return pin(label, r); }
     void unpinAll() { unpin(); }
+    com.example.tvbrowser.core.Extras more() { return extras(); }
     Themes themes() { return themes; }
     /** The page on screen, also while a pop-up floats over it. */
     GeckoTab front() { return (GeckoTab) (popupShows() && tab.opener != null ? tab.opener : tab); }
@@ -197,7 +214,16 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
 
     @Override public void print(GeckoTab t, java.io.InputStream pdf) { runOnUiThread(() -> files.paper(t, pdf)); }
     @Override protected void savePage() { if (!front().url.isEmpty()) files.choose(front()); }
-    @Override protected void addPageRows(List<Panel.Row> rows) { files.addRows(rows, (GeckoTab) tab); }
+    @Override protected void addPageRows(List<Panel.Row> rows) {
+        files.addRows(rows, (GeckoTab) tab);
+        if (!tab.url.startsWith("http")) return;
+        boolean on = extras().isFree(tab.url);
+        rows.add(new Panel.Row("Allow copying on this site", () -> {
+            extras().free(tab.url, !on);
+            if (on) tab.reload();
+            else add(tab, "free", () -> com.example.tvbrowser.core.Ui.toast(this, "You can hold and copy text here now"));
+        }).subtitle("For sites that block selecting, copying or holding").value(onOff(on)));
+    }
     @Override protected void copyPicture(String address) { files.copyPicture(address, fetcher()); }
     @Override protected void addSiteRows(List<Panel.Row> rows, String site) {
         rows.add(new Panel.Row("What it may do\u2026", () -> sites.of(tab.url)).subtitle("Location, notifications and more"));
@@ -402,6 +428,34 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
         extensions.offer(o);
     }
 
+    @Override protected void addButtonActions(List<String[]> all) { extensions.addButtonActions(all); }
+
+    @Override
+    protected boolean runButtonAction(String action) {
+        if (!action.startsWith(Extensions.BUTTON)) return false;
+        if (popupShows()) closePopup(); // the same button again
+        else extensions.press(action);
+        return true;
+    }
+
+    @Override protected void toured() { extensions.offerBlocker(); }
+
+    @Override protected PasswordKeeper keeper() { return passwords; }
+    @Override protected org.json.JSONArray addons() { return extensions.forOthers(); }
+
+    @Override
+    protected void offerAddons(org.json.JSONArray theirs) {
+        try {
+            if (!extensions.offer(new JSONObject().put("extensions", theirs))) com.example.tvbrowser.core.Ui.toast(this, "You have all of them already");
+        } catch (JSONException ignored) { }
+    }
+
+    @Override
+    protected void settingsArrived(JSONObject now) {
+        if (store.darkPages() != Engine.isOn(Engine.DARK)) Engine.darken(store.darkPages(), () -> { });
+        if (store.skipSponsors() != Engine.isOn(Engine.SPONSOR)) Engine.turnHelper(Engine.SPONSOR, store.skipSponsors(), () -> { });
+    }
+
     @Override public void installExtension(String url) { extensions.install(url); }
 
     private void dark(boolean on) { Engine.darken(on, this::helperChanged); }
@@ -421,7 +475,7 @@ public final class MainActivity extends BrowserActivity implements GeckoTab.Chun
     GeckoSession openPopup() {
         closePopup(); // another add-on's
         GeckoTab under = (GeckoTab) tab, t = (GeckoTab) openTab(null, under, false);
-        t.becomePopup(new PopupView(this, () -> closeTab(t)));
+        t.becomePopup(new PopupView(this, extras().popupPercent(), () -> closeTab(t)));
         under.underPopup = true;
         switchTo(t);
         return t.session;

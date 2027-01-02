@@ -66,6 +66,7 @@ final class Devices implements Sync.Browser {
     void start() {
         visible = true;
         if (!isOn()) return;
+        watchSettings(syncsSettings());
         Http.IO.execute(() -> {
             listen();
             a.handler.postDelayed(soon, 4000);
@@ -75,6 +76,7 @@ final class Devices implements Sync.Browser {
     void stop() {
         visible = false;
         a.handler.removeCallbacks(soon);
+        watchSettings(false);
         hangUp();
     }
 
@@ -162,6 +164,99 @@ final class Devices implements Sync.Browser {
 
     // ---- what goes over ----
 
+    /** Settings that fit every device, and those that only fit one of the same kind: another TV, or another phone. */
+    private static final java.util.List<String> ALL = java.util.Arrays.asList("home", "search", "javascript", "keep_tabs", "skip_sponsors", "dark_pages",
+            "sites", "light", "accent", "custom_agent"),
+            KIND = java.util.Arrays.asList("agent", "desktop", "cursor_speed", "scroll_speed", "cursor_mode", "cursor_auto_hide", "keep_bar", "bar", "zoom"),
+            ALL_EXTRAS = java.util.Arrays.asList("most_visited", "closed_list", "ask_name", "start_pages", "hidden_sites", "free_sites"),
+            KIND_EXTRAS = java.util.Arrays.asList("buttons", "menu_size", "pointer_size", "pointer_color", "popup_size");
+    private static final String MINE = Kind.TOUCH ? "touch:" : "tv:";
+
+    private JSONObject values() throws JSONException {
+        JSONObject all = a.store.settings(), out = new JSONObject();
+        extras.save(all);
+        JSONObject more = all.getJSONObject("extras");
+        for (String k : ALL) if (all.has(k)) out.put(k, all.get(k));
+        for (String k : KIND) if (all.has(k)) out.put(MINE + k, all.get(k));
+        for (String k : ALL_EXTRAS) if (more.has(k)) out.put("x:" + k, more.get(k));
+        for (String k : KIND_EXTRAS) if (more.has(k)) out.put(MINE + "x:" + k, more.get(k));
+        return out;
+    }
+
+    private boolean syncsSettings() { return prefs.getBoolean("settings", false); }
+
+    /** @param theirs null to only note what changed here */
+    private JSONObject settings(JSONObject theirs) throws JSONException {
+        JSONObject state = read("values"), now = values();
+        Sync.stampValues(state, now, System.currentTimeMillis(), prefs.getLong("first", 0));
+        if (theirs != null) {
+            Sync.mergeValues(state, theirs);
+            JSONObject news = Sync.news(state, now);
+            // What was never set here isn't among the values yet.
+            for (String k : ALL_EXTRAS) addMissing(state, now, news, "x:" + k);
+            for (String k : KIND_EXTRAS) addMissing(state, now, news, MINE + "x:" + k);
+            if (news.length() > 0) {
+                JSONObject set = new JSONObject(), more = new JSONObject();
+                for (java.util.Iterator<String> i = news.keys(); i.hasNext(); ) {
+                    String k = i.next(), name = k.startsWith(MINE) ? k.substring(MINE.length()) : k;
+                    if (name.startsWith("x:")) more.put(name.substring(2), news.get(k));
+                    else set.put(name, news.get(k));
+                }
+                if (set.has("sites")) a.store.sites.clear(); // or one that was taken off there would stay here
+                a.store.applySettings(set);
+                extras.restore(set.put("extras", more));
+                a.settingsSynced(set);
+                // A value this device rounds or refuses must not count as a change made here.
+                JSONObject after = values();
+                for (java.util.Iterator<String> i = after.keys(); i.hasNext(); ) {
+                    String k = i.next();
+                    if (state.optJSONObject(k) != null) state.getJSONObject(k).put("v", Sync.plain(after.get(k)));
+                }
+            }
+        }
+        prefs.edit().putString("values", state.toString()).apply();
+        return state;
+    }
+
+    private static void addMissing(JSONObject state, JSONObject now, JSONObject news, String k) throws JSONException {
+        if (!now.has(k) && state.optJSONObject(k) != null) news.put(k, Sync.value(state.getJSONObject(k).getString("v")));
+    }
+
+    /** Only there while settings are synced. Android calls it on the main thread. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener listener = (p, k) -> {
+        if (k != null && (ALL.contains(k) || KIND.contains(k) || ALL_EXTRAS.contains(k) || KIND_EXTRAS.contains(k))) changed();
+    };
+
+    private void watchSettings(boolean on) {
+        for (String file : new String[]{"monkey", "extras"}) {
+            SharedPreferences p = a.getSharedPreferences(file, 0);
+            p.unregisterOnSharedPreferenceChangeListener(listener);
+            if (on) p.registerOnSharedPreferenceChangeListener(listener);
+        }
+    }
+
+    private JSONArray list(String name) {
+        try {
+            return new JSONArray(prefs.getString(name, "[]"));
+        } catch (JSONException e) {
+            return new JSONArray();
+        }
+    }
+
+    /** What came for this device and what has arrived over there. */
+    private void pages(JSONObject message) throws JSONException {
+        JSONArray seen = list("got"), sent = list("sent");
+        List<JSONObject> fresh = Sync.arrived(message, self(), seen);
+        while (seen.length() > 50) seen.remove(0);
+        prefs.edit().putString("got", seen.toString()).putString("sent", Sync.waiting(sent, message, System.currentTimeMillis()).toString()).apply();
+        for (JSONObject s : fresh) {
+            // Never over a film or while someone types. Then it waits as a tab.
+            boolean show = !a.isBusy() && !extras.show.isOpen();
+            a.openTab(s.getString("url"), null, show);
+            Ui.toast(a, (show ? "From " : "In a new tab, from ") + s.optString("from") + ": " + s.optString("title"));
+        }
+    }
+
     private interface Job { void run() throws JSONException; }
 
     /** Bookmarks belong to the main thread. */
@@ -201,7 +296,10 @@ final class Devices implements Sync.Browser {
                 for (Tab t : a.tabs) if (!t.isPrivate && !t.atStart && t.url.startsWith("http")) open.add(new Store.Link(t.title, t.url));
                 tabs.put(self(), new JSONObject().put("name", name()).put("at", System.currentTimeMillis()).put("tabs", Store.linksToJson(open)));
             } else tabs.put(self(), new JSONObject().put("name", name()).put("at", System.currentTimeMillis()).put("tabs", new JSONArray()));
-            out.put("tabs", tabs);
+            tabs.getJSONObject(self()).putOpt("addons", a.addons());
+            out.put("tabs", tabs).put("sent", list("sent")).put("got", list("got"));
+            if (syncsSettings()) out.put("values", settings(null));
+            if (PasswordKeeper.shares()) out.put("passwords", PasswordKeeper.forOthers());
         });
         return out;
     }
@@ -216,10 +314,15 @@ final class Devices implements Sync.Browser {
             if (message.optJSONObject("tabs") != null) Sync.mergeTabs(tabs, message.getJSONObject("tabs"), self());
             prefs.edit().putString("state", state.toString()).putString("tabs", tabs.toString()).apply();
             if (changed) a.bookmarksArrived();
+            pages(message);
+            if (syncsSettings() && message.optJSONObject("values") != null) settings(message.getJSONObject("values"));
+            if (message.optJSONObject("passwords") != null) PasswordKeeper.fromOthers(message.getJSONObject("passwords"));
         });
     }
 
-    private static String name() {
+    private String name() {
+        String own = prefs.getString("name", null);
+        if (own != null) return own;
         String m = Build.MODEL == null ? "Device" : Build.MODEL;
         return Kind.TOUCH ? m : m.startsWith("AFT") ? "Fire TV" : m;
     }
@@ -238,20 +341,51 @@ final class Devices implements Sync.Browser {
                 JSONObject d = all.optJSONObject(i.next());
                 if (d == null) continue;
                 List<Store.Link> open = Store.linksFromJson(d.optJSONArray("tabs"));
-                rows.add(new Panel.Row(d.optString("name"), () -> show(d.optString("name"), open))
+                rows.add(new Panel.Row(d.optString("name"), () -> show(d.optString("name"), open, d.optJSONArray("addons")))
                         .subtitle(android.text.format.DateUtils.getRelativeTimeSpanString(d.optLong("at")).toString()).value("" + open.size()));
             }
         }).show();
     }
 
-    private void show(String name, List<Store.Link> open) {
+    private void show(String name, List<Store.Link> open, JSONArray addons) {
         new Panel(a, name).rows(rows -> {
             for (Store.Link l : open) rows.add(new Panel.Row(l.title, () -> a.openTab(l.url, null, true)).subtitle(l.url).site(a.pictures, l.url));
+            if (addons != null && addons.length() > 0) rows.add(new Panel.Row("Its add-ons\u2026", () -> a.offerAddons(addons)).subtitle("To get them here as well"));
             rows.add(new Panel.Row("Close", null));
         }).show();
     }
 
-    Panel.Row menuRow() { return new Panel.Row("Sync with your devices\u2026", this::menu).value(BrowserActivity.onOff(isOn())); }
+    void addMenuRows(List<Panel.Row> rows) {
+        rows.add(new Panel.Row("Sync with your devices\u2026", this::menu).value(BrowserActivity.onOff(isOn())));
+        if (isOn() && !a.tab.atStart && !a.tab.isPrivate && a.tab.url.startsWith("http") && read("tabs").length() > 0) {
+            rows.add(new Panel.Row("Send this page to a device\u2026", () -> send(a.tab.title, a.tab.url)));
+        }
+    }
+
+    private void send(String title, String url) {
+        JSONObject all = read("tabs");
+        new Panel(a, "Send this page to").message(title).rows(rows -> {
+            for (java.util.Iterator<String> i = all.keys(); i.hasNext(); ) {
+                String id = i.next();
+                JSONObject d = all.optJSONObject(id);
+                if (d != null && !id.equals(self())) rows.add(new Panel.Row(d.optString("name"), () -> send(title, url, id, d.optString("name")))
+                        .subtitle("Last seen " + android.text.format.DateUtils.getRelativeTimeSpanString(d.optLong("at"))));
+            }
+            rows.add(new Panel.Row("Cancel", null));
+        }).show();
+    }
+
+    private void send(String title, String url, String to, String name) {
+        String id = java.util.UUID.randomUUID().toString();
+        try {
+            prefs.edit().putString("sent", list("sent").put(new JSONObject().put("id", id).put("to", to).put("url", url).put("title", title)
+                    .put("from", name()).put("at", System.currentTimeMillis())).toString()).apply();
+        } catch (JSONException e) {
+            return;
+        }
+        Ui.toast(a, "Sending\u2026");
+        run(false, n -> Ui.toast(a, prefs.getString("sent", "").contains(id) ? "It opens on " + name + " as soon as the browser is open there" : "Opened on " + name));
+    }
 
     private static String spaced(String code) { return code.replaceAll("(.{4})(?=.)", "$1 "); }
 
@@ -277,13 +411,56 @@ final class Devices implements Sync.Browser {
                 extras.set("sync_no_tabs", !extras.on("sync_no_tabs"));
                 changed();
             }).value(BrowserActivity.onOff(!extras.on("sync_no_tabs"))).stay());
+            rows.add(new Panel.Row("Sync settings", this::toggleSettings)
+                    .subtitle("Theme, toolbar, remote buttons, start pages and more").value(BrowserActivity.onOff(syncsSettings())));
+            if (a.keeper() != null) rows.add(new Panel.Row("Sync passwords", this::togglePasswords)
+                    .subtitle(PasswordKeeper.needsPin() ? "Your other device has some. Press and type its PIN" : "They stay encrypted, and only your PIN opens them")
+                    .value(BrowserActivity.onOff(PasswordKeeper.shares() && !PasswordKeeper.needsPin())));
+            rows.add(new Panel.Row("Name of this device", () -> new Panel(a, "Name of this device").input("Living room", name(), false, t -> {
+                prefs.edit().putString("name", t).apply();
+                changed();
+                menu();
+            }).show()).value(name()));
             rows.add(new Panel.Row("Turn off", () -> {
+                watchSettings(false);
+                PasswordKeeper.forgetOthers();
                 hangUp();
                 prefs.edit().clear().apply();
                 Ui.toast(a, "Sync is off. Your bookmarks stay.");
             }));
             rows.add(new Panel.Row("Close", null));
         }).show();
+    }
+
+    private void toggleSettings() {
+        if (syncsSettings()) {
+            watchSettings(false);
+            prefs.edit().remove("settings").remove("values").apply();
+            menu();
+            return;
+        }
+        new Panel(a, "Which settings do you want to keep?").message("After that, a change on one device reaches the others. Zoom, cursor and toolbar are only shared between TVs, or between phones and tablets.").rows(rows -> {
+            rows.add(new Panel.Row("The ones on this device", () -> syncSettings(System.currentTimeMillis())).subtitle("Choose this on your first device"));
+            rows.add(new Panel.Row("The ones on my other devices", () -> syncSettings(0)));
+            rows.add(new Panel.Row("Cancel", null));
+        }).show();
+    }
+
+    private void syncSettings(long first) {
+        prefs.edit().putBoolean("settings", true).putLong("first", first).remove("values").apply();
+        watchSettings(true);
+        now();
+    }
+
+    private void togglePasswords() {
+        if (!PasswordKeeper.isOn()) {
+            Ui.toast(a, "First turn on Passwords and addresses in the menu");
+            return;
+        }
+        a.keeper().share(!PasswordKeeper.shares() || PasswordKeeper.needsPin(), () -> {
+            changed();
+            menu();
+        });
     }
 
     private void turnOn(String code) {

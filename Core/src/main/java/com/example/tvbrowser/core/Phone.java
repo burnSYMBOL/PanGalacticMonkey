@@ -150,6 +150,13 @@ final class Phone {
             for (String line : head) {
                 if (line.regionMatches(true, 0, "Content-Length:", 0, 15)) length = Integer.parseInt(line.substring(15).trim());
             }
+            if (pad != null && first[0].equals("POST") && first[1].startsWith("/" + code + "/file?")) {
+                s.setSoTimeout(20000);
+                String q = first[1].substring(first[1].indexOf('?') + 1); // v or p for what it is, then its name
+                answer(s, 200, "text/plain", q.length() < 2 ? "That has no name"
+                        : pad.show.receive(URLDecoder.decode(q.substring(1), "UTF-8"), q.charAt(0) == 'v', in, length));
+                return;
+            }
             // Only someone who knows the code may send much.
             if (length < 0 || length > (first[1].equals("/" + code + "/bookmarks") ? MOST_BOOKMARKS : MOST_TEXT * 4)) {
                 answer(s, 413, "text/plain", "That's too long");
@@ -206,6 +213,7 @@ final class Phone {
             java.util.List<Store.Link> found = BookmarkFile.read(BookmarkFile.text(sent));
             answer(s, 200, "text/plain", ask(a -> screen.bookmarks(found, a)));
         } else if (pad != null && post && action.equals("pad")) answer(s, 200, "text/plain", ask(a -> pad.pad(body, a)));
+        else if (pad != null && action.equals("panel")) answer(s, 200, "application/json", ask(a -> pad.panel(body, a)));
         else answer(s, 404, "text/plain", "Not found");
     }
 
