@@ -10,7 +10,7 @@ A Chromium browser for Fire TV that runs Chrome extensions. The big sibling of P
 
 - Chromium 159.0.8154.112 with its "desktop Android" setting, which is what brings Chrome extensions to Android.
 - [Bare Browser](https://github.com/BareBrowser/bare-browser) 2.3.0's 524 changes: installing extensions from the Chrome Web Store, uBlock Origin included, no Google tracking.
-- Fire TV support: an entry on the home screen, moving between links with the remote, and a pointer (hold the center button). By liRONCO11, from Bare's pull request 336.
+- Fire TV support: an entry on the home screen, moving between links with the remote, and a pointer that is there from the start (hold OK to go from link to link instead). By liRONCO11, from Bare's pull request 336.
 - Its own name, icons, app id (`com.burnsymbol.pangalacticmonkey.hefty`) and update address.
 
 ## Which Fire TVs

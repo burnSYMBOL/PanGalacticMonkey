@@ -1,0 +1,313 @@
+diff --git a/chrome/android/java/res_chromium_base/values/channel_constants.xml b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+index 5c6d12a..e74f873 100644
+--- a/chrome/android/java/res_chromium_base/values/channel_constants.xml
++++ b/chrome/android/java/res_chromium_base/values/channel_constants.xml
+@@ -142,7 +142,7 @@ found in the LICENSE file.
+     <string name="bare_welcome_opt_background_media">Background media playback</string>
+     <string name="bare_welcome_hint_background_media">Keep audio playing when you switch apps or lock the screen</string>
+     <string name="bare_tv_cursor_title">Remote pointer</string>
+-    <string name="bare_tv_cursor_summary">Hold the center button on a page to move a pointer. Hold it again to go back to links</string>
++    <string name="bare_tv_cursor_summary">The arrow buttons move a pointer. Hold OK on a page to go from link to link instead, and again to get the pointer back</string>
+     <string name="bare_tv_cursor_speed_title">Pointer speed</string>
+     <string name="bare_tv_cursor_speed_slow">Slow</string>
+     <string name="bare_tv_cursor_speed_normal">Normal</string>
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+index 31767ef..9250e69 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/ChromeTabbedActivity.java
+@@ -1943,6 +1943,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
+         // open. In manual mode this touches no network at all.
+         BareUpdateCheck.onBrowserForegrounded();
+         mHeftyPhone.start();
++        mBareTvCursor.start();
+         mHeftySync.start();
+         mHeftyMemory.start();
+         // While the super#onResumeWithNative call below also invokes #startUmaSession, we call
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+index 8c9727a..8d50c0a 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
+@@ -19,20 +19,23 @@ import android.view.ViewGroup;
+ import android.view.ViewParent;
+ import android.view.ViewTreeObserver.OnGlobalFocusChangeListener;
+ 
+-import androidx.activity.ComponentActivity;
+-import androidx.activity.OnBackPressedCallback;
+-
+ import org.chromium.base.DeviceInfo;
+ import org.chromium.build.annotations.NullMarked;
+ import org.chromium.build.annotations.Nullable;
+ import org.chromium.chrome.R;
++import org.chromium.chrome.browser.ActivityTabProvider;
++import org.chromium.chrome.browser.ChromeTabbedActivity;
++import org.chromium.chrome.browser.fullscreen.FullscreenManager;
++import org.chromium.chrome.browser.fullscreen.FullscreenOptions;
+ import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
+ import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+ import org.chromium.chrome.browser.tab.Tab;
++import org.chromium.ui.widget.Toast;
++import org.chromium.url.GURL;
+ 
+ /**
+- * Bare: a pointer that a TV remote moves over a web page, for pages that are hard to use link by
+- * link. Holding the center key turns it on and off, and Back turns it off.
++ * Bare: a pointer that a TV remote moves over a web page. It is there by itself. Holding the center
++ * key changes to going from link to link, and back.
+  */
+ @NullMarked
+ public final class BareTvCursor {
+@@ -51,16 +54,16 @@ public final class BareTvCursor {
+     private static final int HIDE_MS = 4000;
+     private static final int LONG_TAP_MS = 700;
+ 
+-    private final ComponentActivity mActivity;
++    private final ChromeTabbedActivity mActivity;
+     private final Choreographer.FrameCallback mFrame = this::onFrame;
+     private @Nullable CursorView mView;
+     private @Nullable Tab mTab;
+-    private @Nullable OnBackPressedCallback mBackCallback;
+     private final OnGlobalFocusChangeListener mFocusListener = this::onFocusChanged;
+     private final Runnable mRest = this::rest;
+     private @Nullable KeyEvent mCenterDown;
+     private boolean mCenterHeld;
+     private boolean mReplaying;
++    private boolean mWatching;
+     private int mHeldKey;
+     private long mHeldSinceMs;
+     private long mLastFrameNanos;
+@@ -70,11 +73,88 @@ public final class BareTvCursor {
+     private float mY;
+     private float mSpeed = 1f;
+ 
+-    public BareTvCursor(ComponentActivity activity) {
++    public BareTvCursor(ChromeTabbedActivity activity) {
+         mActivity = activity;
+     }
+ 
+-    /** Whether the user lets the center key turn the pointer on. */
++    /** Shows the pointer whenever there is a web page for it. */
++    public void start() {
++        if (!DeviceInfo.isTV()) return;
++        View root = mActivity.getWindow().getDecorView();
++        root.post(this::showByItself);
++        if (mWatching) return;
++        mWatching = true;
++        root.getViewTreeObserver()
++                .addOnGlobalFocusChangeListener((was, now) -> root.post(this::showByItself));
++        new ActivityTabProvider.ActivityTabTabObserver(
++                mActivity.getActivityTabProvider(), /* shouldTrigger= */ true) {
++            @Override
++            protected void onObservingDifferentTab(@Nullable Tab tab) {
++                root.post(BareTvCursor.this::showByItself);
++            }
++
++            @Override
++            public void onPageLoadFinished(Tab tab, GURL url) {
++                root.post(BareTvCursor.this::showByItself);
++            }
++        };
++        mActivity
++                .getFullscreenManager()
++                .addObserver(
++                        new FullscreenManager.Observer() {
++                            @Override
++                            public void onEnterFullscreen(Tab tab, FullscreenOptions options) {
++                                // The arrows belong to the video now.
++                                hide();
++                            }
++
++                            @Override
++                            public void onExitFullscreen(Tab tab) {
++                                root.post(BareTvCursor.this::showByItself);
++                            }
++                        });
++    }
++
++    private void showByItself() {
++        if (mView != null || !isWanted() || isFullscreen()) return;
++        Tab tab = mActivity.getActivityTab();
++        // Right after the start nothing has the focus yet.
++        boolean free = mActivity.getCurrentFocus() == null && tab != null && !tab.isNativePage();
++        View page = free ? pageFor(tab) : focusedPage(tab);
++        if (page == null) return;
++        mTab = tab;
++        show(page);
++    }
++
++    private boolean isFullscreen() {
++        return mActivity.getFullscreenManager().getPersistentFullscreenMode();
++    }
++
++    /** Whether the pointer shows by itself: unless the center key changed to links. */
++    private static boolean isWanted() {
++        return isEnabled()
++                && !ChromeSharedPreferences.getInstance()
++                        .readBoolean(ChromePreferenceKeys.HEFTY_POINTER_LINKS, false);
++    }
++
++    /** The user's own choice, which stays. Over a full-screen video it is only for now. */
++    private void change(View page) {
++        boolean shows = mView == null;
++        if (shows) show(page);
++        else hide();
++        if (isFullscreen()) return;
++        ChromeSharedPreferences.getInstance()
++                .writeBoolean(ChromePreferenceKeys.HEFTY_POINTER_LINKS, !shows);
++        Toast.makeText(
++                        mActivity,
++                        shows
++                                ? "Pointer. Hold OK to go from link to link"
++                                : "Links. Hold OK to get the pointer back",
++                        Toast.LENGTH_SHORT)
++                .show();
++    }
++
++    /** Whether there is a pointer at all. */
+     public static boolean isEnabled() {
+         return ChromeSharedPreferences.getInstance()
+                 .readBoolean(ChromePreferenceKeys.BARE_TV_CURSOR, true);
+@@ -171,12 +251,9 @@ public final class BareTvCursor {
+ 
+     /** Turns the pointer on and off. */
+     public void toggle(@Nullable Tab tab) {
+-        if (mView != null) {
+-            hide();
+-            return;
+-        }
+         View page = pageFor(tab);
+-        if (page != null) show(page);
++        if (page != null) change(page);
++        else hide();
+     }
+ 
+     /** Moves the pointer by pixels, and the page where the pointer can't go further. */
+@@ -243,8 +320,10 @@ public final class BareTvCursor {
+             return false;
+         }
+         int key = event.getKeyCode();
+-        if (key == KeyEvent.KEYCODE_DPAD_CENTER) return onCenter(page, event);
+-        if (mView == null || !isDirection(key)) return false;
++        if (isCenter(event)) return onCenter(page, event);
++        if (!isDirection(key)) return false;
++        if (mView == null && event.getAction() == KeyEvent.ACTION_DOWN) showByItself();
++        if (mView == null) return false;
+         if (event.getAction() == KeyEvent.ACTION_UP) {
+             if (key == mHeldKey) stop();
+         } else if (event.getRepeatCount() == 0) {
+@@ -263,8 +342,7 @@ public final class BareTvCursor {
+                     && (event.isLongPress()
+                             || event.getEventTime() - mCenterDown.getEventTime() >= HOLD_MS)) {
+                 mCenterHeld = true;
+-                if (mView == null) show(page);
+-                else hide();
++                change(page);
+             }
+             return true;
+         }
+@@ -304,16 +382,7 @@ public final class BareTvCursor {
+         mView = view;
+         place(page);
+         wake();
+-        OnBackPressedCallback back =
+-                new OnBackPressedCallback(true) {
+-                    @Override
+-                    public void handleOnBackPressed() {
+-                        hide();
+-                    }
+-                };
+-        mActivity.getOnBackPressedDispatcher().addCallback(back);
+         content.getViewTreeObserver().addOnGlobalFocusChangeListener(mFocusListener);
+-        mBackCallback = back;
+     }
+ 
+     private void hide() {
+@@ -324,8 +393,6 @@ public final class BareTvCursor {
+             parent.removeView(mView);
+         }
+         mView = null;
+-        if (mBackCallback != null) mBackCallback.remove();
+-        mBackCallback = null;
+     }
+ 
+     private void start(View page, int key) {
+@@ -550,6 +617,19 @@ public final class BareTvCursor {
+         return false;
+     }
+ 
++    /** Some remotes send Enter for OK. On a keyboard that key is the page's own. */
++    private static boolean isCenter(KeyEvent event) {
++        int key = event.getKeyCode();
++        if (key == KeyEvent.KEYCODE_DPAD_CENTER) return true;
++        if (key != KeyEvent.KEYCODE_ENTER
++                && key != KeyEvent.KEYCODE_NUMPAD_ENTER
++                && key != KeyEvent.KEYCODE_BUTTON_A) {
++            return false;
++        }
++        InputDevice device = event.getDevice();
++        return device != null && device.getKeyboardType() != InputDevice.KEYBOARD_TYPE_ALPHABETIC;
++    }
++
+     private static boolean isDirection(int key) {
+         return key == KeyEvent.KEYCODE_DPAD_UP
+                 || key == KeyEvent.KEYCODE_DPAD_DOWN
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
+index e6e2eee..5cea904 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/BareWelcomeOverlay.java
+@@ -864,6 +864,12 @@ public class BareWelcomeOverlay {
+                 BareAdaptiveIntro.setBarOnTop(page, mChoices.addressBarOnTop);
+             }
+             // Bare: a TV remote has only a D-pad, so each page starts on its first control.
++            // Quick start begins on its button: everything there is set already, and the first
++            // control leads back.
++            if (mPage == PAGE_QUICK && DeviceInfo.isTV()) {
++                View start = page.findViewById(R.id.bare_quick_go);
++                if (start != null && start.requestFocus()) return;
++            }
+             BareTvFocus.focusFirstControl(page, mNext);
+         }
+ 
+diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
+index 26a2dcd..bd084f1 100644
+--- a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
++++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
+@@ -133,7 +133,7 @@ public final class HeftyPanel {
+         HeftyMenu menu = new HeftyMenu(mActivity, "Pointer");
+         menu.flip(
+                 "Pointer",
+-                "Hold the center button on a page to get it",
++                "Hold OK on a page to change between it and links",
+                 BareTvCursor.isEnabled(),
+                 () -> {
+                     BareTvCursor.setEnabled(!BareTvCursor.isEnabled());
+diff --git a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+index 0defa9b..17eb875 100644
+--- a/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
++++ b/chrome/browser/preferences/android/java/src/org/chromium/chrome/browser/preferences/ChromePreferenceKeys.java
+@@ -572,7 +572,7 @@ public final class ChromePreferenceKeys {
+     /** Whether pressing a toolbar button ticks. On unless the user turned it off. */
+     public static final String BARE_HAPTICS = "Bare.Haptics";
+ 
+-    /** Whether holding the center key of a TV remote shows a pointer. On unless turned off. */
++    /** Whether a TV remote moves a pointer over web pages. On unless turned off. */
+     public static final String BARE_TV_CURSOR = "Bare.Tv.Cursor";
+ 
+     /** How fast that pointer moves: 0 slow, 1 normal, 2 fast. */
+@@ -602,6 +602,9 @@ public final class ChromePreferenceKeys {
+     /** Hefty: Whether the pointer hides when it has not moved for a while. */
+     public static final String HEFTY_POINTER_HIDE = "Hefty.PointerHide";
+ 
++    /** Hefty: Whether the center key changed from the pointer to going from link to link. */
++    public static final String HEFTY_POINTER_LINKS = "Hefty.PointerLinks";
++
+     /** Hefty: How fast the pointer scrolls at an edge, 0 to 3. */
+     public static final String HEFTY_SCROLL_SPEED = "Hefty.ScrollSpeed";
+ 
+@@ -1630,6 +1633,7 @@ public final class ChromePreferenceKeys {
+                 HEFTY_POINTER_SIZE,
+                 HEFTY_POINTER_COLOR,
+                 HEFTY_POINTER_HIDE,
++                HEFTY_POINTER_LINKS,
+                 HEFTY_SCROLL_SPEED,
+                 HEFTY_BUTTONS,
+                 HEFTY_MATCH_RATE,
