@@ -28,6 +28,7 @@ Gecko can start more for a moment, for example to play a protected video. They e
 | Refresh the ad filters (Slim) | After the start, if a list is older than 3 days | Ad blocker |
 | Read the ad filters (Slim) | At the start, 14 ms for 58,000 rules | Ad blocker |
 | Web server for your phone | Only while the browser is on screen | Off until you turn it on |
+| Sync (Chunky) | While the browser is on screen | Off until you turn it on |
 | Write the history to disk | 5 seconds after a page, or when you leave | Private browsing |
 
 Nothing else runs on its own, and nothing runs while the browser is closed.
@@ -45,6 +46,8 @@ Nothing else runs on its own, and nothing runs while the browser is closed.
 | `Http`, `Downloads`, `FileShare` | Loading and saving files, and handing one to another app |
 | `Pictures` | Tile pictures and site icons. Up to 24 MB in memory, given back when memory runs low |
 | `Phone`, `Qr` | Typing from a phone, and the square code for it |
+| `Show` | Photos and videos from a phone, shown by Android's own player and deleted afterwards. Chunky only |
+| `Sync`, `Devices` | Bookmarks, tabs, sent pages, settings and sealed passwords between a person's devices. Chunky only |
 | `Backup`, `BookmarkFile`, `PasswordFile` | Reading and writing backup, bookmark and password files |
 | `Passwords`, `PasswordKeeper`, `Vault` | Saved passwords and their encryption. Chunky only |
 | `Urls`, `Links`, `SearchEngines`, `UserAgents`, `Updates` | Addresses, links for other apps, search, and the names a browser can give |

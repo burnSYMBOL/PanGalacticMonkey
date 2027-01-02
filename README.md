@@ -70,7 +70,7 @@
 | Phone touchpad or sync | Automatic backups | |
 | Camera, microphone or location for websites | Pausing of downloads | |
 
-**All 103 compared.** Press a group to open it.
+**All 113 compared.** Press a group to open it.
 
 ✅ yes &nbsp; ✔️ partly &nbsp; 🧩 with an extension &nbsp; ❌ no
 
@@ -88,22 +88,22 @@
 | Tabs, bookmarks, history and downloads | ✅ | ✅ | ✅ |
 | History goes back | 20 pages | 20 pages | ✅ As far as you keep it |
 | Request the desktop site | ✅ | ✅ | ✅ |
-| Zoom | ✅ | ✅ | ✅ |
+| Zoom | ✅ | ✅ Also where a site blocks it, if you want | ✅ Also where a site blocks it, if you want |
 | Turn JavaScript off | ✅ | ✅ | ✅ |
 | Choose your search engine | ✅ Eight, or your own | ✅ Eight, or your own | ✅ |
-| Choose the download folder | ✅ | ✅ | ✅ |
+| Choose the download folder | ✅ | ✅ Also a USB stick or SD card | ✅ Also a USB stick or SD card |
 | Pause downloads and go on later | ❌ | ❌ | ✅ |
 | Save pictures and videos by holding OK | ✅ | ✅ | ✅ |
 
 </details>
 
 <details open>
-<summary><b>🛡️ Ads, extensions and userscripts</b> (11)</summary>
+<summary><b>🛡️ Ads, extensions and userscripts</b> (15)</summary>
 <br>
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
 |:--|:--|:--|:--|
-| Ad blocker | ✅ Built in, with your own lists | 🧩 uBlock Origin, a Firefox add-on | ✅ uBlock Origin included |
+| Ad blocker | ✅ Built in, with your own lists | 🧩 uBlock Origin, offered at the first start | ✅ uBlock Origin included |
 | Allow ads on sites you like | ✅ | 🧩 In uBlock Origin | ✅ In uBlock Origin |
 | YouTube without ads | ✅ Built in | ✅ Built in | ✅ Built in, and through uBlock Origin |
 | Hide cookie pop-ups | ✅ Off at first | 🧩 Suggested add-on | ✅ Off at first, in uBlock Origin |
@@ -112,7 +112,11 @@
 | Install an extension from a file or address | ❌ | ✅ .xpi | ✅ .crx |
 | Extension buttons in the toolbar | ❌ | ✅ Asks after each install | ✅ |
 | Extensions update by themselves | ❌ | ✅ Off at first | ✅ |
+| Pause all extensions at once | ❌ | ✅ | ✅ |
+| Bigger extension pop-ups, for reading from the couch | ❌ | ✅ | ✅ |
 | Userscripts | ✅ Built in | 🧩 With Tampermonkey | ✅ Built in, or with Tampermonkey |
+| Menus that userscripts bring along | ❌ | 🧩 With Tampermonkey | ✅ |
+| Website styles (.user.css) | ❌ | 🧩 With Stylus | ✅ Built in |
 | Skip sponsors inside YouTube videos | ✅ Off at first | ✅ Off at first | ✅ Off at first |
 
 </details>
@@ -135,7 +139,7 @@
 </details>
 
 <details>
-<summary><b>🗂️ Reading and tabs</b> (17)</summary>
+<summary><b>🗂️ Reading and tabs</b> (18)</summary>
 <br>
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
@@ -153,6 +157,7 @@
 | Open a link in a private tab | ❌ | ✅ | ✅ |
 | Save a page as PDF, or print it | ❌ | ✅ | ✅ |
 | Copy a picture | ❌ | ✅ | ✅ |
+| Allow copying on sites that block it | ❌ | ✅ For the sites you choose | ✅ For the sites you choose |
 | Ask for a name before saving a file | ❌ | ✅ Off at first | ✅ |
 | Pictures of the open tabs | ❌ | ✅ Off at first | ✅ |
 | Private browsing | ✅ | ✅ | ✅ Incognito |
@@ -175,7 +180,7 @@
 </details>
 
 <details>
-<summary><b>🎮 Remote and typing</b> (9)</summary>
+<summary><b>🎮 Remote and typing</b> (11)</summary>
 <br>
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
@@ -183,10 +188,12 @@
 | Pointer and link-by-link control | ✅ | ✅ | ✅ On devices that report themselves as a TV |
 | Type from your phone, send pages to the TV | ✅ | ✅ | ✅ |
 | Your phone as a touchpad | ❌ | ✅ | ✅ |
+| Photos and videos from your phone on the TV | ❌ | ✅ | ✅ |
+| Settings and bookmarks of the TV on your phone | ❌ | ✅ After you allow it on the TV | ✅ After you allow it on the TV |
 | Voice search | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps | ✅ Where the device offers it to apps |
 | Pointer speed | ✅ | ✅ | ✅ |
 | Pointer size and color | ❌ | ✅ | ✅ |
-| Give spare remote buttons a job | ❌ | ✅ | ✅ |
+| Give spare remote buttons a job | ❌ | ✅ Also opening an add-on | ✅ Also opening an extension |
 | Keyboard shortcuts | ❌ | ✅ | ✅ |
 | Paste an address and go | ❌ | ✅ | ✅ |
 
@@ -252,7 +259,7 @@
 </details>
 
 <details>
-<summary><b>💾 Your data</b> (7)</summary>
+<summary><b>💾 Your data</b> (10)</summary>
 <br>
 
 | | 🐒 **Slim** | 🦍 **Chunky** | 🏋️ **Hefty** |
@@ -262,6 +269,9 @@
 | Automatic encrypted backups | ❌ | ❌ | ✅ Daily, weekly or monthly |
 | Move everything to a device nearby | ❌ | ❌ | ✅ Over Wi-Fi Direct |
 | Sync bookmarks and tabs without an account | ❌ | ✅ Between your devices on the same Wi-Fi, off at first | ✅ The same, and between Chunky and Hefty |
+| Send a page to another of your devices | ❌ | ✅ | ✅ |
+| Sync settings | ❌ | ✅ Off at first | ✅ Off at first, with userscripts and styles |
+| Sync passwords | ❌ | ✅ Encrypted, behind your PIN, off at first | ✅ Encrypted, behind your PIN, off at first |
 | Clear browsing data | ✅ | ✅ | ✅ |
 | Update notices | ✅ Picks the right file | ✅ Picks the right file | ✅ |
 
