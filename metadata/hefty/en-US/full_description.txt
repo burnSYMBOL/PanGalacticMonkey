@@ -12,4 +12,4 @@ A Chromium web browser for Fire TV and Android TV that runs Chrome extensions. u
 <li>One backup file for Slim, Chunky and Hefty</li>
 <li>No Google tracking</li>
 </ul>
-Needs Android 10 (Fire OS 8) and about 2 GB of memory. It has not been tried on a real Fire TV yet. On an older stick, use Slim or Chunky.
+Needs Android 10 (Fire OS 8) and about 2 GB of memory. On an older stick, use Slim or Chunky.

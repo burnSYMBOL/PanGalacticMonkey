@@ -338,8 +338,6 @@
 
 **[Download Hefty](https://github.com/burnSYMBOL/PanGalacticMonkey/releases/latest)**
 
-> The ARM64 file was checked on a real tablet and in an Android emulator, and the ARM32 file in an emulator with Android 11 for TVs, where web pages, a video and an extension from the Chrome Web Store worked. That emulator only runs a [slightly changed copy](.github/arm32-test-copy.py) of the ARM32 file. A real Fire TV is still to be tried, so please [tell us](https://github.com/burnSYMBOL/PanGalacticMonkey/issues) how it goes on yours.
-
 <img src="docs/art/slide-hefty.jpg" width="100%" alt="Hefty, the first TV browser with Chrome extensions as far as we know: Chromium 159, uBlock Origin included"/>
 
 ## 🎮 Remote
