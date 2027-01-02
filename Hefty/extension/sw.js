@@ -1,5 +1,5 @@
 // Puts each helper into pages only while its switch is on, so a helper that is off costs nothing.
-importScripts('config.js', 'vault.js', 'scripts.js');
+importScripts('config.js', 'vault.js', 'scripts.js', 'styles.js');
 const YOUTUBE = ['*://*.youtube.com/*', '*://*.youtube-nocookie.com/*', '*://*.youtubekids.com/*'];
 
 let applying = Promise.resolve();
@@ -33,7 +33,7 @@ let writing = Promise.resolve();
 const inTurn = f => writing = writing.then(f).catch(e => console.error(e));
 function scriptsChanged(now) {
   for (const k in now) {
-    if (k.startsWith(Scripts.KEY)) return inTurn(Scripts.apply);
+    if (k.startsWith(Scripts.KEY) || k.startsWith(Styles.KEY)) return inTurn(Scripts.apply);
     // A value that a script saved goes into its next start.
     if (k.startsWith(Scripts.VALUES)) inTurn(() => Scripts.again(k.slice(Scripts.VALUES.length)));
   }
@@ -41,11 +41,11 @@ function scriptsChanged(now) {
 chrome.runtime.onInstalled.addListener(() => inTurn(Scripts.apply));
 chrome.runtime.onStartup.addListener(() => inTurn(Scripts.apply));
 
-// A userscript that is opened gets a page that says what it does and offers to install it.
+// A userscript or a style that is opened gets a page that says what it does and offers to install it.
 // The filter keeps this asleep for every other page.
 chrome.webNavigation.onBeforeNavigate.addListener(d => {
   if (!d.frameId && !chrome.extension.inIncognitoContext) chrome.tabs.update(d.tabId, { url: 'install.html?' + encodeURIComponent(d.url) });
-}, { url: [{ pathSuffix: '.user.js', schemes: ['http', 'https'] }] });
+}, { url: [{ pathSuffix: '.user.js', schemes: ['http', 'https'] }, { pathSuffix: '.user.css', schemes: ['http', 'https'] }] });
 
 // ---- pages at startup ----
 
@@ -120,4 +120,4 @@ chrome.runtime.onMessage.addListener((m, from, reply) => {
   answers[m.what](m, { tab: from.tab.id, origin: new URL(from.url).origin }).then(r => reply(r || {}), e => { console.error(e); reply({}); });
   return true;
 });
-chrome.tabs.onRemoved.addListener(id => chrome.storage.session.remove('typed' + id));
+chrome.tabs.onRemoved.addListener(id => { chrome.storage.session.remove('typed' + id); Scripts.left(id); });

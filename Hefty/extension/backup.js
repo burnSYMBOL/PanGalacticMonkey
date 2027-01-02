@@ -25,7 +25,8 @@ const Backup = (() => {
         pictures[b.image] = mine[b.url].split(',')[1];
       }
       const userscripts = (await Scripts.all()).map(s => ({ url: s.url, code: s.code, enabled: s.on }));
-      const o = { kind: KIND, format: 1, settings: { ...theirs, light: s.light, accent: s.accent, search: s.search, skip_sponsors: s.sponsors }, folders, bookmarks, pictures, userscripts, ...carried };
+      const styles = (await Styles.all()).map(s => ({ url: s.url, code: s.code, enabled: s.on }));
+      const o = { kind: KIND, format: 1, settings: { ...theirs, light: s.light, accent: s.accent, search: s.search, skip_sponsors: s.sponsors }, folders, bookmarks, pictures, userscripts, ...styles.length && { styles }, ...carried };
       const link = el('a', { href: URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' })),
         download: `backup-${new Date().toLocaleDateString('sv')}.json` });
       link.click();
@@ -55,6 +56,11 @@ const Backup = (() => {
       for (const u of o.userscripts || []) {
         const s = typeof u.code === 'string' && Scripts.parse(u.code, String(u.url || ''));
         if (s) await Scripts.install({ ...s, on: u.enabled !== false });
+      }
+      for (const u of o.styles || []) {
+        let s = null;
+        try { s = typeof u.code === 'string' && Styles.parse(u.code, String(u.url || '')); } catch (e) { /* one this version can't read */ }
+        if (s) await Styles.install({ ...s, on: u.enabled !== false });
       }
       return added;
     },

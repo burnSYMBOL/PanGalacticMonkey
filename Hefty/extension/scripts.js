@@ -72,7 +72,7 @@ const Scripts = (() => {
     wrapper ??= await (await fetch('gm.js')).text();
     const inside = !s.grant.filter(g => g !== 'none').length || s.grant.includes('unsafeWindow') || /\bunsafeWindow\b/.test(s.code);
     const values = (await chrome.storage.local.get(VALUES + s.id))[VALUES + s.id] || {}, channel = 'm' + crypto.randomUUID(), asks = inside && s.grant.some(g => g !== 'none');
-    const data = JSON.stringify({ id: s.id, name: s.name, version: s.version, about: s.about, match: s.match, exclude: s.exclude, values, resources: s.resource, at: s.at, channel: asks ? channel : null });
+    const data = JSON.stringify({ id: s.id, name: s.name, version: s.version, about: s.about, match: s.match, exclude: s.exclude, values, resources: s.resource, at: s.at, channel: asks ? channel : null, menu: asks || !inside });
     const matches = s.plain.length && s.plain.every(p => GOOD.test(p)) ? s.plain : ['http://*/*', 'https://*/*'];
     const common = { matches, allFrames: s.frames };
     // A function around the script, so that "return" works in it and what it declares stays inside.
@@ -88,6 +88,7 @@ const Scripts = (() => {
   async function apply() {
     if (!can()) return;
     await chrome.userScripts.unregister();
+    await Styles.apply();
     const on = (await all()).filter(s => s.on);
     if (!on.length) return;
     await chrome.userScripts.configureWorld({ messaging: true, csp: "script-src 'self' 'unsafe-inline' 'unsafe-eval' https: blob: data:; object-src 'none'" });
@@ -102,11 +103,20 @@ const Scripts = (() => {
   // ---- what running scripts ask for ----
 
   let queue = Promise.resolve();
+  const MENU = 'menu';
+  const menus = async tab => (await chrome.storage.session.get(MENU + tab))[MENU + tab] || [];
   const asks = {
     value: m => queue = queue.catch(() => {}).then(async () => {
       const k = VALUES + m.id, v = (await chrome.storage.local.get(k))[k] || {};
       if (m.value === undefined) delete v[m.key]; else v[m.key] = m.value;
       await chrome.storage.local.set({ [k]: v });
+    }),
+    /** A command of its own for the menu, or no longer one. Each knows the page it came from, so it ends with it. */
+    command: (m, from) => queue = queue.catch(() => {}).then(async () => {
+      if (!from.tab || !from.documentId) return;
+      const k = MENU + from.tab.id, l = (await menus(from.tab.id)).filter(c => c.page !== from.documentId || c.id !== m.id || c.key !== m.key);
+      if (m.name) l.push({ id: m.id, key: m.key, name: m.name.slice(0, 100), event: m.event, page: from.documentId });
+      await chrome.storage.session.set({ [k]: l.slice(-60) });
     }),
     async tab(m, from) {
       if (/^https?:/.test(m.url)) await chrome.tabs.create({ url: m.url, active: !m.behind, openerTabId: from.tab?.id });
@@ -128,6 +138,13 @@ const Scripts = (() => {
   return {
     all, parse, text, install, can, apply, again, VALUES, KEY,
     setOn: async (s, on) => chrome.storage.local.set({ [KEY + s.id]: { ...s, on } }),
+    /** The commands of the page that is open now, and what happens when one is pressed. */
+    async commands(tab) {
+      const live = new Set((await chrome.webNavigation.getAllFrames({ tabId: tab }) || []).map(f => f.documentId));
+      return (await menus(tab)).filter(c => live.has(c.page));
+    },
+    press: (tab, c) => chrome.scripting.executeScript({ target: { tabId: tab, documentIds: [c.page] }, args: [c.event, c.key], func: (event, key) => { document.dispatchEvent(new CustomEvent(event, { detail: key })); } }),
+    left: tab => chrome.storage.session.remove(MENU + tab),
     remove: s => chrome.storage.local.remove([KEY + s.id, VALUES + s.id]),
     listen() {
       chrome.runtime.onUserScriptMessage?.addListener((m, from, reply) => {

@@ -17,7 +17,11 @@ async function draw() {
   }
   if (web) {
     const mine = (await Scripts.all()).filter(x => x.match.some(r => new RegExp(r, 'i').test(tab.url)) && !x.exclude.some(r => new RegExp(r, 'i').test(tab.url)));
+    // What the scripts of this page offer comes first: that is what someone opens this for.
+    const names = Object.fromEntries(mine.map(x => [x.id, x.name]));
+    for (const c of await Scripts.commands(tab.id)) rows.push(row(c.name, names[c.id] || 'Userscript', '', () => Scripts.press(tab.id, c).then(close)));
     for (const x of mine) rows.push(row(x.name, 'Userscript. Load the page again after changing it', x.on ? 'ON' : 'OFF', () => Scripts.setOn(x, !x.on).then(draw)));
+    for (const x of await Styles.all()) if (Styles.on(x, tab.url)) rows.push(row(x.name, 'Style. Load the page again after changing it', x.on ? 'ON' : 'OFF', () => Styles.setOn(x, !x.on).then(draw)));
   }
   rows.push(row('All settings\u2026', '', '', () => { chrome.runtime.openOptionsPage(); close(); }));
   $('rows').replaceChildren(...rows);

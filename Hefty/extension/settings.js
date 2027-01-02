@@ -1,4 +1,4 @@
-let s, view = location.hash === '#scripts' ? scripts : main;
+let s, view = { '#scripts': scripts, '#styles': styles }[location.hash] || main;
 const $ = id => document.getElementById(id);
 function say(t) { $('news').textContent = t; clearTimeout(say.t); say.t = setTimeout(() => $('news').textContent = '', 5000); }
 
@@ -77,6 +77,19 @@ async function scripts() {
       location.href = 'install.html?' + encodeURIComponent(u);
     }), row('Back', '', '', to(main))];
 }
+async function styles() {
+  const field = el('input', { type: 'text', placeholder: 'https://example.com/name.user.css', autocomplete: 'off' });
+  return [head('Website styles'), ...Scripts.can() ? [] : [el('p', { textContent: 'Not allowed yet: open chrome://extensions, choose Hefty Monkey and turn on "Allow user scripts".' })],
+    row('Find styles\u2026', 'Opens UserStyles.world. Choose Install there and Hefty asks first', '', () => location.href = 'https://userstyles.world/explore'),
+    ...(await Styles.all()).map(x => row(x.name, x.version ? 'Version ' + x.version : '', x.on ? 'ON' : 'OFF', to(() => style(x)))),
+    field, row('Install from this address', '', '', () => {
+      const u = field.value.trim();
+      if (!/^https?:\/\/[^?#]+\.user\.css([?#]|$)/i.test(u) || !URL.canParse(u)) throw new Error('Type the whole address. It ends with .user.css');
+      location.href = 'install.html?' + encodeURIComponent(u);
+    }), row('Back', '', '', to(main))];
+}
+const style = x => [head(x.name), el('p', { textContent: x.about }), row('Use it', 'On pages you open from now on', x.on ? 'ON' : 'OFF', () => Styles.setOn(x, !x.on).then(() => { x.on = !x.on; return draw(); })),
+  ...x.url ? [row('Look for a newer version', '', '', () => location.href = 'install.html?' + encodeURIComponent(x.url))] : [], row('Remove', '', '', () => Styles.remove(x).then(to(styles))), row('Back', '', '', to(styles))];
 const script = x => [head(x.name), el('p', { textContent: x.about }), row('Run it', 'On pages you open from now on', x.on ? 'ON' : 'OFF', () => Scripts.setOn(x, !x.on).then(() => { x.on = !x.on; return draw(); })),
   ...x.url ? [row('Look for a newer version', '', '', () => location.href = 'install.html?' + encodeURIComponent(x.url))] : [], row('Remove', 'With what it saved', '', () => Scripts.remove(x).then(to(scripts))), row('Back', '', '', to(scripts))];
 
@@ -109,6 +122,7 @@ async function main() {
     row('Search engine of the start page', '', Object.keys(ENGINES).find(k => ENGINES[k] === s.search) || new URL(s.search).hostname, to(engines)),
     head('Websites'),
     row('Userscripts\u2026', 'Small programs that change websites', String((await Scripts.all()).length || ''), to(scripts)),
+    row('Website styles\u2026', 'Another look for websites', String((await Styles.all()).length || ''), to(styles)),
     row('Suggested add-ons\u2026', 'Dark pages, cookie notices and more', '', to(addons)),
     head('Passwords and addresses'),
     row('Saved passwords and addresses\u2026', 'Encrypted on this device, behind your PIN', s.passwords ? 'ON' : 'OFF', to(passwords)),
