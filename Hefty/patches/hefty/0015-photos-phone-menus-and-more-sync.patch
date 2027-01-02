@@ -1128,10 +1128,10 @@ index 22cba7e7c54fea21d40ef9d27c022ce2d8d605d6..dd94073a62db78f7af843bff44cb7200
                      "",
 diff --git a/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
 new file mode 100644
-index 0000000000000000000000000000000000000000..06121f6d6786d794343f5a51787c31435a0ee9a1
+index 0000000000000000000000000000000000000000..2c938d4536fbc562f915ca0f0a8367ee37f71d0e
 --- /dev/null
 +++ b/chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyShow.java
-@@ -0,0 +1,670 @@
+@@ -0,0 +1,676 @@
 +// Copyright 2027 burnSYMBOL.com
 +// Use of this source code is governed by a BSD-style license that can be
 +// found in the LICENSE file.
@@ -1426,6 +1426,8 @@ index 0000000000000000000000000000000000000000..06121f6d6786d794343f5a51787c3143
 +        host.pausePage(true);
 +        screen = new Dialog(a, android.R.style.Theme_Black_NoTitleBar_Fullscreen) {
 +            @Override public boolean dispatchKeyEvent(KeyEvent e) { return pressed(e) || super.dispatchKeyEvent(e); }
++            /** Newer Android says it this way, without a key. */
++            @Override public void onBackPressed() { back(); }
 +        };
 +        FrameLayout all = new FrameLayout(a);
 +        photo = new ImageView(a);
@@ -1668,14 +1670,18 @@ index 0000000000000000000000000000000000000000..06121f6d6786d794343f5a51787c3143
 +                if (!down && !e.isCanceled()) menu(i);
 +                return true;
 +            case KeyEvent.KEYCODE_BACK: case KeyEvent.KEYCODE_ESCAPE:
-+                if (down) return true;
-+                if (zoom > 1.01f) {
-+                    zoom = 1;
-+                    move();
-+                } else close();
++                if (!down) back();
 +                return true;
 +            default: return false;
 +        }
++    }
++
++    /** From close up to the whole picture first, then out. */
++    private void back() {
++        if (screen != null && zoom > 1.01f) {
++            zoom = 1;
++            move();
++        } else close();
 +    }
 +
 +    private void skip(int way) {

@@ -32,7 +32,7 @@ Then, on the Mac: `./sign.sh Hefty-arm-unsigned.apk`. The signing key never leav
 
 ## Releasing
 
-Hefty comes out together with Slim and Chunky, in the same release (`V3.5.0`) and with the same version. If Hefty didn't change, `./sign.sh Hefty-arm-unsigned.apk 3.5.1` gives the last one the new number without a new build. Any signed Hefty works too, once its name ends in `-unsigned.apk`.
+Hefty comes out together with Slim and Chunky, in the same release (`V3.6.0`) and with the same version. If Hefty didn't change, `./sign.sh Hefty-arm-unsigned.apk 3.5.1` gives the last one the new number without a new build. Any signed Hefty works too, once its name ends in `-unsigned.apk`.
 
 Then run `tools/catalog.sh` from the top folder and push what it changes, so that the F-Droid catalog offers the new version too.
 

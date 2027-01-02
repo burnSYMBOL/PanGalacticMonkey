@@ -1,4 +1,4 @@
-20af010b6234829b2cb2220b913f1c9b4ed84921c90e6f42ff58ba7a08b08fcf
+d323e762c395e9f9bd7aada9a66b3cf6435e369e9263b259f20af4f791e9def4
 chrome/android/java/res/raw/hefty_phone.html
 chrome/android/java/src/org/chromium/chrome/browser/bare/BareTvCursor.java
 chrome/android/java/src/org/chromium/chrome/browser/bare/HeftyPanel.java
